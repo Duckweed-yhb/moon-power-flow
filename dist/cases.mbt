@@ -61,6 +61,55 @@ pub fn case_balanced() -> DistNet {
 }
 
 ///|
+/// IEEE PES / EPRI 4-bus Y-Y balanced transformer feeder, reduced to the
+/// series elements supported by this kernel. The two line matrices come from
+/// OpenDSS's 4-wire geometry after neutral reduction and are converted to a
+/// 6 MVA per-unit base. The transformer is 6% X, 1% total winding R with a
+/// zero-degree Y-Y group. OpenDSS shunt capacitance, source
+/// impedance and magnetising branch are intentionally omitted; the comparison
+/// Harness records the resulting bounded difference.
+pub fn case_ieee4_yy_bal() -> DistNet {
+  let z1 = z3_symmetric(
+    @model.cx(0.00660251, 0.01579150),
+    @model.cx(0.00673408, 0.01534944),
+    @model.cx(0.00665937, 0.01559944),
+    @model.cx(0.00226675, 0.00736483),
+    @model.cx(0.00223099, 0.00566013),
+    @model.cx(0.00229653, 0.00622323),
+  )
+  let z2 = z3_symmetric(
+    @model.cx(0.07415931, 0.17736977),
+    @model.cx(0.07563699, 0.17240462),
+    @model.cx(0.07479788, 0.17521252),
+    @model.cx(0.02546004, 0.08272165),
+    @model.cx(0.02505845, 0.06357443),
+    @model.cx(0.02579463, 0.06989922),
+  )
+  let tx = TxSpec::new(
+    1.0,
+    z3_diag(@model.cx(0.01, 0.06), @model.cx(0.01, 0.06), @model.cx(0.01, 0.06)),
+  ).unwrap()
+  // Per-phase base is 2 MVA (6 MVA three-phase), hence each 1.8 MW phase is
+  // 0.9 pu rather than one third of that value.
+  let load = Phasor::uniform(@model.cx(0.9, 0.4358898943540673))
+  DistNet::make(
+    [
+      DistNode::make(1, Phasor::zero()),
+      DistNode::make(2, Phasor::zero()),
+      DistNode::make(3, Phasor::zero()),
+      DistNode::make(4, load),
+    ],
+    [
+      DistEdge::make(1, 2, z1),
+      DistEdge::make_tx(2, 3, tx),
+      DistEdge::make(3, 4, z2),
+    ],
+    1,
+    Phasor::balanced(1.0, 0.0),
+  )
+}
+
+///|
 /// 带相间互阻抗的算例：三相自阻抗不同、且存在 ab/ac/bc 互阻抗。
 /// 用来确认 3x3 矩阵不是只用了对角。
 pub fn case_coupled() -> DistNet {

@@ -26,6 +26,7 @@ documented in the README's "查重状态" section.
   `scripts/gen_dist_fixtures.py`, an in-house Python script that implements the
   same backward/forward sweep independently of the MoonBit library.
 - `scripts/check_combo_reference.py` computes independent reference voltages for the transformer and open-phase case. It solves the connected buses’ complex current-balance equations by Newton iteration with a real finite-difference Jacobian. `dist/combo_test.mbt` checks the MoonBit sweep against those values. The reference uses Python’s standard library and the published parameters from `dist/cases.mbt`.
+- `cases/ieee4/4Bus-YY-Bal.DSS` is a compact transcription of EPRI OpenDSS's IEEE 4-bus Y-Y balanced test case (`Distrib/IEEETestCases/4Bus-YY-Bal`, BSD-3-Clause project). `scripts/check_ieee4_opendss.py` executes OpenDSSDirect 0.9.4 and compares 12 bus-phase voltage magnitudes with the MoonBit series-element model.
 - `dist/closed_form_test.mbt` uses a closed-form solution derived from the
   two-node quadratic equation; the derivation is written in the test file.
 - The built-in cases (`dist/cases.mbt`, `cases/case_three_bus.mbt`) are authored
