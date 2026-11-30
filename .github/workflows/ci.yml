@@ -50,6 +50,8 @@ jobs:
         run: python3 -m pip install opendssdirect.py==0.9.4
       - name: Compare IEEE 4-bus Y-Y feeder with OpenDSS
         run: python3 scripts/check_ieee4_opendss.py
+      - name: Compare IEEE 4-bus non-unit transformer tap with OpenDSS
+        run: python3 scripts/check_ieee4_tap_opendss.py
       - name: Compare IEEE 13-node series-model profile with OpenDSS
         run: python3 scripts/check_ieee13_opendss.py
       - name: Compare combination feeder with independent Newton reference

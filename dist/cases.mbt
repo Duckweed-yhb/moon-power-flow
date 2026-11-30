@@ -69,6 +69,23 @@ pub fn case_balanced() -> DistNet {
 /// impedance and magnetising branch are intentionally omitted; the comparison
 /// Harness records the resulting bounded difference.
 pub fn case_ieee4_yy_bal() -> DistNet {
+  make_ieee4_yy(1.0)
+}
+
+///|
+/// IEEE 4-bus Y-Y feeder with the low-voltage winding fixed at OpenDSS tap 1.05.
+/// This companion case isolates the non-unit transformer ratio path for the
+/// OpenDSS comparison Harness; all lines and loads match `case_ieee4_yy_bal`.
+/// OpenDSS's winding tap and this library's voltage gain both raise the
+/// secondary no-load voltage, hence k = 1.05. Because `TxSpec.z` is referred
+/// to the downstream side, OpenDSS's percent impedance is converted to that
+/// changed voltage base with z_secondary = z_nameplate * k².
+pub fn case_ieee4_yy_tap_105() -> DistNet {
+  make_ieee4_yy(1.05)
+}
+
+///|
+fn make_ieee4_yy(ratio : Double) -> DistNet {
   let z1 = z3_symmetric(
     @model.cx(0.00660251, 0.01579150),
     @model.cx(0.00673408, 0.01534944),
@@ -85,9 +102,16 @@ pub fn case_ieee4_yy_bal() -> DistNet {
     @model.cx(0.02505845, 0.06357443),
     @model.cx(0.02579463, 0.06989922),
   )
+  // OpenDSS specifies transformer leakage in percent on the active winding
+  // base. TxSpec stores it on the downstream nominal base, so a non-unit tap
+  // requires the standard impedance-base conversion Zpu,new = Zpu,old * k².
   let tx = TxSpec::new(
-    1.0,
-    z3_diag(@model.cx(0.01, 0.06), @model.cx(0.01, 0.06), @model.cx(0.01, 0.06)),
+    ratio,
+    z3_diag(
+      @model.cx(0.01 * ratio * ratio, 0.06 * ratio * ratio),
+      @model.cx(0.01 * ratio * ratio, 0.06 * ratio * ratio),
+      @model.cx(0.01 * ratio * ratio, 0.06 * ratio * ratio),
+    ),
   ).unwrap()
   // Per-phase base is 2 MVA (6 MVA three-phase), hence each 1.8 MW phase is
   // 0.9 pu rather than one third of that value.

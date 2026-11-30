@@ -82,6 +82,14 @@ python scripts/check_ieee4_opendss.py
 
 脚本使用 OpenDSSDirect 计算 IEEE 4 节点 Y-Y 算例，再与 MoonBit 结果逐相比较。当前固定基线的最大电压误差为 `1.077e-4 pu`。
 
+另有固定低压绕组 tap=1.05 的非单位变比对照：
+
+```sh
+python scripts/check_ieee4_tap_opendss.py
+```
+
+该算例显式执行副边标幺阻抗的 `k²` 基准换算，比较 12 个相电压，当前最大误差为 `9.624e-5 pu`。它验证固定变比和漏阻抗换算，不宣称覆盖 OpenDSS 的自动调压控制器。
+
 另有一个公开记录变换范围的 IEEE 13 节点串联模型剖面，用于覆盖更深的辐射拓扑、完整 3×3 互阻抗以及单相、两相支路：
 
 ```sh
