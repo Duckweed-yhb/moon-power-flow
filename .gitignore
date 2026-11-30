@@ -6,6 +6,7 @@ target/
 
 # 本地拉取的第三方模块缓存
 .mooncakes/
+__pycache__/
 
 # 系统与编辑器杂物
 .DS_Store

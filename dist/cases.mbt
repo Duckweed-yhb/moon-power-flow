@@ -110,6 +110,180 @@ pub fn case_ieee4_yy_bal() -> DistNet {
 }
 
 ///|
+/// IEEE 13-node feeder series-model profile used for an OpenDSS cross-check.
+///
+/// This is deliberately not advertised as the complete IEEE feeder: the source
+/// is placed at RG60 (regulators bypassed), shunt capacitance and capacitors are
+/// omitted, bus 634 and its 4.16/0.48 kV transformer are outside the profile,
+/// and the original delta loads at 671/692 are represented by equal-total-power
+/// grounded-wye loads. The remaining 13-node radial graph preserves the official
+/// line matrices, lengths, phase availability and wye loads on a 5 MVA base.
+/// `cases/ieee13/README.md` records the exact mapping and source revision.
+pub fn case_ieee13_series_profile() -> DistNet {
+  let z601_2000 = z3_symmetric(
+    @model.cx(0.0379212509, 0.1113998306),
+    @model.cx(0.0369362834, 0.1146721117),
+    @model.cx(0.0373631026, 0.1132493808),
+    @model.cx(0.0170727710, 0.0549064692),
+    @model.cx(0.0172916527, 0.0463591397),
+    @model.cx(0.0167991689, 0.0421237792),
+  )
+  let z601_667 = z3_symmetric(
+    @model.cx(0.0126467372, 0.0371518435),
+    @model.cx(0.0123182505, 0.0382431493),
+    @model.cx(0.0124605947, 0.0377686685),
+    @model.cx(0.0056937691, 0.0183113075),
+    @model.cx(0.0057667662, 0.0154607731),
+    @model.cx(0.0056025228, 0.0140482804),
+  )
+  let z601_1333 = z3_symmetric(
+    @model.cx(0.0252745137, 0.0742479871),
+    @model.cx(0.0246180329, 0.0764289625),
+    @model.cx(0.0249025079, 0.0754807123),
+    @model.cx(0.0113790019, 0.0365951617),
+    @model.cx(0.0115248865, 0.0308983666),
+    @model.cx(0.0111966461, 0.0280754988),
+  )
+  let z601_1000 = z3_symmetric(
+    @model.cx(0.0189606255, 0.0556999153),
+    @model.cx(0.0184681417, 0.0573360559),
+    @model.cx(0.0186815513, 0.0566246904),
+    @model.cx(0.0085363855, 0.0274532346),
+    @model.cx(0.0086458263, 0.0231795698),
+    @model.cx(0.0083995844, 0.0210618896),
+  )
+  let z602_500 = z3_symmetric(
+    @model.cx(0.0205912940, 0.0323233520),
+    @model.cx(0.0204517569, 0.0327857395),
+    @model.cx(0.0203450521, 0.0331386862),
+    @model.cx(0.0043229132, 0.0115897849),
+    @model.cx(0.0042681927, 0.0137266173),
+    @model.cx(0.0041997922, 0.0105309448),
+  )
+  // mtx603 is ordered c,b in the official file; embed it in the global abc matrix.
+  let z603_500 = z3_symmetric(
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0363726630, 0.0368569388),
+    @model.cx(0.0362194459, 0.0371250688),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0056526194, 0.0125610724),
+  )
+  let z603_300 = z3_symmetric(
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0218235978, 0.0221141633),
+    @model.cx(0.0217316675, 0.0222750413),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0033915716, 0.0075366434),
+  )
+  // mtx604 is ordered a,c.
+  let z604_300 = z3_symmetric(
+    @model.cx(0.0217316675, 0.0222750413),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0218235978, 0.0221141633),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0033915716, 0.0075366434),
+    @model.cx(0.0, 0.0),
+  )
+  let z606_500 = z3_symmetric(
+    @model.cx(0.0216616527, 0.0119934027),
+    @model.cx(0.0213860807, 0.0108537132),
+    @model.cx(0.0216616527, 0.0119934027),
+    @model.cx(0.0087135702, 0.0007574346),
+    @model.cx(0.0077552515, -0.0005039860),
+    @model.cx(0.0087135702, 0.0007574346),
+  )
+  let z605_300 = z3_diag(
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0218203146, 0.0221207297),
+  )
+  let z607_800 = z3_diag(
+    @model.cx(0.0587697309, 0.0224309945),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+  )
+  let tiny = z3_diag(
+    @model.cx(0.0000288925, 0.0),
+    @model.cx(0.0000288925, 0.0),
+    @model.cx(0.0000288925, 0.0),
+  )
+  let open_a = Switch::closed().open_phase(0)
+  let open_b = Switch::closed().open_phase(1)
+  let only_a = Switch::closed().open_phase(1).open_phase(2)
+  let only_c = Switch::closed().open_phase(0).open_phase(1)
+  DistNet::make(
+    [
+      DistNode::make(1, Phasor::zero()), // RG60
+      DistNode::make(2, Phasor::zero()), // 632
+      DistNode::make(
+        3,
+        phasor(
+          @model.cx(0.0102, 0.0060),
+          @model.cx(0.0396, 0.0228),
+          @model.cx(0.0702, 0.0408),
+        ),
+      ), // 670
+      DistNode::make(4, Phasor::uniform(@model.cx(0.2310, 0.1320))), // 671
+      DistNode::make(5, Phasor::zero()), // 680
+      DistNode::make(6, Phasor::zero()), // 633
+      DistNode::make(
+        7,
+        phasor(
+          @model.cx(0.0, 0.0),
+          @model.cx(0.1020, 0.0750),
+          @model.cx(0.0, 0.0),
+        ),
+      ), // 645
+      DistNode::make(8, Phasor::zero()), // 646
+      DistNode::make(9, Phasor::uniform(@model.cx(0.0340, 0.0302))), // 692
+      DistNode::make(
+        10,
+        phasor(
+          @model.cx(0.2910, 0.1140),
+          @model.cx(0.0408, 0.0360),
+          @model.cx(0.1740, 0.1272),
+        ),
+      ), // 675
+      DistNode::make(11, Phasor::zero()), // 684
+      DistNode::make(
+        12,
+        phasor(
+          @model.cx(0.0, 0.0),
+          @model.cx(0.0, 0.0),
+          @model.cx(0.1020, 0.0480),
+        ),
+      ), // 611
+      DistNode::make(
+        13,
+        phasor(
+          @model.cx(0.0768, 0.0516),
+          @model.cx(0.0, 0.0),
+          @model.cx(0.0, 0.0),
+        ),
+      ), // 652
+    ],
+    [
+      DistEdge::make(1, 2, z601_2000),
+      DistEdge::make(2, 3, z601_667),
+      DistEdge::make(3, 4, z601_1333),
+      DistEdge::make(4, 5, z601_1000),
+      DistEdge::make(2, 6, z602_500),
+      DistEdge::make(2, 7, z603_500).with_switch(open_a),
+      DistEdge::make(7, 8, z603_300).with_switch(open_a),
+      DistEdge::make(4, 9, tiny),
+      DistEdge::make(9, 10, z606_500),
+      DistEdge::make(4, 11, z604_300).with_switch(open_b),
+      DistEdge::make(11, 12, z605_300).with_switch(only_c),
+      DistEdge::make(11, 13, z607_800).with_switch(only_a),
+    ],
+    1,
+    Phasor::balanced(1.0, 0.0),
+  )
+}
+
+///|
 /// 带相间互阻抗的算例：三相自阻抗不同、且存在 ab/ac/bc 互阻抗。
 /// 用来确认 3x3 矩阵不是只用了对角。
 pub fn case_coupled() -> DistNet {
