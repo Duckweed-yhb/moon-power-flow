@@ -68,3 +68,69 @@ test "profile CSV has a stable schema and one row per step" {
   assert_true(csv.contains("0,0.8,"))
   assert_true(csv.contains("1,1,"))
 }
+
+///|
+test "node load snapshots apply independent per-node factors" {
+  let base = @dist.case_four_node()
+  let snapshots = [
+    @dist.LoadSnapshot::new("2026-12-05T08:00:00+08:00", [
+      @dist.NodeLoadFactor::new(2, 0.5),
+    ]),
+    @dist.LoadSnapshot::new("2026-12-05T09:00:00+08:00", [
+      @dist.NodeLoadFactor::new(2, 2.0),
+    ]),
+    @dist.LoadSnapshot::new("2026-12-05T10:00:00+08:00", [
+      @dist.NodeLoadFactor::new(2, 0.5),
+    ]),
+  ]
+  let points = @dist.run_node_load_profile(
+    base, snapshots, 0.95, 1.05, 1.0e-12, 100,
+  ).unwrap()
+  assert_eq(points.length(), 3)
+  assert_eq(points[0].timestamp(), "2026-12-05T08:00:00+08:00")
+  assert_true(points[0].point().min_voltage() > points[1].point().min_voltage())
+  assert_true(
+    (points[0].point().min_voltage() - points[2].point().min_voltage()).abs() <
+    1.0e-14,
+  )
+}
+
+///|
+test "node snapshots reject unknown and duplicate node ids with step" {
+  let unknown = @dist.LoadSnapshot::new("bad", [
+    @dist.NodeLoadFactor::new(999, 1.0),
+  ])
+  let duplicate = @dist.LoadSnapshot::new("bad", [
+    @dist.NodeLoadFactor::new(2, 0.8),
+    @dist.NodeLoadFactor::new(2, 1.2),
+  ])
+  for snapshots in [[@dist.LoadSnapshot::new("ok", []), unknown], [duplicate]] {
+    match
+      @dist.run_node_load_profile(
+        @dist.case_four_node(),
+        snapshots,
+        0.9,
+        1.1,
+        1.0e-9,
+        100,
+      ) {
+      Err(error) => assert_true(error.describe().contains("step"))
+      Ok(_) => fail("invalid snapshot must fail")
+    }
+  }
+}
+
+///|
+test "timed CSV quotes and escapes timestamps" {
+  let snapshots = [@dist.LoadSnapshot::new("hour \"A\", local", [])]
+  let points = @dist.run_node_load_profile(
+    @dist.case_balanced(),
+    snapshots,
+    0.9,
+    1.1,
+    1.0e-12,
+    100,
+  ).unwrap()
+  let csv = @dist.timed_profile_to_csv(points)
+  assert_true(csv.contains("\"hour \"\"A\"\", local\",0,"))
+}

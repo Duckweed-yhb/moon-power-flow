@@ -193,3 +193,211 @@ pub fn profile_to_csv(points : Array[ProfilePoint]) -> String {
   }
   out
 }
+
+///|
+/// 单个母线在某一快照中的负荷倍率。
+pub struct NodeLoadFactor {
+  node_id : Int32
+  factor : Double
+}
+
+///|
+pub fn NodeLoadFactor::new(node_id : Int32, factor : Double) -> NodeLoadFactor {
+  { node_id, factor, }
+}
+
+///|
+pub fn NodeLoadFactor::node_id(self : NodeLoadFactor) -> Int32 {
+  self.node_id
+}
+
+///|
+pub fn NodeLoadFactor::factor(self : NodeLoadFactor) -> Double {
+  self.factor
+}
+
+///|
+/// 带时间标签的节点级负荷快照。未列出的母线保持基准负荷。
+pub struct LoadSnapshot {
+  timestamp : String
+  factors : Array[NodeLoadFactor]
+}
+
+///|
+pub fn LoadSnapshot::new(
+  timestamp : String,
+  factors : Array[NodeLoadFactor],
+) -> LoadSnapshot {
+  { timestamp, factors, }
+}
+
+///|
+pub fn LoadSnapshot::timestamp(self : LoadSnapshot) -> String {
+  self.timestamp
+}
+
+///|
+pub fn LoadSnapshot::factors(self : LoadSnapshot) -> Array[NodeLoadFactor] {
+  self.factors
+}
+
+///|
+/// 节点级快照的求解摘要。
+pub struct TimedProfilePoint {
+  timestamp : String
+  point : ProfilePoint
+}
+
+///|
+pub fn TimedProfilePoint::timestamp(self : TimedProfilePoint) -> String {
+  self.timestamp
+}
+
+///|
+pub fn TimedProfilePoint::point(self : TimedProfilePoint) -> ProfilePoint {
+  self.point
+}
+
+///|
+fn scale_snapshot(
+  net : DistNet,
+  snapshot : LoadSnapshot,
+  step : Int32,
+) -> Result[DistNet, ProfileErr] {
+  let factors = snapshot.factors()
+  let mut i = 0
+  while i < factors.length() {
+    let item = factors[i]
+    if !profile_finite(item.factor()) || item.factor() < 0.0 {
+      return Err(InvalidScale(step, item.factor()))
+    }
+    if net.find_index(item.node_id()) is None {
+      return Err(
+        Solve(
+          step,
+          "unknown node id " + item.node_id().to_string() + " in load snapshot",
+        ),
+      )
+    }
+    let mut j = 0
+    while j < i {
+      if factors[j].node_id() == item.node_id() {
+        return Err(
+          Solve(
+            step,
+            "duplicate node id " +
+            item.node_id().to_string() +
+            " in load snapshot",
+          ),
+        )
+      }
+      j += 1
+    }
+    i += 1
+  }
+  let nodes : Array[DistNode] = []
+  for node in net.nodes() {
+    let mut factor = 1.0
+    for item in factors {
+      if item.node_id() == node.id() {
+        factor = item.factor()
+      }
+    }
+    nodes.push(DistNode::make(node.id(), node.s().scale(factor)))
+  }
+  let edges : Array[DistEdge] = []
+  let mut edge = 0
+  while edge < net.edge_count() {
+    edges.push(net.edge_at(edge))
+    edge += 1
+  }
+  Ok(DistNet::make(nodes, edges, net.root_id(), net.v_root()))
+}
+
+///|
+/// 执行带时间标签的节点级负荷快照序列。
+///
+/// 每个快照均从基准网络独立生成；未列出的节点保持 1.0 倍基准负荷。
+pub fn run_node_load_profile(
+  net : DistNet,
+  snapshots : Array[LoadSnapshot],
+  voltage_min : Double,
+  voltage_max : Double,
+  tolerance : Double,
+  max_iter : Int32,
+) -> Result[Array[TimedProfilePoint], ProfileErr] {
+  if !profile_finite(voltage_min) ||
+    !profile_finite(voltage_max) ||
+    voltage_min < 0.0 ||
+    voltage_min > voltage_max {
+    return Err(InvalidLimits(voltage_min, voltage_max))
+  }
+  if !profile_finite(tolerance) || tolerance <= 0.0 || max_iter <= 0 {
+    return Err(InvalidSolverOptions(tolerance, max_iter))
+  }
+  let topo = match build_topology(net) {
+    Ok(value) => value
+    Err(error) => return Err(Topology(error.describe()))
+  }
+  let result : Array[TimedProfilePoint] = []
+  let mut step = 0
+  while step < snapshots.length() {
+    let snapshot = snapshots[step]
+    let scenario = match scale_snapshot(net, snapshot, step) {
+      Ok(value) => value
+      Err(error) => return Err(error)
+    }
+    let solved = match sweep(scenario, topo, tolerance, max_iter) {
+      Ok(value) => value
+      Err(error) => return Err(Solve(step, error.describe()))
+    }
+    let (lo, hi) = match voltage_extremes(solved) {
+      Some(value) => value
+      None => return Err(NoSuppliedVoltage(step))
+    }
+    let point = {
+      step,
+      load_scale: 1.0,
+      min_voltage: lo,
+      max_voltage: hi,
+      total_loss_active: total_loss_active(scenario, solved),
+      root_injection_active: root_injection_active(scenario, solved),
+      violation_count: voltage_violations(
+        solved, scenario, voltage_min, voltage_max,
+      ).length(),
+      iterations: solved.iter(),
+    }
+    result.push({ timestamp: snapshot.timestamp(), point, })
+    step += 1
+  }
+  Ok(result)
+}
+
+///|
+/// 导出带时间标签的节点级批量结果。时间标签中的双引号按 CSV 规则转义。
+pub fn timed_profile_to_csv(points : Array[TimedProfilePoint]) -> String {
+  let mut out = "timestamp,step,min_voltage_pu,max_voltage_pu,total_loss_active_pu,root_injection_active_pu,violation_count,iterations\n"
+  for timed in points {
+    let point = timed.point()
+    let timestamp = timed.timestamp().replace_all(old="\"", new="\"\"")
+    out = out +
+      "\"" +
+      timestamp +
+      "\"," +
+      point.step().to_string() +
+      "," +
+      point.min_voltage().to_string() +
+      "," +
+      point.max_voltage().to_string() +
+      "," +
+      point.total_loss_active().to_string() +
+      "," +
+      point.root_injection_active().to_string() +
+      "," +
+      point.violation_count().to_string() +
+      "," +
+      point.iterations().to_string() +
+      "\n"
+  }
+  out
+}

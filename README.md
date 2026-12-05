@@ -76,6 +76,8 @@ ZIP 负荷组合恒阻抗、恒电流和恒功率三种静态分量。节点或�
 
 `run_load_profile` 可对同一馈线按负荷倍率序列批量执行潮流计算。每一步返回电压极值、有功损耗、根节点注入、越限数量与迭代次数；非法倍率和不收敛工况会携带步号，便于定位长时间序列中的异常点。`profile_to_csv` 可直接生成稳定表头的 CSV 报告。
 
+`run_node_load_profile` 进一步支持带时间标签的节点级负荷快照：每个快照可以单独调整若干母线，未列出的母线保持基准负荷。快照之间互不累积；未知节点、重复节点和非法倍率都会返回包含快照序号的诊断。`timed_profile_to_csv` 会引用并转义时间标签，适合直接交给表格或数据分析工具。
+
 ```moonbit
 let points = @dist.run_load_profile(
   @dist.case_four_node(),
@@ -86,6 +88,21 @@ let points = @dist.run_load_profile(
   100,
 ).unwrap()
 println(@dist.profile_to_csv(points))
+```
+
+节点级快照示例：
+
+```moonbit
+let snapshots = [
+  @dist.LoadSnapshot::new("2026-12-05T08:00:00+08:00", [
+    @dist.NodeLoadFactor::new(2, 0.7),
+    @dist.NodeLoadFactor::new(4, 1.2),
+  ]),
+]
+let timed = @dist.run_node_load_profile(
+  @dist.case_four_node(), snapshots, 0.95, 1.05, 1.0e-9, 100,
+).unwrap()
+println(@dist.timed_profile_to_csv(timed))
 ```
 
 完整示例位于 `examples/profile_demo`：

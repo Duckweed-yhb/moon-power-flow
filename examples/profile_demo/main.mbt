@@ -15,4 +15,27 @@ fn main raise {
     Err(error) => fail(error.describe())
   }
   println(@dist.profile_to_csv(points))
+  let snapshots = [
+    @dist.LoadSnapshot::new("2026-12-05T08:00:00+08:00", [
+      @dist.NodeLoadFactor::new(2, 0.7),
+      @dist.NodeLoadFactor::new(4, 1.2),
+    ]),
+    @dist.LoadSnapshot::new("2026-12-05T09:00:00+08:00", [
+      @dist.NodeLoadFactor::new(2, 1.3),
+      @dist.NodeLoadFactor::new(4, 0.8),
+    ]),
+  ]
+  let timed = match
+    @dist.run_node_load_profile(
+      @dist.case_four_node(),
+      snapshots,
+      0.95,
+      1.05,
+      1.0e-9,
+      100,
+    ) {
+    Ok(value) => value
+    Err(error) => fail(error.describe())
+  }
+  println(@dist.timed_profile_to_csv(timed))
 }
