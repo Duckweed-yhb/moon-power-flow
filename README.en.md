@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-11-27): native, js, wasm-gc and wasm each pass 129/129 tests.
+> Local verification (2026-12-05): native, js, wasm-gc and wasm each pass 138/138 tests.
 
 [中文](./README.md) · English
 
@@ -14,7 +14,7 @@ After a closed-loop tap run, `run.tap_hunting()` reports whether the last three 
 
 ## Quick start
 
-Local toolchain: moon 0.1.20261104 (moonc v0.10.20+65efd5b93). Run commands from the repository root; both the default target and explicit targets work.
+Local verification toolchain: moon 0.1.20261126 (moonc v1.0.0-rc1+3c0520448). Run commands from the repository root; both the default target and explicit targets work.
 
 | Purpose | Command |
 |---|---|
@@ -98,9 +98,9 @@ python -m http.server 8765             # run from the repo root, then open http:
 
 The artifact sits next to the page and needs no CDN, so opening `docs/demo/index.html` directly also works. Grid sizes live in `examples/web_demo/main.mbt`, and changing them means updating the slider range in the page as well. GitHub Pages hosting needs `docs/` to be set as the publishing source in the repository settings; that step is outside the repo.
 
-## Verified (local runs, 2026-11-20)
+## Verified (local runs, 2026-12-05)
 
-- Current working tree: native, js, wasm and wasm-gc each pass 129/129.
+- Current working tree: native, js, wasm and wasm-gc each pass 138/138.
 - This round: `moon check --target native --deny-warn` passed.
 - Transformer comparison: k=1 matches a plain line bit-for-bit; k=1.05 raises secondary voltage; larger leakage lowers it; transformer feeder active-power balance holds. A transformer placed behind a line keeps the balance too, and the upstream line current equals `k` times the secondary current. OLTC: invalid config rejected, tap-ratio mapping correct, limits clamped, closed loop does not worsen the target, open controlled phase reports an error instead of exhausting the move budget. ZIP regulation: a constant-power ZIP reproduces `run_oltc`'s final tap, move trace and stop state bit for bit; a mixed load (alpha=0.5 beta=0.2 gamma=0.3) still lands in band; at the same tap a constant-impedance load draws less below nominal (higher voltage than constant power) and more above nominal (lower voltage), so the correction flips sign across rated voltage; the scan covers all 13 taps from -6 to +6 with voltage rising monotonically; a plain line and a missing node both report `Control` on the scan path too. Open phase: open phase current/voltage zero, closed phases normal, balance on closed phases; the same holds when the break sits on the transformer branch (the transformer is modelled as one series branch, so both sides are the same branch) - secondary b-phase voltage and branch b-phase current are zero while a/c still reach the load through the ratio and leakage impedance.
 - Combined case (second half of the same `dist_demo` output): line → transformer → open-phase line, node 3 is the OLTC controlled bus with target `0.97 ± 0.005 pu`. The initial `0.9946 pu` sits above the band, so the tap walk is `tap 0: 0.99455 > tap -1: 0.98203 > tap -2: 0.96950`, settling at `tap -2` (ratio `0.975`) inside the band; in the same solution `|I_b| = 0`, `|V4_b| = 0`, `|V4_a| = 0.96867 pu`. The transformer ratio and the open-phase switch do not mask each other.
@@ -110,7 +110,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 - Independent baseline: the 18 voltage components of the three non-root buses in the four-node case are computed by `scripts/gen_dist_fixtures.py` (an independent Python backward/forward sweep) and hard-coded in `dist/fixtures_test.mbt`; they are not taken from this library's output.
 - IEEE/OpenDSS baseline: `cases/ieee4/4Bus-YY-Bal.DSS` preserves EPRI OpenDSS's IEEE 4-bus Y-Y balanced feeder. `python scripts/check_ieee4_opendss.py` runs OpenDSSDirect and MoonBit independently and compares all 12 bus-phase voltage magnitudes within `1.5e-4 pu`. The MoonBit model intentionally omits line shunt capacitance, the tiny source impedance and the magnetising branch; those boundaries are documented rather than hidden in the tolerance.
 - Single-phase side: the three-bus GS case converges in 8 sweeps; expected Ybus values are hand-calculated.
-- Package version: `Duckweed/moon-power-flow@0.2.5`. The transformer phase-shift, transformer-branch open-phase case, tap-budget, power-balance and upstream open-phase fixes ship in this release.
+- Package version: `Duckweed/moon-power-flow@0.2.5`. This release includes the timestamped node-level profile workflow, CSV exports and operating-risk summaries, in addition to the transformer, validation and OpenDSS comparison work listed in the changelog.
 
 ## Planned (not implemented this round, not counted as delivered)
 

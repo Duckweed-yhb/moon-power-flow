@@ -6,6 +6,11 @@
 
 ## [0.2.5] - 2026-12-05
 
+- 新增 `run_load_profile` 批量负荷工况求解，逐步记录电压极值、有功损耗、根节点注入、越限数与迭代次数；失败信息保留工况步号，并可导出稳定表头的 CSV。
+- 新增 `run_node_load_profile` 带时间标签的节点级负荷快照；每个快照可独立调整不同母线，未指定母线保持基准负荷，未知或重复节点及非法倍率均给出快照序号。
+- 新增 `summarize_profile` / `summarize_timed_profile` 运行风险摘要，统计越限采样点、累计节点/相越限、最长连续越限、最低电压工况和峰值损耗工况，并支持单行 CSV 导出。
+- `examples/profile_demo` 同时展示统一倍率、节点级时间快照、逐步明细 CSV 与风险摘要 CSV。
+- 四后端严格检查通过，Native、JavaScript、Wasm、Wasm-GC 均为 138/138。
 - 新增 IEEE 4-bus Y-Y 标准馈线与 OpenDSSDirect 自动对照：同一线路几何、变压器和负荷下比较 12 个母线相电压，并在 CI 中执行。
 
 - `examples/reject_demo` 增加上下界倒置的电压限值演示，让参数校验可由验收命令直接复现。

@@ -24,4 +24,12 @@ moon run examples/dist_demo --target native
 
 示例在三相辐射状馈线上逐档求解电压，输出末端各相的供电状态和功率平衡残差。运行 `moon run examples/oltc_zip_demo --target native` 可比较不同 ZIP 负荷下的调压结果。
 
+## 复现时间序列与风险报告
+
+```sh
+moon run examples/profile_demo --target native
+```
+
+示例输出统一负荷倍率序列、带时间标签的节点级快照、逐步 CSV 和风险摘要 CSV。当前 Native、JavaScript、Wasm、Wasm-GC 四后端均为 138/138。
+
 [使用说明](README.md) · [版本记录](CHANGELOG.md) · [代码与数据来源](PROVENANCE.md)
