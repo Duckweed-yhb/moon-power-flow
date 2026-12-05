@@ -3,7 +3,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-power-flow@0.2.4
+moon add Duckweed/moon-power-flow@0.2.5
 ```
 
 ## 从源码复现

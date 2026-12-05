@@ -18,7 +18,7 @@ Local toolchain: moon 0.1.20261104 (moonc v0.10.20+65efd5b93). Run commands from
 
 | Purpose | Command |
 |---|---|
-| Add to another MoonBit project | `moon add Duckweed/moon-power-flow@0.2.4` |
+| Add to another MoonBit project | `moon add Duckweed/moon-power-flow@0.2.5` |
 | Static check (native, warnings as errors) | `moon check --target native --deny-warn` |
 | Run tests (native) | `moon test --target native` |
 | Static check (wasm-gc) | `moon check --target wasm-gc --deny-warn` |
@@ -110,7 +110,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 - Independent baseline: the 18 voltage components of the three non-root buses in the four-node case are computed by `scripts/gen_dist_fixtures.py` (an independent Python backward/forward sweep) and hard-coded in `dist/fixtures_test.mbt`; they are not taken from this library's output.
 - IEEE/OpenDSS baseline: `cases/ieee4/4Bus-YY-Bal.DSS` preserves EPRI OpenDSS's IEEE 4-bus Y-Y balanced feeder. `python scripts/check_ieee4_opendss.py` runs OpenDSSDirect and MoonBit independently and compares all 12 bus-phase voltage magnitudes within `1.5e-4 pu`. The MoonBit model intentionally omits line shunt capacitance, the tiny source impedance and the magnetising branch; those boundaries are documented rather than hidden in the tolerance.
 - Single-phase side: the three-bus GS case converges in 8 sweeps; expected Ybus values are hand-calculated.
-- Package version: `Duckweed/moon-power-flow@0.2.4`. The transformer phase-shift, transformer-branch open-phase case, tap-budget, power-balance and upstream open-phase fixes ship in this release.
+- Package version: `Duckweed/moon-power-flow@0.2.5`. The transformer phase-shift, transformer-branch open-phase case, tap-budget, power-balance and upstream open-phase fixes ship in this release.
 
 ## Planned (not implemented this round, not counted as delivered)
 
