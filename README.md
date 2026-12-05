@@ -78,6 +78,8 @@ ZIP 负荷组合恒阻抗、恒电流和恒功率三种静态分量。节点或�
 
 `run_node_load_profile` 进一步支持带时间标签的节点级负荷快照：每个快照可以单独调整若干母线，未列出的母线保持基准负荷。快照之间互不累积；未知节点、重复节点和非法倍率都会返回包含快照序号的诊断。`timed_profile_to_csv` 会引用并转义时间标签，适合直接交给表格或数据分析工具。
 
+`summarize_profile` / `summarize_timed_profile` 将逐步结果压缩为工程风险摘要，包括发生越限的采样点数、所有节点/相的累计越限数、最长连续越限区间、最低电压工况和峰值损耗工况。采样点等间隔时，将越限点数乘以采样周期即可得到越限持续时间；`profile_risk_to_csv` 可导出单行摘要。
+
 ```moonbit
 let points = @dist.run_load_profile(
   @dist.case_four_node(),
@@ -103,6 +105,11 @@ let timed = @dist.run_node_load_profile(
   @dist.case_four_node(), snapshots, 0.95, 1.05, 1.0e-9, 100,
 ).unwrap()
 println(@dist.timed_profile_to_csv(timed))
+```
+
+```moonbit
+let risk = @dist.summarize_timed_profile(timed).unwrap()
+println(@dist.profile_risk_to_csv(risk))
 ```
 
 完整示例位于 `examples/profile_demo`：

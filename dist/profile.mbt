@@ -401,3 +401,149 @@ pub fn timed_profile_to_csv(points : Array[TimedProfilePoint]) -> String {
   }
   out
 }
+
+///|
+/// 等间隔批量工况的运行风险汇总。
+///
+/// `violation_steps` 与 `longest_violation_run` 的单位均为采样间隔；调用方可乘以
+/// 实际采样周期，得到越限持续时间。`total_violations` 是所有节点/相的越限记录总数。
+pub struct ProfileRiskSummary {
+  sample_count : Int32
+  violation_steps : Int32
+  total_violations : Int32
+  longest_violation_run : Int32
+  worst_voltage_step : Int32
+  worst_min_voltage : Double
+  peak_loss_step : Int32
+  peak_loss_active : Double
+}
+
+///|
+pub fn ProfileRiskSummary::sample_count(self : ProfileRiskSummary) -> Int32 {
+  self.sample_count
+}
+
+///|
+pub fn ProfileRiskSummary::violation_steps(self : ProfileRiskSummary) -> Int32 {
+  self.violation_steps
+}
+
+///|
+pub fn ProfileRiskSummary::total_violations(self : ProfileRiskSummary) -> Int32 {
+  self.total_violations
+}
+
+///|
+pub fn ProfileRiskSummary::longest_violation_run(
+  self : ProfileRiskSummary,
+) -> Int32 {
+  self.longest_violation_run
+}
+
+///|
+pub fn ProfileRiskSummary::worst_voltage_step(
+  self : ProfileRiskSummary,
+) -> Int32 {
+  self.worst_voltage_step
+}
+
+///|
+pub fn ProfileRiskSummary::worst_min_voltage(
+  self : ProfileRiskSummary,
+) -> Double {
+  self.worst_min_voltage
+}
+
+///|
+pub fn ProfileRiskSummary::peak_loss_step(self : ProfileRiskSummary) -> Int32 {
+  self.peak_loss_step
+}
+
+///|
+pub fn ProfileRiskSummary::peak_loss_active(
+  self : ProfileRiskSummary,
+) -> Double {
+  self.peak_loss_active
+}
+
+///|
+/// 汇总等间隔批量工况中的电压越限持续性、最低电压和峰值损耗。
+pub fn summarize_profile(
+  points : Array[ProfilePoint],
+) -> Result[ProfileRiskSummary, String] {
+  if points.length() == 0 {
+    return Err("cannot summarize an empty profile")
+  }
+  let mut violation_steps = 0
+  let mut total_violations = 0
+  let mut current_run = 0
+  let mut longest_run = 0
+  let mut worst_voltage_step = points[0].step()
+  let mut worst_min_voltage = points[0].min_voltage()
+  let mut peak_loss_step = points[0].step()
+  let mut peak_loss_active = points[0].total_loss_active()
+  for point in points {
+    if point.violation_count() > 0 {
+      violation_steps += 1
+      total_violations += point.violation_count()
+      current_run += 1
+      if current_run > longest_run {
+        longest_run = current_run
+      }
+    } else {
+      current_run = 0
+    }
+    if point.min_voltage() < worst_min_voltage {
+      worst_min_voltage = point.min_voltage()
+      worst_voltage_step = point.step()
+    }
+    if point.total_loss_active() > peak_loss_active {
+      peak_loss_active = point.total_loss_active()
+      peak_loss_step = point.step()
+    }
+  }
+  Ok({
+    sample_count: points.length(),
+    violation_steps,
+    total_violations,
+    longest_violation_run: longest_run,
+    worst_voltage_step,
+    worst_min_voltage,
+    peak_loss_step,
+    peak_loss_active,
+  })
+}
+
+///|
+/// 汇总带时间标签的节点级快照；步号仍可用于回查对应时间标签。
+pub fn summarize_timed_profile(
+  points : Array[TimedProfilePoint],
+) -> Result[ProfileRiskSummary, String] {
+  let plain : Array[ProfilePoint] = []
+  for timed in points {
+    plain.push(timed.point())
+  }
+  summarize_profile(plain)
+}
+
+///|
+/// 将风险摘要导出为单行 CSV。
+pub fn profile_risk_to_csv(summary : ProfileRiskSummary) -> String {
+  "sample_count,violation_steps,total_violations,longest_violation_run,worst_voltage_step,worst_min_voltage_pu,peak_loss_step,peak_loss_active_pu\n" +
+  summary.sample_count().to_string() +
+  "," +
+  summary.violation_steps().to_string() +
+  "," +
+  summary.total_violations().to_string() +
+  "," +
+  summary.longest_violation_run().to_string() +
+  "," +
+  summary.worst_voltage_step().to_string() +
+  "," +
+  summary.worst_min_voltage().to_string() +
+  "," +
+  summary.peak_loss_step().to_string() +
+  "," +
+  summary.peak_loss_active().to_string() +
+  "\n"
+}

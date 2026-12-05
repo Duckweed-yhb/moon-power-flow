@@ -15,6 +15,7 @@ fn main raise {
     Err(error) => fail(error.describe())
   }
   println(@dist.profile_to_csv(points))
+  println(@dist.profile_risk_to_csv(@dist.summarize_profile(points).unwrap()))
   let snapshots = [
     @dist.LoadSnapshot::new("2026-12-05T08:00:00+08:00", [
       @dist.NodeLoadFactor::new(2, 0.7),
@@ -38,4 +39,7 @@ fn main raise {
     Err(error) => fail(error.describe())
   }
   println(@dist.timed_profile_to_csv(timed))
+  println(
+    @dist.profile_risk_to_csv(@dist.summarize_timed_profile(timed).unwrap()),
+  )
 }

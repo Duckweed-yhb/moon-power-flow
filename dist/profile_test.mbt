@@ -134,3 +134,42 @@ test "timed CSV quotes and escapes timestamps" {
   let csv = @dist.timed_profile_to_csv(points)
   assert_true(csv.contains("\"hour \"\"A\"\", local\",0,"))
 }
+
+///|
+test "risk summary tracks duration, worst voltage and peak loss" {
+  let points = @dist.run_load_profile(
+    @dist.case_four_node(),
+    [0.2, 1.0, 1.5, 0.2],
+    0.997,
+    1.05,
+    1.0e-12,
+    100,
+  ).unwrap()
+  let summary = @dist.summarize_profile(points).unwrap()
+  assert_eq(summary.sample_count(), 4)
+  assert_eq(summary.violation_steps(), 2)
+  assert_true(summary.total_violations() >= summary.violation_steps())
+  assert_eq(summary.longest_violation_run(), 2)
+  assert_eq(summary.worst_voltage_step(), 2)
+  assert_eq(summary.peak_loss_step(), 2)
+  assert_true(summary.worst_min_voltage() < 0.997)
+  assert_true(summary.peak_loss_active() > 0.0)
+}
+
+///|
+test "risk summary rejects empty profiles and exports stable CSV" {
+  match @dist.summarize_profile([]) {
+    Err(message) => assert_true(message.contains("empty"))
+    Ok(_) => fail("empty profile must not have a summary")
+  }
+  let points = @dist.run_load_profile(
+    @dist.case_balanced(),
+    [1.0],
+    0.999,
+    1.05,
+    1.0e-12,
+    100,
+  ).unwrap()
+  let csv = @dist.profile_risk_to_csv(@dist.summarize_profile(points).unwrap())
+  assert_true(csv.has_prefix("sample_count,violation_steps,total_violations"))
+}
