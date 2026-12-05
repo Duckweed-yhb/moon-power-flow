@@ -72,6 +72,28 @@ ZIP 负荷组合恒阻抗、恒电流和恒功率三种静态分量。节点或�
 
 项目提供对称分量、负序电压不平衡度（VUF）、支路损耗、功率平衡、电压越限和中性点位移估算。单相高斯–赛德尔实现保留为平衡假设下的对照基线，不是三相求解器的替代品。
 
+### 批量工况与时间序列
+
+`run_load_profile` 可对同一馈线按负荷倍率序列批量执行潮流计算。每一步返回电压极值、有功损耗、根节点注入、越限数量与迭代次数；非法倍率和不收敛工况会携带步号，便于定位长时间序列中的异常点。`profile_to_csv` 可直接生成稳定表头的 CSV 报告。
+
+```moonbit
+let points = @dist.run_load_profile(
+  @dist.case_four_node(),
+  [0.55, 0.80, 1.00, 1.25],
+  0.95,
+  1.05,
+  1.0e-9,
+  100,
+).unwrap()
+println(@dist.profile_to_csv(points))
+```
+
+完整示例位于 `examples/profile_demo`：
+
+```sh
+moon run examples/profile_demo --target native
+```
+
 ## 可复现验证
 
 ### IEEE 4 节点馈线与 OpenDSS
