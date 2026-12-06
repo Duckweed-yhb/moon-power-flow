@@ -80,6 +80,8 @@ ZIP 负荷组合恒阻抗、恒电流和恒功率三种静态分量。节点或�
 
 `summarize_profile` / `summarize_timed_profile` 将逐步结果压缩为工程风险摘要，包括发生越限的采样点数、所有节点/相的累计越限数、最长连续越限区间、最低电压工况和峰值损耗工况。采样点等间隔时，将越限点数乘以采样周期即可得到越限持续时间；`profile_risk_to_csv` 可导出单行摘要。
 
+对于等间隔量测，`violation_duration_hours` 与 `longest_violation_duration_hours` 会校验采样间隔并直接换算累计越限时长和最长连续越限时长，避免报表层重复实现单位换算或把“节点/相次数”误当作持续时间。
+
 ```moonbit
 let points = @dist.run_load_profile(
   @dist.case_four_node(),

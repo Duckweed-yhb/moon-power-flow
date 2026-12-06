@@ -547,3 +547,32 @@ pub fn profile_risk_to_csv(summary : ProfileRiskSummary) -> String {
   summary.peak_loss_active().to_string() +
   "\n"
 }
+
+///|
+/// 将等间隔采样的越限点数换算为累计越限时长（小时）。
+///
+/// `sample_interval_minutes` 必须为有限正数。该值反映“有任一相越限”的
+/// 采样时长，不会把同一时刻多个节点/相重复计时。
+pub fn violation_duration_hours(
+  summary : ProfileRiskSummary,
+  sample_interval_minutes : Double,
+) -> Result[Double, String] {
+  if !profile_finite(sample_interval_minutes) || sample_interval_minutes <= 0.0 {
+    return Err("sample interval minutes must be finite and positive")
+  }
+  Ok(summary.violation_steps().to_double() * sample_interval_minutes / 60.0)
+}
+
+///|
+/// 将最长连续越限采样段换算为小时，便于直接用于运行风险报告。
+pub fn longest_violation_duration_hours(
+  summary : ProfileRiskSummary,
+  sample_interval_minutes : Double,
+) -> Result[Double, String] {
+  if !profile_finite(sample_interval_minutes) || sample_interval_minutes <= 0.0 {
+    return Err("sample interval minutes must be finite and positive")
+  }
+  Ok(
+    summary.longest_violation_run().to_double() * sample_interval_minutes / 60.0,
+  )
+}

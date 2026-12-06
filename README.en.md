@@ -72,6 +72,7 @@ moon-power-flow/
 - Batch load profiles (`dist/profile.mbt`): `run_load_profile` solves an ordered sequence of load multipliers against the same base feeder and records voltage extremes, active loss, root injection, violation count and iteration count for every step. Errors retain the failing step index, and `profile_to_csv` emits a stable numeric CSV report. Run `moon run examples/profile_demo --target native` for a complete example.
 - Timestamped node-level snapshots: `run_node_load_profile` applies independent per-node multipliers to each snapshot while unspecified nodes retain their base load. Unknown nodes, duplicates and invalid factors report the failing snapshot index; `timed_profile_to_csv` quotes and escapes timestamps for downstream analysis.
 - Engineering risk summary: `summarize_profile` and `summarize_timed_profile` count violation samples, total per-node/per-phase violations and the longest consecutive violation run, and locate the minimum-voltage and peak-loss steps. For uniformly spaced samples, multiplying run length by the sampling period gives violation duration; `profile_risk_to_csv` exports the summary.
+- Duration conversion: `violation_duration_hours` and `longest_violation_duration_hours` validate a positive finite sampling interval and convert sampled violations into cumulative and longest-continuous operating hours without double-counting simultaneous node/phase violations.
 
 ### Single-phase balanced (`model/` + `ybus/` + `solver/`, comparison)
 

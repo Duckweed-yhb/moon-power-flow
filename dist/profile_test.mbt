@@ -173,3 +173,39 @@ test "risk summary rejects empty profiles and exports stable CSV" {
   let csv = @dist.profile_risk_to_csv(@dist.summarize_profile(points).unwrap())
   assert_true(csv.has_prefix("sample_count,violation_steps,total_violations"))
 }
+
+///|
+test "risk summary converts sampled violations into operating duration" {
+  let points = @dist.run_load_profile(
+    @dist.case_four_node(),
+    [0.2, 1.0, 1.5, 0.2, 1.5],
+    0.99,
+    1.01,
+    1.0e-10,
+    100,
+  ).unwrap()
+  let summary = @dist.summarize_profile(points).unwrap()
+  assert_eq(
+    @dist.violation_duration_hours(summary, 15.0),
+    Ok(summary.violation_steps().to_double() * 0.25),
+  )
+  assert_eq(
+    @dist.longest_violation_duration_hours(summary, 15.0),
+    Ok(summary.longest_violation_run().to_double() * 0.25),
+  )
+}
+
+///|
+test "risk duration rejects invalid sampling intervals" {
+  let points = @dist.run_load_profile(
+    @dist.case_balanced(),
+    [1.0],
+    0.9,
+    1.1,
+    1.0e-10,
+    100,
+  ).unwrap()
+  let summary = @dist.summarize_profile(points).unwrap()
+  assert_true(@dist.violation_duration_hours(summary, 0.0) is Err(_))
+  assert_true(@dist.longest_violation_duration_hours(summary, -15.0) is Err(_))
+}
