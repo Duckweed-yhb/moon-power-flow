@@ -1,0 +1,55 @@
+///|
+test "single-phase outage scan covers every edge and phase" {
+  let net = @dist.case_four_node()
+  let rows = @dist.scan_single_phase_outages(net, 0.95, 1.05, 1.0e-10, 100).unwrap()
+  assert_eq(rows.length(), net.edge_count() * 3)
+  for row in rows {
+    assert_true(row.phase() >= 0 && row.phase() < 3)
+    assert_true(row.converged())
+    assert_true(row.min_voltage() is Some(_))
+    assert_true(row.violation_count() is Some(_))
+  }
+}
+
+///|
+test "outage scenarios are independent and identify the opened phase" {
+  let rows = @dist.scan_single_phase_outages(
+    @dist.case_balanced(),
+    0.95,
+    1.05,
+    1.0e-10,
+    100,
+  ).unwrap()
+  assert_eq(rows.length(), 9)
+  assert_eq(rows[0].edge_index(), 0)
+  assert_eq(rows[0].phase(), 0)
+  assert_eq(rows[1].phase(), 1)
+  assert_eq(rows[2].phase(), 2)
+  assert_eq(rows[0].min_voltage(), Some(0.0))
+  assert_eq(rows[1].min_voltage(), Some(0.0))
+  assert_eq(rows[2].min_voltage(), Some(0.0))
+}
+
+///|
+test "contingency CSV is stable and invalid options are rejected" {
+  let rows = @dist.scan_single_phase_outages(
+    @dist.case_balanced(),
+    0.95,
+    1.05,
+    1.0e-10,
+    100,
+  ).unwrap()
+  let csv = @dist.phase_contingencies_to_csv(rows)
+  assert_true(csv.has_prefix("edge_index,from_id,to_id,phase,converged"))
+  assert_true(csv.contains("0,1,2,0,true,0,"))
+  assert_true(
+    @dist.scan_single_phase_outages(
+      @dist.case_balanced(),
+      1.1,
+      0.9,
+      1.0e-10,
+      100,
+    )
+    is Err(_),
+  )
+}

@@ -30,6 +30,6 @@ moon run examples/dist_demo --target native
 moon run examples/profile_demo --target native
 ```
 
-示例输出统一负荷倍率序列、带时间标签的节点级快照、逐步 CSV 和风险摘要 CSV。当前 Native、JavaScript、Wasm、Wasm-GC 四后端均为 138/138。
+示例输出统一负荷倍率序列、带时间标签的节点级快照、逐步 CSV 和风险摘要 CSV。当前 Native、JavaScript、Wasm、Wasm-GC 四后端均为 145/145。`scan_single_phase_outages` 还可形成逐支路、逐相的 N-1 开相风险清单，并通过 `phase_contingencies_to_csv` 导出。
 
 [使用说明](README.md) · [版本记录](CHANGELOG.md) · [代码与数据来源](PROVENANCE.md)
