@@ -42,4 +42,9 @@ fn main raise {
   println(
     @dist.profile_risk_to_csv(@dist.summarize_timed_profile(timed).unwrap()),
   )
+  println(
+    @dist.timed_profile_risk_to_csv(
+      @dist.summarize_timed_profile_with_labels(timed).unwrap(),
+    ),
+  )
 }

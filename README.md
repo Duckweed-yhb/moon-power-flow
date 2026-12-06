@@ -82,6 +82,8 @@ ZIP 负荷组合恒阻抗、恒电流和恒功率三种静态分量。节点或�
 
 对于等间隔量测，`violation_duration_hours` 与 `longest_violation_duration_hours` 会校验采样间隔并直接换算累计越限时长和最长连续越限时长，避免报表层重复实现单位换算或把“节点/相次数”误当作持续时间。
 
+`summarize_timed_profile_with_labels` 会进一步把最低电压和峰值损耗工况映射回原始时间标签；`timed_profile_risk_to_csv` 可直接输出带时间定位的风险摘要，便于告警回查和运行日报使用。
+
 ```moonbit
 let points = @dist.run_load_profile(
   @dist.case_four_node(),
@@ -183,7 +185,7 @@ moon test --target wasm
 pwsh scripts/check-release.ps1
 ```
 
-当前四个后端均为 `138/138`。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、批量时间序列、节点级负荷快照、风险汇总、异常输入与数值回归。
+当前四个后端均为 `142/142`。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归。
 
 ## 已知边界
 

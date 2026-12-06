@@ -209,3 +209,36 @@ test "risk duration rejects invalid sampling intervals" {
   assert_true(@dist.violation_duration_hours(summary, 0.0) is Err(_))
   assert_true(@dist.longest_violation_duration_hours(summary, -15.0) is Err(_))
 }
+
+///|
+test "timed risk summary preserves worst and peak timestamps" {
+  let snapshots = [
+    @dist.LoadSnapshot::new("2026-12-06 08:00", [
+      @dist.NodeLoadFactor::new(2, 0.5),
+    ]),
+    @dist.LoadSnapshot::new("2026-12-06 09:00", [
+      @dist.NodeLoadFactor::new(2, 2.0),
+    ]),
+    @dist.LoadSnapshot::new("hour \"C\", local", [
+      @dist.NodeLoadFactor::new(2, 1.0),
+    ]),
+  ]
+  let points = @dist.run_node_load_profile(
+    @dist.case_four_node(),
+    snapshots,
+    0.99,
+    1.01,
+    1.0e-10,
+    100,
+  ).unwrap()
+  let risk = @dist.summarize_timed_profile_with_labels(points).unwrap()
+  assert_eq(risk.worst_voltage_timestamp(), "2026-12-06 09:00")
+  assert_eq(risk.peak_loss_timestamp(), "2026-12-06 09:00")
+  let csv = @dist.timed_profile_risk_to_csv(risk)
+  assert_true(csv.contains("\"2026-12-06 09:00\""))
+}
+
+///|
+test "timed risk summary rejects an empty series" {
+  assert_true(@dist.summarize_timed_profile_with_labels([]) is Err(_))
+}

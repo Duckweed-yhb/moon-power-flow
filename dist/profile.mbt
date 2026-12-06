@@ -527,6 +527,63 @@ pub fn summarize_timed_profile(
 }
 
 ///|
+/// 带时间标签的运行风险摘要。数值指标沿用 `ProfileRiskSummary`，并把最低
+/// 电压与峰值损耗工况映射回原始时间标签，供告警、报表和事件回放直接使用。
+pub struct TimedProfileRiskSummary {
+  summary : ProfileRiskSummary
+  worst_voltage_timestamp : String
+  peak_loss_timestamp : String
+}
+
+///|
+pub fn TimedProfileRiskSummary::summary(
+  self : TimedProfileRiskSummary,
+) -> ProfileRiskSummary {
+  self.summary
+}
+
+///|
+pub fn TimedProfileRiskSummary::worst_voltage_timestamp(
+  self : TimedProfileRiskSummary,
+) -> String {
+  self.worst_voltage_timestamp
+}
+
+///|
+pub fn TimedProfileRiskSummary::peak_loss_timestamp(
+  self : TimedProfileRiskSummary,
+) -> String {
+  self.peak_loss_timestamp
+}
+
+///|
+/// 汇总带时间标签的快照，并保留最低电压与峰值损耗发生时间。
+pub fn summarize_timed_profile_with_labels(
+  points : Array[TimedProfilePoint],
+) -> Result[TimedProfileRiskSummary, String] {
+  let summary = match summarize_timed_profile(points) {
+    Err(e) => return Err(e)
+    Ok(value) => value
+  }
+  let mut worst_label = ""
+  let mut peak_label = ""
+  for timed in points {
+    let step = timed.point().step()
+    if step == summary.worst_voltage_step() {
+      worst_label = timed.timestamp()
+    }
+    if step == summary.peak_loss_step() {
+      peak_label = timed.timestamp()
+    }
+  }
+  Ok({
+    summary,
+    worst_voltage_timestamp: worst_label,
+    peak_loss_timestamp: peak_label,
+  })
+}
+
+///|
 /// 将风险摘要导出为单行 CSV。
 pub fn profile_risk_to_csv(summary : ProfileRiskSummary) -> String {
   "sample_count,violation_steps,total_violations,longest_violation_run,worst_voltage_step,worst_min_voltage_pu,peak_loss_step,peak_loss_active_pu\n" +
@@ -545,6 +602,33 @@ pub fn profile_risk_to_csv(summary : ProfileRiskSummary) -> String {
   summary.peak_loss_step().to_string() +
   "," +
   summary.peak_loss_active().to_string() +
+  "\n"
+}
+
+///|
+/// 导出带时间标签的关键风险工况。标签按 CSV 规则转义。
+pub fn timed_profile_risk_to_csv(summary : TimedProfileRiskSummary) -> String {
+  let base = summary.summary()
+  let worst = summary
+    .worst_voltage_timestamp()
+    .replace_all(old="\"", new="\"\"")
+  let peak = summary.peak_loss_timestamp().replace_all(old="\"", new="\"\"")
+  "sample_count,violation_steps,total_violations,longest_violation_run,worst_voltage_timestamp,worst_min_voltage_pu,peak_loss_timestamp,peak_loss_active_pu\n" +
+  base.sample_count().to_string() +
+  "," +
+  base.violation_steps().to_string() +
+  "," +
+  base.total_violations().to_string() +
+  "," +
+  base.longest_violation_run().to_string() +
+  ",\"" +
+  worst +
+  "\"," +
+  base.worst_min_voltage().to_string() +
+  ",\"" +
+  peak +
+  "\"," +
+  base.peak_loss_active().to_string() +
   "\n"
 }
 

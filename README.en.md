@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-12-05): native, js, wasm-gc and wasm each pass 138/138 tests.
+> Local verification (2026-12-06): native, js, wasm-gc and wasm each pass 142/142 tests.
 
 [中文](./README.md) · English
 
@@ -73,6 +73,7 @@ moon-power-flow/
 - Timestamped node-level snapshots: `run_node_load_profile` applies independent per-node multipliers to each snapshot while unspecified nodes retain their base load. Unknown nodes, duplicates and invalid factors report the failing snapshot index; `timed_profile_to_csv` quotes and escapes timestamps for downstream analysis.
 - Engineering risk summary: `summarize_profile` and `summarize_timed_profile` count violation samples, total per-node/per-phase violations and the longest consecutive violation run, and locate the minimum-voltage and peak-loss steps. For uniformly spaced samples, multiplying run length by the sampling period gives violation duration; `profile_risk_to_csv` exports the summary.
 - Duration conversion: `violation_duration_hours` and `longest_violation_duration_hours` validate a positive finite sampling interval and convert sampled violations into cumulative and longest-continuous operating hours without double-counting simultaneous node/phase violations.
+- Timestamped risk location: `summarize_timed_profile_with_labels` maps the minimum-voltage and peak-loss operating points back to their source timestamps, while `timed_profile_risk_to_csv` emits a directly traceable report row.
 
 ### Single-phase balanced (`model/` + `ybus/` + `solver/`, comparison)
 
