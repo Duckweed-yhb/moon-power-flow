@@ -1,0 +1,68 @@
+///|
+/// 内存与单次运行基准：按命令行节点数构建同一链式馈线，求解一次后退出。
+///
+/// 口径说明：
+///
+/// - 网架：与 `scale_demo` / `bench_wallclock` 相同的链式辐射网，总阻抗与总
+///   负荷不随节点数变化，只拉长馈线；`tol = 1e-9 p.u.`，`max_iter = 2000`。
+/// - 内存：进程内没有分配器峰值 / RSS 统计接口，本示例不自己报内存；峰值 RSS
+///   由宿主侧（PowerShell）在进程存活期间按固定间隔采样 `WorkingSet64` 得到，
+///   见 `docs/VERIFICATION.md` §4.2。分配器累计分配峰值未测。
+/// - 单次运行：本示例每档只求解一次，输出迭代数、收敛偏差与毫秒级耗时，
+///   不做多次统计；5000 节点单次结果见 §4.3。
+///
+/// 运行：`moon run examples/bench_memory --target native -- 1000`
+fn build_chain(n : Int32) -> @dist.DistNet {
+  let segments = (n - 1).to_double()
+  let per_seg = @model.cx(0.02 / segments, 0.04 / segments)
+  let z3 = @dist.z3_diag(per_seg, per_seg, per_seg)
+  let per_node = @model.cx(0.3 / segments, 0.1 / segments)
+  let nodes : Array[@dist.DistNode] = []
+  let edges : Array[@dist.DistEdge] = []
+  let mut i = 1
+  while i <= n {
+    let s = if i == 1 {
+      @dist.Phasor::zero()
+    } else {
+      @dist.Phasor::uniform(per_node)
+    }
+    nodes.push(@dist.DistNode::make(i, s))
+    if i > 1 {
+      edges.push(@dist.DistEdge::make(i - 1, i, z3))
+    }
+    i = i + 1
+  }
+  @dist.DistNet::make(nodes, edges, 1, @dist.Phasor::balanced(1.0, 0.0))
+}
+
+///|
+fn parse_node_count(args : Array[String]) -> Int32 {
+  if args.length() < 2 {
+    return 1000
+  }
+  @string.parse_int(args[1]) catch {
+    _ => 1000
+  }
+}
+
+///|
+fn main raise {
+  let n = parse_node_count(@env.args())
+  let net = build_chain(n)
+  let t0 = @env.now()
+  let r = match @dist.solve_validated(net, 1.0e-9, 2000) {
+    Ok(r) => r
+    Err(e) => fail(n.to_string() + "\tsweep error: " + e.describe())
+  }
+  let t1 = @env.now()
+  let elapsed_ms = (t1 - t0).to_double()
+  println(
+    n.to_string() +
+    "\t" +
+    r.iter().to_string() +
+    "\t" +
+    r.max_dv().to_string() +
+    "\t" +
+    elapsed_ms.to_string(),
+  )
+}
