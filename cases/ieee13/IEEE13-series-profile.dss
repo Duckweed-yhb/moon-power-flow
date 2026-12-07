@@ -47,6 +47,11 @@ New Load.675c bus1=675.3 phases=1 conn=wye model=1 kv=2.4 kw=290 kvar=212
 New Load.611c bus1=611.3 phases=1 conn=wye model=1 kv=2.4 kw=170 kvar=80
 New Load.652a bus1=652.1 phases=1 conn=wye model=1 kv=2.4 kw=128 kvar=86
 
+! cap1：675 三相并联电容 600 kvar @4.16 kV，星形固定投切（默认 state=fixed）。
+New Capacitor.cap1 bus1=675.1.2.3 phases=3 conn=wye kv=4.16 kvar=[600]
+! cap2：611.3 单相 c 相并联电容 100 kvar @2.4 kV，星形固定投切。
+New Capacitor.cap2 bus1=611.3 phases=1 conn=wye kv=2.4 kvar=[100]
+
 BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
 Set VoltageBases=[4.16]
 CalcVoltageBases

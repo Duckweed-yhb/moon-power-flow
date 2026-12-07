@@ -137,12 +137,14 @@ fn make_ieee4_yy(ratio : Double) -> DistNet {
 /// IEEE 13-node feeder series-model profile used for an OpenDSS cross-check.
 ///
 /// This is deliberately not advertised as the complete IEEE feeder: the source
-/// is placed at RG60 (regulators bypassed), shunt capacitance and capacitors are
-/// omitted, bus 634 and its 4.16/0.48 kV transformer are outside the profile,
-/// and the original delta loads at 671/692 are represented by equal-total-power
-/// grounded-wye loads. The remaining 13-node radial graph preserves the official
-/// line matrices, lengths, phase availability and wye loads on a 5 MVA base.
-/// `cases/ieee13/README.md` records the exact mapping and source revision.
+/// is placed at RG60 (regulators bypassed), bus 634 and its 4.16/0.48 kV
+/// transformer are outside the profile, and the original delta loads at
+/// 671/692 are represented by equal-total-power grounded-wye loads. The two
+/// shunt capacitors (cap1 600 kvar @675, cap2 100 kvar @611.3) are included as
+/// per-phase susceptance on a 5 MVA base. The remaining 13-node radial graph
+/// preserves the official line matrices, lengths, phase availability and wye
+/// loads on a 5 MVA base. `cases/ieee13/README.md` records the exact mapping
+/// and source revision.
 pub fn case_ieee13_series_profile() -> DistNet {
   let z601_2000 = z3_symmetric(
     @model.cx(0.0379212509, 0.1113998306),
@@ -262,22 +264,27 @@ pub fn case_ieee13_series_profile() -> DistNet {
       ), // 645
       DistNode::make(8, Phasor::zero()), // 646
       DistNode::make(9, Phasor::uniform(@model.cx(0.0340, 0.0302))), // 692
-      DistNode::make(
+      DistNode::make_with_shunt(
         10,
         phasor(
           @model.cx(0.2910, 0.1140),
           @model.cx(0.0408, 0.0360),
           @model.cx(0.1740, 0.1272),
         ),
+        // cap1：675 三相电容 600 kvar @4.16 kV，每相 200 kvar。5 MVA 三相基准、
+        // 每相基准 1666.7 kVA，额定电压等于基准电压 → B_pu = 200 / 1666.7 = 0.120。
+        Phasor::uniform(@model.cx(0.0, 0.120)),
       ), // 675
       DistNode::make(11, Phasor::zero()), // 684
-      DistNode::make(
+      DistNode::make_with_shunt(
         12,
         phasor(
           @model.cx(0.0, 0.0),
           @model.cx(0.0, 0.0),
           @model.cx(0.1020, 0.0480),
         ),
+        // cap2：611.3 单相 c 相电容 100 kvar @2.4 kV；B_pu = 100 / 1666.7 = 0.060。
+        phasor(@model.cx(0.0, 0.0), @model.cx(0.0, 0.0), @model.cx(0.0, 0.060)),
       ), // 611
       DistNode::make(
         13,

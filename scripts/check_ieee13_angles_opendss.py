@@ -14,8 +14,9 @@ Angle tolerance: 0.02 deg (~3.5e-4 rad). It follows from the magnitude
 tolerance 3.0e-4 p.u. divided by the lowest nominal connected voltage
 (~0.87 p.u.): |delta theta| <= delta|V|/|V| ~= 3.45e-4 rad ~= 0.0198 deg,
 rounded up to 0.02 deg. The same modeling-boundary basis as the magnitude
-check applies (omitted shunt capacitance, regulator and 634 transformer;
-delta-wye loads converted to equal-total-power wye).
+check applies: the two shunt capacitors are included on both sides; the
+regulator, the 634 transformer and line shunt capacitance are omitted, and
+delta-wye loads are converted to equal-total-power wye).
 """
 
 from __future__ import annotations
