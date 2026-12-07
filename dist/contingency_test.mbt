@@ -53,3 +53,19 @@ test "contingency CSV is stable and invalid options are rejected" {
     is Err(_),
   )
 }
+
+///|
+test "contingency summary separates solver failures from limit violations" {
+  let rows = @dist.scan_single_phase_outages(
+    @dist.case_balanced(),
+    0.95,
+    1.05,
+    1.0e-10,
+    100,
+  ).unwrap()
+  let summary = @dist.summarize_phase_contingencies(rows)
+  assert_eq(summary.scenarios(), 9)
+  assert_eq(summary.non_converged(), 0)
+  assert_true(summary.scenarios_with_violations() > 0)
+  assert_true(summary.total_violations() >= summary.scenarios_with_violations())
+}

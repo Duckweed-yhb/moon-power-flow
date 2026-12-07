@@ -70,6 +70,66 @@ pub fn PhaseContingency::error(self : PhaseContingency) -> String? {
 }
 
 ///|
+/// Compact N-1 screening summary for dashboards and acceptance reports.
+pub struct ContingencySummary {
+  scenarios : Int32
+  non_converged : Int32
+  scenarios_with_violations : Int32
+  total_violations : Int32
+}
+
+///|
+pub fn ContingencySummary::scenarios(self : ContingencySummary) -> Int32 {
+  self.scenarios
+}
+
+///|
+pub fn ContingencySummary::non_converged(self : ContingencySummary) -> Int32 {
+  self.non_converged
+}
+
+///|
+pub fn ContingencySummary::scenarios_with_violations(
+  self : ContingencySummary,
+) -> Int32 {
+  self.scenarios_with_violations
+}
+
+///|
+pub fn ContingencySummary::total_violations(self : ContingencySummary) -> Int32 {
+  self.total_violations
+}
+
+///|
+pub fn summarize_phase_contingencies(
+  rows : Array[PhaseContingency],
+) -> ContingencySummary {
+  let mut non_converged = 0
+  let mut scenarios_with_violations = 0
+  let mut total_violations = 0
+  for row in rows {
+    if !row.converged() {
+      non_converged += 1
+    }
+    match row.violation_count() {
+      Some(count) => {
+        total_violations += count
+        if count > 0 {
+          scenarios_with_violations += 1
+        }
+      }
+      None => ()
+    }
+  }
+  {
+    scenarios: rows.length(),
+    non_converged,
+    scenarios_with_violations,
+    total_violations,
+  }
+}
+
+///|
 /// Scan every branch and phase with that phase opened while the other phases
 /// remain in their original switch state. Each scenario is independent and
 /// starts from the same base network.

@@ -1,5 +1,7 @@
 # Changelog
 
+- 单相 N-1 扫描新增汇总指标，区分不收敛场景、发生越限的场景数和越限总数，便于季度赛演示与批量报告。
+
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
 ## [Unreleased]
