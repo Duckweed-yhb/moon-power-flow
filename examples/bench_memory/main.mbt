@@ -1,5 +1,5 @@
 ///|
-/// 内存与单次运行基准：按命令行节点数构建同一链式馈线，求解一次后退出。
+/// 内存与运行基准：按命令行节点数构建同一链式馈线，求解后退出。
 ///
 /// 口径说明：
 ///
@@ -8,10 +8,13 @@
 /// - 内存：进程内没有分配器峰值 / RSS 统计接口，本示例不自己报内存；峰值 RSS
 ///   由宿主侧（PowerShell）在进程存活期间按固定间隔采样 `WorkingSet64` 得到，
 ///   见 `docs/VERIFICATION.md` §4.2。分配器累计分配峰值未测。
-/// - 单次运行：本示例每档只求解一次，输出迭代数、收敛偏差与毫秒级耗时，
-///   不做多次统计；5000 节点单次结果见 §4.3。
+/// - 重复次数：第二个可选参数 `repeats`，默认 1。`repeats = 1` 为单次求解后
+///   退出，对应单次峰值 RSS 口径；`repeats > 1` 在同一进程内对同一网架重复求解
+///   N 次，让短寿命的小网架进程活到宿主采样窗口内，此时宿主采到的是重复求解
+///   后的稳态驻留 RSS，**不是单次峰值**，单列口径，见 §4.2 末档说明。
 ///
 /// 运行：`moon run examples/bench_memory --target native -- 1000`
+/// 稳态驻留采样：`moon run examples/bench_memory --target native -- 4 5000`
 fn build_chain(n : Int32) -> @dist.DistNet {
   let segments = (n - 1).to_double()
   let per_seg = @model.cx(0.02 / segments, 0.04 / segments)
@@ -46,23 +49,47 @@ fn parse_node_count(args : Array[String]) -> Int32 {
 }
 
 ///|
+fn parse_repeats(args : Array[String]) -> Int32 {
+  if args.length() < 3 {
+    return 1
+  }
+  let parsed = @string.parse_int(args[2]) catch { _ => 1 }
+  if parsed < 1 {
+    return 1
+  }
+  parsed
+}
+
+///|
 fn main raise {
-  let n = parse_node_count(@env.args())
+  let args = @env.args()
+  let n = parse_node_count(args)
+  let repeats = parse_repeats(args)
   let net = build_chain(n)
   let t0 = @env.now()
-  let r = match @dist.solve_validated(net, 1.0e-9, 2000) {
+  let mut last = match @dist.solve_validated(net, 1.0e-9, 2000) {
     Ok(r) => r
     Err(e) => fail(n.to_string() + "\tsweep error: " + e.describe())
+  }
+  let mut k = 1
+  while k < repeats {
+    last = match @dist.solve_validated(net, 1.0e-9, 2000) {
+      Ok(r) => r
+      Err(e) => fail(n.to_string() + "\tsweep error: " + e.describe())
+    }
+    k = k + 1
   }
   let t1 = @env.now()
   let elapsed_ms = (t1 - t0).to_double()
   println(
     n.to_string() +
     "\t" +
-    r.iter().to_string() +
+    last.iter().to_string() +
     "\t" +
-    r.max_dv().to_string() +
+    last.max_dv().to_string() +
     "\t" +
-    elapsed_ms.to_string(),
+    elapsed_ms.to_string() +
+    "\t" +
+    repeats.to_string(),
   )
 }
