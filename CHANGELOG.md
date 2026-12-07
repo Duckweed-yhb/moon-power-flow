@@ -5,7 +5,9 @@
 ## [Unreleased]
 
 - 小规模墙钟基准：新增 `examples/bench_wallclock`，在 4 / 13 / 100 / 1000 节点链式馈线上各重复 20 次经校验求解，用单调时钟输出中位数、最小 / 最大值与均值（µs）；环境（CPU、OS、moon 版本）、批次口径与本机实测表记录于 `docs/VERIFICATION.md` §4.1。基准只描述本实现同口径规模趋势，不做跨语言或跨求解器耗时定论；OpenDSS / pandapower 耗时对照本机未执行。
-- 网络模型 JSON 读写与严格校验：新增 `dist_net_to_json` / `dist_net_from_json`（确定性序列化与读入校验）、`power_flow_result_to_json`（逐相电压电流模角、迭代数、最大偏差与功率平衡残差）和经拓扑校验的求解入口 `solve_validated`。读入失败一律返回 `Err` 不 abort，覆盖未知节点引用、重复编号、负电阻/全零自阻抗、非法相编号、缺字段、NaN/Inf 非有限值与非 `pu` 单位；补充 import→solve→export→re-import 往返一致性用例与九类非法输入失败路径用例。CSV 网络输入格式留待后续版本。
+- 网络模型 JSON 读写与严格校验：新增 `dist_net_to_json` / `dist_net_from_json`（确定性序列化与读入校验）、`power_flow_result_to_json`（逐相电压电流模角、迭代数、最大偏差与功率平衡残差）和经拓扑校验的求解入口 `solve_validated`。读入失败一律返回 `Err` 不 abort，覆盖未知节点引用、重复编号、负电阻/全零自阻抗、非法相编号、缺字段、NaN/Inf 非有限值与非 `pu` 单位；补充 import→solve→export→re-import 往返一致性用例与九类非法输入失败路径用例。
+- CSV 网络输入：新增 `dist_net_from_csv`，分节式 CSV（`[meta]` / `[nodes]` / `[edges]`）解析后拼成与 JSON 相同的文档形状，复用 `net_from_json_doc` 同一套语义校验与失败路径；含合法馈线与变压器支路解析、CSV→求解→结果 JSON、CSV 导出 JSON 后再次读入的拓扑与电压往返一致用例，以及未知节点、重复编号、负电阻、全零自阻抗、缺分节、列数不符、非数值、非有限值、非法布尔、表头不符等失败路径用例。CSV 只做网络输入，结果导出仍用 JSON；单元格不支持引号内嵌逗号。
+- 内存 RSS 采样基准与 5000 节点单次记录：新增 `examples/bench_memory`，按节点数构建同一链式馈线、单次求解后退出。内存为宿主侧 1 ms 采样进程 `WorkingSet64` 峰值（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值无进程内接口，记为未测，不用估算填充；4 节点进程短于采样间隔未捕获 RSS，如实记未测。5000 节点为单次、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB；方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.3。
 - N-1 失败分级公开可达：新增 `ContingencyStatus::from_sweep_error`（公开 `SweepErr` → 场景分级映射）与 `contingency_failed`（失败场景行公开工厂）；补充 `Rejected` / `NonConverged` 端到端用例，断言状态分桶、失败档严重度排序位置、CSV/JSON 字段与重复导出一致性。内置扫描在合法径向基准上不逐场景产出这两类失败行，原因与适用边界见 README。
 
 ## [0.2.6] - 2026-12-07
