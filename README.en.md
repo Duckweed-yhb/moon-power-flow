@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-12-08): native, js, wasm-gc and wasm each pass 174/174 tests.
+> Local verification (2026-12-08): native, js, wasm-gc and wasm each pass 178/178 tests.
 
 [中文](./README.md) · English
 
@@ -106,7 +106,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 
 ## Verified (local runs, 2026-12-08)
 
-- Current working tree: native, js, wasm and wasm-gc each pass 174/174 (measured 2026-12-08).
+- Current working tree: native, js, wasm and wasm-gc each pass 178/178 (measured 2026-12-08).
 - OpenDSS comparisons run locally (2026-12-08, `opendssdirect.py` 0.9.4; environment and numbers in [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1) and are re-run in the CI ubuntu job; pandapower 3.5.6 installs and imports locally, but no comparison model/script is wired in locally or in CI, and OpenDSS results are not used as a pandapower substitute. Local metrics, tolerance basis, scale behaviour and the list of items not run locally are recorded in [docs/VERIFICATION.md](./docs/VERIFICATION.md).
 - `scan_single_phase_outages` opens every branch phase independently and records convergence, voltage extrema/violations, active loss and iterations. Each scenario carries a `ContingencyStatus` (`Rejected` / `NonConverged` are solver failures; `Nominal` / `VoltageViolation` / `DeEnergized` are successful solves), plus affected nodes, de-energized phases, fully isolated nodes, unserved active demand (pu) and a severity score. `rank_phase_contingencies` sorts by severity descending with an edge/phase tie-break; `phase_contingencies_to_csv` and `phase_contingencies_to_json` export deterministic review artifacts. This is single-conductor contingency screening, not full three-phase branch outage, network reconfiguration, or protection coordination.
 
@@ -119,8 +119,8 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 - Tap sweep (end of the same `dist_demo` output): on the two-node `1 -transformer-> 2` network, taps run from −4 to +4 at 1.25% per step with only the ratio changed. Bus 2 `|V2_a|` climbs monotonically from `0.94661 pu` at `tap -4` through `0.98424` at `tap -1` and `0.99678` at `tap 0` to `1.04694 pu` at `tap 4` - about 1.27% voltage per 1.25% ratio step, so both the direction and the size of regulation are measured rather than asserted. The OLTC segment shows how to reach a target; this segment shows the tap-to-voltage mapping.
 - Independent baseline: the 18 voltage components of the three non-root buses in the four-node case are computed by `scripts/gen_dist_fixtures.py` (an independent Python backward/forward sweep) and hard-coded in `dist/fixtures_test.mbt`; they are not taken from this library's output.
 - IEEE/OpenDSS baseline: `cases/ieee4/4Bus-YY-Bal.DSS` preserves EPRI OpenDSS's IEEE 4-bus Y-Y balanced feeder. `python scripts/check_ieee4_opendss.py` runs OpenDSSDirect and MoonBit independently and compares all 12 bus-phase voltage magnitudes within `1.5e-4 pu`; local max error `1.077e-4 pu`. The tap=1.05 variant (`check_ieee4_tap_opendss.py`) compares 12 phases within `2.0e-4 pu`, local max `9.624e-5 pu`. The MoonBit model intentionally omits line shunt capacitance, the tiny source impedance and the magnetising branch; those boundaries are documented rather than hidden in the tolerance.
-- IEEE 13 series profile: `python scripts/check_ieee13_opendss.py` compares 32 energized phase magnitudes within `3.0e-4 pu`, local max `2.175e-5 pu`. `python scripts/check_ieee13_angles_opendss.py` adds a per-phase angle check on the same profile: the OpenDSS source 30° offset is shifted back to the MoonBit root reference, 32 energized phases compared within `0.02°` (~3.5e-4 rad, derived from the magnitude tolerance 3.0e-4 p.u. / nominal |V|≈0.87 p.u.); local max angle error `1.077e-3°`, covering the 611 and 652 single-phase nodes and the 645 two-phase node.
-- Full official feeder reference (OpenDSS-side ledger only): `cases/ieee13/IEEE13-official.dss` transcribes the three single-phase regulators with RegControl, the two shunt capacitor banks, the 671/646/692 delta loads and the 633→634 multi-base transformer; `scripts/dump_ieee13_official.py` exports the per-bus per-phase snapshot to `IEEE13-official.snapshot.txt`. The model-layer gap for each element class is listed in `docs/VERIFICATION.md` §6.1; these are marked not implemented this round, not faked with a wye equivalent or fixed ratio.
+- IEEE 13 series profile: `python scripts/check_ieee13_opendss.py` compares 32 energized phase magnitudes within `3.0e-4 pu`, local max `4.028e-5 pu`. The two shunt capacitor banks (cap1 600 kvar@675, cap2 100 kvar@611.3) are included on both sides. `python scripts/check_ieee13_angles_opendss.py` adds a per-phase angle check on the same profile: the OpenDSS source 30° offset is shifted back to the MoonBit root reference, 32 energized phases compared within `0.02°` (~3.5e-4 rad, derived from the magnitude tolerance 3.0e-4 p.u. / nominal |V|≈0.87 p.u.); local max angle error `7.921e-4°`, covering the 611 and 652 single-phase nodes and the 645 two-phase node.
+- Full official feeder reference (OpenDSS-side ledger only): `cases/ieee13/IEEE13-official.dss` transcribes the three single-phase regulators with RegControl, the two shunt capacitor banks, the 671/646/692 delta loads and the 633→634 multi-base transformer; `scripts/dump_ieee13_official.py` exports the per-bus per-phase snapshot to `IEEE13-official.snapshot.txt`. The model-layer gap for each element class is listed in `docs/VERIFICATION.md` §6.1: shunt capacitors are solved; the regulator controller, delta loads and multi-base transformer remain model-layer unsupported, not faked with a wye equivalent or fixed ratio.
 - Single-phase side: the three-bus GS case converges in 8 sweeps; expected Ybus values are hand-calculated.
 - Package version: `Duckweed/moon-power-flow@0.2.6`. This release includes the timestamped node-level profile workflow, CSV exports and operating-risk summaries, in addition to the transformer, validation and OpenDSS comparison work listed in the changelog.
 
@@ -131,7 +131,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 - Distributed generation (PV-type nodes) and reactive power limits.
 - Newton-Raphson and continuation power flow (voltage collapse margin). The GitHub reference `Zcxssxx/gridflow` (not published to mooncakes) covers balanced positive-sequence NR; this project prioritizes the unbalanced distribution gap.
 - IEEE 123 / 34 node standard cases, sparse storage, and large-scale networks.
-- Per-phase independent regulator controllers with PT/CT ratios and line-drop compensation; node shunt capacitors and line shunt capacitance; delta (line-voltage) loads; and transformers spanning a second voltage base. Gap layers per element class: `docs/VERIFICATION.md` §6.1.
+- Per-phase independent regulator controllers with PT/CT ratios and line-drop compensation; line shunt capacitance; delta (line-voltage) loads; and transformers spanning a second voltage base. Node shunt capacitors (phase-to-ground admittance) are supported; line shunt capacitance and JSON/CSV round-trip export of the shunt admittance are not yet. Gap layers per element class: `docs/VERIFICATION.md` §6.1.
 
 ## Validation and failure-path coverage
 
