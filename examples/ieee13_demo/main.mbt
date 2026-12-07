@@ -17,5 +17,16 @@ fn main {
       " " +
       @model.cx_abs(voltage.c()).to_string(),
     )
+    // 相角行（弧度）：首字段 `ang` 不是母线名，模长解析器会跳过。
+    println(
+      "ang " +
+      names[i] +
+      " " +
+      @model.cx_arg(voltage.a()).to_string() +
+      " " +
+      @model.cx_arg(voltage.b()).to_string() +
+      " " +
+      @model.cx_arg(voltage.c()).to_string(),
+    )
   }
 }
