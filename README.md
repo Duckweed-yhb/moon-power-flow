@@ -186,9 +186,9 @@ moon test --target wasm
 pwsh scripts/check-release.ps1
 ```
 
-当前四个后端均为 `145/145`。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归。
+当前四个后端本机实测均为 `151/151`（2026-12-07）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归。
 
-`scan_single_phase_outages` 会在保持其余开关状态不变的前提下，依次断开每条支路的 a/b/c 相，并记录收敛状态、最低/最高电压、越限数量、有功损耗和迭代次数；`phase_contingencies_to_csv` 可直接生成稳定的评审材料。当前能力是配电网单相导体故障筛查，不等同于完整支路三相退出、重构或保护配合分析。
+`scan_single_phase_outages` 会在保持其余开关状态不变的前提下，依次断开每条支路的 a/b/c 相，并记录收敛状态、最低/最高电压、越限数量、有功损耗和迭代次数。场景先按 `ContingencyStatus` 分级：`Rejected`（配置/拓扑拒绝）、`NonConverged`（未收敛或非有限值）属于求解失败；`Nominal`、`VoltageViolation`、`DeEnergized` 属于成功工况。每条场景同时给出受影响节点数、失电相数、整节点断电数、失供有功（标幺）和严重度评分；`rank_phase_contingencies` 按严重度降序稳定排序，`phase_contingencies_to_csv` / `phase_contingencies_to_json` 可导出稳定、可复现的评审材料。当前能力是配电网单相导体故障筛查，不等同于完整支路三相退出、重构或保护配合分析。
 
 ## 已知边界
 

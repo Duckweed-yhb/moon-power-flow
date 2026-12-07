@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-12-06): native, js, wasm-gc and wasm each pass 145/145 tests.
+> Local verification (2026-12-07): native, js, wasm-gc and wasm each pass 151/151 tests.
 
 [中文](./README.md) · English
 
@@ -102,8 +102,8 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 
 ## Verified (local runs, 2026-12-05)
 
-- Current working tree: native, js, wasm and wasm-gc each pass 145/145.
-- `scan_single_phase_outages` opens every branch phase independently and records convergence, voltage extrema/violations, active loss and iterations; `phase_contingencies_to_csv` provides a stable review artifact. This is single-conductor contingency screening, not full three-phase branch outage, network reconfiguration, or protection coordination.
+- Current working tree: native, js, wasm and wasm-gc each pass 151/151 (measured 2026-12-07).
+- `scan_single_phase_outages` opens every branch phase independently and records convergence, voltage extrema/violations, active loss and iterations. Each scenario carries a `ContingencyStatus` (`Rejected` / `NonConverged` are solver failures; `Nominal` / `VoltageViolation` / `DeEnergized` are successful solves), plus affected nodes, de-energized phases, fully isolated nodes, unserved active demand (pu) and a severity score. `rank_phase_contingencies` sorts by severity descending with an edge/phase tie-break; `phase_contingencies_to_csv` and `phase_contingencies_to_json` export deterministic review artifacts. This is single-conductor contingency screening, not full three-phase branch outage, network reconfiguration, or protection coordination.
 - This round: `moon check --target native --deny-warn` passed.
 - Transformer comparison: k=1 matches a plain line bit-for-bit; k=1.05 raises secondary voltage; larger leakage lowers it; transformer feeder active-power balance holds. A transformer placed behind a line keeps the balance too, and the upstream line current equals `k` times the secondary current. OLTC: invalid config rejected, tap-ratio mapping correct, limits clamped, closed loop does not worsen the target, open controlled phase reports an error instead of exhausting the move budget. ZIP regulation: a constant-power ZIP reproduces `run_oltc`'s final tap, move trace and stop state bit for bit; a mixed load (alpha=0.5 beta=0.2 gamma=0.3) still lands in band; at the same tap a constant-impedance load draws less below nominal (higher voltage than constant power) and more above nominal (lower voltage), so the correction flips sign across rated voltage; the scan covers all 13 taps from -6 to +6 with voltage rising monotonically; a plain line and a missing node both report `Control` on the scan path too. Open phase: open phase current/voltage zero, closed phases normal, balance on closed phases; the same holds when the break sits on the transformer branch (the transformer is modelled as one series branch, so both sides are the same branch) - secondary b-phase voltage and branch b-phase current are zero while a/c still reach the load through the ratio and leakage impedance.
 - Combined case (second half of the same `dist_demo` output): line → transformer → open-phase line, node 3 is the OLTC controlled bus with target `0.97 ± 0.005 pu`. The initial `0.9946 pu` sits above the band, so the tap walk is `tap 0: 0.99455 > tap -1: 0.98203 > tap -2: 0.96950`, settling at `tap -2` (ratio `0.975`) inside the band; in the same solution `|I_b| = 0`, `|V4_b| = 0`, `|V4_a| = 0.96867 pu`. The transformer ratio and the open-phase switch do not mask each other.

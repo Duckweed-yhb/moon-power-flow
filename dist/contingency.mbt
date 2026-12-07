@@ -1,16 +1,49 @@
 ///|
+/// N-1 场景归类。先区分「求解失败」与「求解成功」，成功场景再按供电状态细分；
+/// 分类只描述场景结果，用于报表分组，严重度排序见 `PhaseContingency::severity`。
+pub enum ContingencyStatus {
+  /// 场景被配置或拓扑校验拒绝（非法参数、拓扑不匹配等），没有可比较的计算结果。
+  Rejected
+  /// 求解器执行了迭代，但未在给定次数内收敛，或过程中出现非有限值。
+  NonConverged
+  /// 求解成功：无电压越限，也没有基准工况本带电的相失电。
+  Nominal
+  /// 求解成功，但存在电压越限。
+  VoltageViolation
+  /// 求解成功，但出现基准工况本带电的相在该场景下失电（含整节点断电）。
+  DeEnergized
+}
+
+///|
+pub fn ContingencyStatus::describe(self : ContingencyStatus) -> String {
+  match self {
+    Rejected => "rejected"
+    NonConverged => "non_converged"
+    Nominal => "nominal"
+    VoltageViolation => "voltage_violation"
+    DeEnergized => "de_energized"
+  }
+}
+
+///|
 /// One single-phase branch-outage result in an N-1 scan.
 pub struct PhaseContingency {
   edge_index : Int32
   from_id : Int32
   to_id : Int32
   phase : Int32
+  status : ContingencyStatus
   converged : Bool
   min_voltage : Double?
   max_voltage : Double?
   violation_count : Int32?
+  affected_nodes : Int32?
+  deenergized_phases : Int32?
+  isolated_nodes : Int32?
+  unserved_active : Double?
   total_loss_active : Double?
   iterations : Int32?
+  severity : Double
   error : String?
 }
 
@@ -35,6 +68,12 @@ pub fn PhaseContingency::phase(self : PhaseContingency) -> Int32 {
 }
 
 ///|
+/// 场景归类，见 `ContingencyStatus`。
+pub fn PhaseContingency::status(self : PhaseContingency) -> ContingencyStatus {
+  self.status
+}
+
+///|
 pub fn PhaseContingency::converged(self : PhaseContingency) -> Bool {
   self.converged
 }
@@ -55,6 +94,30 @@ pub fn PhaseContingency::violation_count(self : PhaseContingency) -> Int32? {
 }
 
 ///|
+/// 相对基准工况至少失去一相供电的非根节点数（含整节点断电）。
+pub fn PhaseContingency::affected_nodes(self : PhaseContingency) -> Int32? {
+  self.affected_nodes
+}
+
+///|
+/// 基准工况本带电、该场景下失电的相数。
+pub fn PhaseContingency::deenergized_phases(self : PhaseContingency) -> Int32? {
+  self.deenergized_phases
+}
+
+///|
+/// 三相全部失电的非根节点数（辐射网单相开相下游整段断电的情形）。
+pub fn PhaseContingency::isolated_nodes(self : PhaseContingency) -> Int32? {
+  self.isolated_nodes
+}
+
+///|
+/// 因失电相减少供电的有功负荷（标幺），按基准负荷的有功分量统计。
+pub fn PhaseContingency::unserved_active(self : PhaseContingency) -> Double? {
+  self.unserved_active
+}
+
+///|
 pub fn PhaseContingency::total_loss_active(self : PhaseContingency) -> Double? {
   self.total_loss_active
 }
@@ -62,6 +125,13 @@ pub fn PhaseContingency::total_loss_active(self : PhaseContingency) -> Double? {
 ///|
 pub fn PhaseContingency::iterations(self : PhaseContingency) -> Int32? {
   self.iterations
+}
+
+///|
+/// 严重度排序评分（纯排序用，不是物理量）。分值越大越严重；
+/// 同分按 `(edge_index, phase)` 升序回退，保证四个后端与重复运行结果一致。
+pub fn PhaseContingency::severity(self : PhaseContingency) -> Double {
+  self.severity
 }
 
 ///|
@@ -73,9 +143,17 @@ pub fn PhaseContingency::error(self : PhaseContingency) -> String? {
 /// Compact N-1 screening summary for dashboards and acceptance reports.
 pub struct ContingencySummary {
   scenarios : Int32
+  rejected : Int32
   non_converged : Int32
+  nominal : Int32
+  voltage_violation : Int32
+  de_energized : Int32
   scenarios_with_violations : Int32
   total_violations : Int32
+  affected_nodes : Int32
+  deenergized_phases : Int32
+  isolated_nodes : Int32
+  unserved_active : Double
 }
 
 ///|
@@ -84,8 +162,35 @@ pub fn ContingencySummary::scenarios(self : ContingencySummary) -> Int32 {
 }
 
 ///|
+/// 被配置/拓扑校验拒绝的场景数。
+pub fn ContingencySummary::rejected(self : ContingencySummary) -> Int32 {
+  self.rejected
+}
+
+///|
+/// 求解失败（未收敛或出现非有限值）的场景数。
 pub fn ContingencySummary::non_converged(self : ContingencySummary) -> Int32 {
   self.non_converged
+}
+
+///|
+/// 求解成功且无越限、无失电的场景数。
+pub fn ContingencySummary::nominal(self : ContingencySummary) -> Int32 {
+  self.nominal
+}
+
+///|
+/// 求解成功但存在电压越限的场景数。
+pub fn ContingencySummary::voltage_violation(
+  self : ContingencySummary,
+) -> Int32 {
+  self.voltage_violation
+}
+
+///|
+/// 求解成功但出现失电相的场景数。
+pub fn ContingencySummary::de_energized(self : ContingencySummary) -> Int32 {
+  self.de_energized
 }
 
 ///|
@@ -101,15 +206,53 @@ pub fn ContingencySummary::total_violations(self : ContingencySummary) -> Int32 
 }
 
 ///|
+/// 全部场景受影响节点数之和。
+pub fn ContingencySummary::affected_nodes(self : ContingencySummary) -> Int32 {
+  self.affected_nodes
+}
+
+///|
+/// 全部场景失电相数之和。
+pub fn ContingencySummary::deenergized_phases(
+  self : ContingencySummary,
+) -> Int32 {
+  self.deenergized_phases
+}
+
+///|
+/// 全部场景整节点断电数之和。
+pub fn ContingencySummary::isolated_nodes(self : ContingencySummary) -> Int32 {
+  self.isolated_nodes
+}
+
+///|
+/// 全部场景失供有功之和（标幺）。
+pub fn ContingencySummary::unserved_active(self : ContingencySummary) -> Double {
+  self.unserved_active
+}
+
+///|
 pub fn summarize_phase_contingencies(
   rows : Array[PhaseContingency],
 ) -> ContingencySummary {
+  let mut rejected = 0
   let mut non_converged = 0
+  let mut nominal = 0
+  let mut voltage_violation = 0
+  let mut de_energized = 0
   let mut scenarios_with_violations = 0
   let mut total_violations = 0
+  let mut affected_nodes = 0
+  let mut deenergized_phases = 0
+  let mut isolated_nodes = 0
+  let mut unserved_active = 0.0
   for row in rows {
-    if !row.converged() {
-      non_converged += 1
+    match row.status() {
+      Rejected => rejected += 1
+      NonConverged => non_converged += 1
+      Nominal => nominal += 1
+      VoltageViolation => voltage_violation += 1
+      DeEnergized => de_energized += 1
     }
     match row.violation_count() {
       Some(count) => {
@@ -120,12 +263,36 @@ pub fn summarize_phase_contingencies(
       }
       None => ()
     }
+    match row.affected_nodes() {
+      Some(value) => affected_nodes += value
+      None => ()
+    }
+    match row.deenergized_phases() {
+      Some(value) => deenergized_phases += value
+      None => ()
+    }
+    match row.isolated_nodes() {
+      Some(value) => isolated_nodes += value
+      None => ()
+    }
+    match row.unserved_active() {
+      Some(value) => unserved_active += value
+      None => ()
+    }
   }
   {
     scenarios: rows.length(),
+    rejected,
     non_converged,
+    nominal,
+    voltage_violation,
+    de_energized,
     scenarios_with_violations,
     total_violations,
+    affected_nodes,
+    deenergized_phases,
+    isolated_nodes,
+    unserved_active,
   }
 }
 
@@ -145,6 +312,30 @@ pub fn critical_phase_contingencies(
       out.push(row)
     }
   }
+  out
+}
+
+///|
+/// 按严重度从高到低排序；同分回退到 `(edge_index, phase)` 升序。
+/// 比较器是全序，因此排序结果与后端、重复运行无关。返回新数组，不改输入。
+pub fn rank_phase_contingencies(
+  rows : Array[PhaseContingency],
+) -> Array[PhaseContingency] {
+  let out : Array[PhaseContingency] = []
+  for row in rows {
+    out.push(row)
+  }
+  out.sort_by(fn(a : PhaseContingency, b : PhaseContingency) {
+    let by_score = cmp_double(b.severity(), a.severity())
+    if by_score != 0 {
+      return by_score
+    }
+    let by_edge = cmp_int(a.edge_index(), b.edge_index())
+    if by_edge != 0 {
+      return by_edge
+    }
+    cmp_int(a.phase(), b.phase())
+  })
   out
 }
 
@@ -173,6 +364,16 @@ pub fn scan_single_phase_outages(
   let topo = match build_topology(net) {
     Err(e) => return Err("topology: " + e.describe())
     Ok(value) => value
+  }
+  // 基准工况必须先可解：N-1 影响范围（受影响节点、失电相、失供负荷）都要
+  // 与基准带电状态比较，基准不收敛时没有可比口径，直接拒绝整个扫描。
+  let base_solved = match sweep(net, topo, tolerance, max_iter) {
+    Err(e) => return Err("base case: " + e.describe())
+    Ok(value) => value
+  }
+  let base_supplied : Array[Switch] = []
+  for i in 0..<net.node_count() {
+    base_supplied.push(base_solved.supplied_phases(i).unwrap())
   }
   let out : Array[PhaseContingency] = []
   for edge_index in 0..<net.edge_count() {
@@ -207,20 +408,28 @@ pub fn scan_single_phase_outages(
         net.v_root(),
       )
       match sweep(scenario, topo, tolerance, max_iter) {
-        Err(e) =>
+        Err(e) => {
+          let status = classify_sweep_error(e)
           out.push({
             edge_index,
             from_id: base_edge.from_id(),
             to_id: base_edge.to_id(),
             phase,
+            status,
             converged: false,
             min_voltage: None,
             max_voltage: None,
             violation_count: None,
+            affected_nodes: None,
+            deenergized_phases: None,
+            isolated_nodes: None,
+            unserved_active: None,
             total_loss_active: None,
             iterations: None,
+            severity: failure_severity(status),
             error: Some(e.describe()),
           })
+        }
         Ok(solved) => {
           let limits = match
             voltage_violations_checked(
@@ -230,17 +439,40 @@ pub fn scan_single_phase_outages(
             Ok(value) => value
           }
           let extremes = voltage_extremes(solved)
+          let (affected, lost_phases, isolated, unserved) = scenario_impact(
+            scenario, base_supplied, solved,
+          )
+          let violation_count = limits.length()
+          let min_v = extremes.map(value => value.0)
+          let max_v = extremes.map(value => value.1)
+          let status = if isolated > 0 || lost_phases > 0 {
+            DeEnergized
+          } else if violation_count > 0 {
+            VoltageViolation
+          } else {
+            Nominal
+          }
+          let severity = energized_severity(
+            isolated, unserved, affected, violation_count, min_v, max_v, voltage_min,
+            voltage_max,
+          )
           out.push({
             edge_index,
             from_id: base_edge.from_id(),
             to_id: base_edge.to_id(),
             phase,
+            status,
             converged: true,
-            min_voltage: extremes.map(value => value.0),
-            max_voltage: extremes.map(value => value.1),
-            violation_count: Some(limits.length()),
+            min_voltage: min_v,
+            max_voltage: max_v,
+            violation_count: Some(violation_count),
+            affected_nodes: Some(affected),
+            deenergized_phases: Some(lost_phases),
+            isolated_nodes: Some(isolated),
+            unserved_active: Some(unserved),
             total_loss_active: Some(total_loss_active(scenario, solved)),
             iterations: Some(solved.iter()),
+            severity,
             error: None,
           })
         }
@@ -251,9 +483,107 @@ pub fn scan_single_phase_outages(
 }
 
 ///|
+/// 区分「配置/拓扑被拒绝」与「求解器跑完但没收敛」，两类失败不混在一个桶里。
+fn classify_sweep_error(e : SweepErr) -> ContingencyStatus {
+  match e {
+    SweepErr::Topology(_)
+    | SweepErr::TopologyMismatch
+    | SweepErr::InvalidConfig => Rejected
+    SweepErr::NonFinite(_) | SweepErr::NotConverged(_, _) => NonConverged
+  }
+}
+
+///|
+/// 统计场景相对基准工况的供电损失：受影响节点、失电相、整节点断电与失供有功。
+/// 只比较基准本带电的相；基准已断开的相不计入本次 N-1 影响。
+fn scenario_impact(
+  net : DistNet,
+  base_supplied : Array[Switch],
+  solved : SweepOk,
+) -> (Int32, Int32, Int32, Double) {
+  let mut affected = 0
+  let mut lost_phases = 0
+  let mut isolated = 0
+  let mut unserved = 0.0
+  for i in 0..<net.node_count() {
+    let node = net.node_at(i)
+    if node.id() == net.root_id() {
+      continue
+    }
+    let base = base_supplied[i]
+    let scenario = solved.supplied_phases(i).unwrap()
+    let base_on = [base.a(), base.b(), base.c()]
+    let sc_on = [scenario.a(), scenario.b(), scenario.c()]
+    let demand = [node.s().a().re, node.s().b().re, node.s().c().re]
+    let mut node_lost = 0
+    let mut base_has_phase = false
+    let mut sc_has_phase = false
+    for p in 0..<3 {
+      if base_on[p] {
+        base_has_phase = true
+      }
+      if sc_on[p] {
+        sc_has_phase = true
+      }
+      if base_on[p] && !sc_on[p] {
+        node_lost += 1
+        unserved += demand[p]
+      }
+    }
+    if node_lost > 0 {
+      affected += 1
+      lost_phases += node_lost
+    }
+    if base_has_phase && !sc_has_phase {
+      isolated += 1
+    }
+  }
+  (affected, lost_phases, isolated, unserved)
+}
+
+///|
+/// 失败场景评分：未收敛高于被拒绝；两者都压在任何成功场景评分之上。
+fn failure_severity(status : ContingencyStatus) -> Double {
+  match status {
+    NonConverged => 1.0e12
+    Rejected => 1.0e11
+    _ => 0.0
+  }
+}
+
+///|
+/// 成功场景评分。权重是显式排序阈值，不是物理量：
+/// 整节点断电 > 失供负荷 > 受影响节点 > 越限相数 > 电压越限幅度（p.u.）。
+fn energized_severity(
+  isolated : Int32,
+  unserved : Double,
+  affected : Int32,
+  violation_count : Int32,
+  min_v : Double?,
+  max_v : Double?,
+  voltage_min : Double,
+  voltage_max : Double,
+) -> Double {
+  let mut margin = 0.0
+  match min_v {
+    Some(v) => if v < voltage_min { margin = margin + (voltage_min - v) }
+    None => ()
+  }
+  match max_v {
+    Some(v) => if v > voltage_max { margin = margin + (v - voltage_max) }
+    None => ()
+  }
+  1.0e8 * isolated.to_double() +
+  1.0e6 * unserved +
+  1.0e4 * affected.to_double() +
+  1.0e3 * violation_count.to_double() +
+  margin
+}
+
+///|
 /// Stable CSV export for contingency review and risk sorting.
 pub fn phase_contingencies_to_csv(rows : Array[PhaseContingency]) -> String {
-  let mut out = "edge_index,from_id,to_id,phase,converged,min_voltage_pu,max_voltage_pu,violation_count,total_loss_active_pu,iterations,error\n"
+  let mut out = "edge_index,from_id,to_id,phase,converged,min_voltage_pu,max_voltage_pu,violation_count,affected_nodes,deenergized_phases,isolated_nodes,unserved_active_pu,total_loss_active_pu,iterations,severity,status,error\n"
   for row in rows {
     let error = row.error().unwrap_or("").replace_all(old="\"", new="\"\"")
     out = out +
@@ -273,14 +603,96 @@ pub fn phase_contingencies_to_csv(rows : Array[PhaseContingency]) -> String {
       "," +
       contingency_int(row.violation_count()) +
       "," +
+      contingency_int(row.affected_nodes()) +
+      "," +
+      contingency_int(row.deenergized_phases()) +
+      "," +
+      contingency_int(row.isolated_nodes()) +
+      "," +
+      contingency_double(row.unserved_active()) +
+      "," +
       contingency_double(row.total_loss_active()) +
       "," +
       contingency_int(row.iterations()) +
+      "," +
+      row.severity().to_string() +
+      "," +
+      row.status().describe() +
       ",\"" +
       error +
       "\"\n"
   }
   out
+}
+
+///|
+/// Deterministic JSON export: object keys in fixed order, `null` for unavailable
+/// numeric fields. Error strings escape backslashes and double quotes.
+pub fn phase_contingencies_to_json(rows : Array[PhaseContingency]) -> String {
+  let mut out = "[\n"
+  let mut first = true
+  for row in rows {
+    if !first {
+      out = out + ",\n"
+    }
+    first = false
+    let error = row.error().unwrap_or("")
+    out = out +
+      "  {\n" +
+      "    \"edge_index\": " +
+      row.edge_index().to_string() +
+      ",\n" +
+      "    \"from_id\": " +
+      row.from_id().to_string() +
+      ",\n" +
+      "    \"to_id\": " +
+      row.to_id().to_string() +
+      ",\n" +
+      "    \"phase\": " +
+      row.phase().to_string() +
+      ",\n" +
+      "    \"status\": \"" +
+      row.status().describe() +
+      "\",\n" +
+      "    \"converged\": " +
+      row.converged().to_string() +
+      ",\n" +
+      "    \"min_voltage_pu\": " +
+      contingency_json_double(row.min_voltage()) +
+      ",\n" +
+      "    \"max_voltage_pu\": " +
+      contingency_json_double(row.max_voltage()) +
+      ",\n" +
+      "    \"violation_count\": " +
+      contingency_json_int(row.violation_count()) +
+      ",\n" +
+      "    \"affected_nodes\": " +
+      contingency_json_int(row.affected_nodes()) +
+      ",\n" +
+      "    \"deenergized_phases\": " +
+      contingency_json_int(row.deenergized_phases()) +
+      ",\n" +
+      "    \"isolated_nodes\": " +
+      contingency_json_int(row.isolated_nodes()) +
+      ",\n" +
+      "    \"unserved_active_pu\": " +
+      contingency_json_double(row.unserved_active()) +
+      ",\n" +
+      "    \"total_loss_active_pu\": " +
+      contingency_json_double(row.total_loss_active()) +
+      ",\n" +
+      "    \"iterations\": " +
+      contingency_json_int(row.iterations()) +
+      ",\n" +
+      "    \"severity\": " +
+      row.severity().to_string() +
+      ",\n" +
+      "    \"error\": \"" +
+      json_escape(error) +
+      "\"\n" +
+      "  }"
+  }
+  out + "\n]\n"
 }
 
 ///|
@@ -296,5 +708,48 @@ fn contingency_int(value : Int32?) -> String {
   match value {
     None => ""
     Some(value) => value.to_string()
+  }
+}
+
+///|
+fn contingency_json_double(value : Double?) -> String {
+  match value {
+    None => "null"
+    Some(value) => value.to_string()
+  }
+}
+
+///|
+fn contingency_json_int(value : Int32?) -> String {
+  match value {
+    None => "null"
+    Some(value) => value.to_string()
+  }
+}
+
+///|
+fn json_escape(s : String) -> String {
+  s.replace_all(old="\\", new="\\\\").replace_all(old="\"", new="\\\"")
+}
+
+///|
+fn cmp_double(a : Double, b : Double) -> Int32 {
+  if a > b {
+    1
+  } else if a < b {
+    -1
+  } else {
+    0
+  }
+}
+
+///|
+fn cmp_int(a : Int32, b : Int32) -> Int32 {
+  if a > b {
+    1
+  } else if a < b {
+    -1
+  } else {
+    0
   }
 }
