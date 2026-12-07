@@ -8,4 +8,5 @@ supported_targets = "wasm+wasm-gc+js+native"
 import {
   "Duckweed/moon-power-flow/model",
   "moonbitlang/core/json",
+  "moonbitlang/core/string",
 }

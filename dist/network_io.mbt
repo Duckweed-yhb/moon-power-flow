@@ -4,9 +4,11 @@
 // 相对地相电压相量，角度用弧度。读入失败一律返回 Result::Err 并带定位说明，
 // 不 abort；JSON 解析通过后再走 build_topology 做辐射状与连通性校验。
 //
-// 当前输入格式仅支持 JSON；CSV 留待后续版本。未经校验的拓扑直接交给
-// solver/flow.mbt、ybus/ybus.mbt 会以数组越界 abort，那是调用方违约的前置条件，
-// 不是本模块的失败路径；本模块提供的 solve_validated 是经过校验的单一入口。
+// 输入格式支持 JSON 与 CSV（见 network_csv.mbt）；CSV 读入先拼成与 JSON 相同
+// 的文档形状，再走本模块的 net_from_json_doc，两套输入共用同一套语义校验与失败
+// 路径。未经校验的拓扑直接交给 solver/flow.mbt、ybus/ybus.mbt 会以数组越界
+// abort，那是调用方违约的前置条件，不是本模块的失败路径；本模块提供的
+// solve_validated 是经过校验的单一入口。
 
 ///|
 /// 导出网络模型为确定性 JSON：节点、支路按表内顺序，对象键序固定，便于重放比对。
@@ -60,6 +62,13 @@ pub fn dist_net_from_json(input : String) -> Result[DistNet, String] {
   let doc = @json.parse(input) catch {
     err => return Err("json parse: " + err.to_string())
   }
+  net_from_json_doc(doc)
+}
+
+///|
+/// 从已解析的 JSON 文档严格校验并构造网络；CSV 读入先拼成同一文档形状，
+/// 再走这里，保证两套输入共用同一套语义校验与失败路径。
+fn net_from_json_doc(doc : @json.Json) -> Result[DistNet, String] {
   let root = match doc {
     @json.Json::Object(o) => o
     _ => return Err("document must be an object")
