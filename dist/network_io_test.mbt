@@ -128,6 +128,76 @@ fn assemble(
 // ---------- 往返一致性 ----------
 
 ///|
+/// 两份 JSON 文档做语义比较：键集合、字符串、布尔值完全一致；数值在 `tol` 内一致。
+///
+/// 不能用序列化字符串做字节级相等：极坐标（mag, angle）重构相量时，模长会在
+/// 浮点末位（1 ULP，例如 0.9999999999999999 与 0.9999999999999998）上产生
+/// 跨平台/工具链差异（Windows 与 Linux 的 libm 舍入方向不同），拓扑与求解结果
+/// 不受影响。功能正确性由节点/边计数、电压模长差与指标容差断言覆盖。
+fn json_doc_close(a : @json.Json, b : @json.Json, tol : Double) -> Bool {
+  match a {
+    @json.Json::Number(x, ..) =>
+      match b {
+        @json.Json::Number(y, ..) => (x - y).abs() <= tol
+        _ => false
+      }
+    @json.Json::String(x) =>
+      match b {
+        @json.Json::String(y) => x == y
+        _ => false
+      }
+    @json.Json::True =>
+      match b {
+        @json.Json::True => true
+        _ => false
+      }
+    @json.Json::False =>
+      match b {
+        @json.Json::False => true
+        _ => false
+      }
+    @json.Json::Null =>
+      match b {
+        @json.Json::Null => true
+        _ => false
+      }
+    @json.Json::Array(aa) =>
+      match b {
+        @json.Json::Array(bb) =>
+          if aa.length() != bb.length() {
+            false
+          } else {
+            let mut ok = true
+            for i in 0..<aa.length() {
+              if !json_doc_close(aa[i], bb[i], tol) {
+                ok = false
+              }
+            }
+            ok
+          }
+        _ => false
+      }
+    @json.Json::Object(oa) =>
+      match b {
+        @json.Json::Object(ob) =>
+          if oa.length() != ob.length() {
+            false
+          } else {
+            let mut ok = true
+            for k in oa.keys() {
+              match ob.get(k) {
+                Some(v) => if !json_doc_close(oa[k], v, tol) { ok = false }
+                None => ok = false
+              }
+            }
+            ok
+          }
+        _ => false
+      }
+  }
+}
+
+///|
 /// 网络导出 → 读入 → 再次导出往返一致；两次求解的电压模长差不超过 1e-9 p.u.。
 test "json round trip preserves topology, determinism and solved voltages" {
   for
@@ -149,7 +219,15 @@ test "json round trip preserves topology, determinism and solved voltages" {
     assert_true(voltage_max_diff(r1.voltages(), r2.voltages()) <= 1.0e-9)
 
     let json2 = @dist.dist_net_to_json(reimport)
-    assert_true(json1 == json2)
+    // 文本字节相等不跨平台成立（见 json_doc_close 注释的 1 ULP 说明），按语义在
+    // 1e-12 p.u. 容差内比较两份文档。
+    let doc1 = @json.parse(json1) catch {
+      e => fail("exported json must parse: " + e.to_string())
+    }
+    let doc2 = @json.parse(json2) catch {
+      e => fail("re-exported json must parse: " + e.to_string())
+    }
+    assert_true(json_doc_close(doc1, doc2, 1.0e-12))
 
     let res1 = @dist.power_flow_result_to_json(net, r1)
     let res2 = @dist.power_flow_result_to_json(reimport, r2)
