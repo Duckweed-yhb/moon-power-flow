@@ -178,6 +178,17 @@ pub fn scan_single_phase_outages(
   for edge_index in 0..<net.edge_count() {
     let base_edge = net.edge_at(edge_index)
     for phase in 0..<3 {
+      let phase_closed = match phase {
+        0 => base_edge.sw().a()
+        1 => base_edge.sw().b()
+        _ => base_edge.sw().c()
+      }
+      // An already-open phase is part of the base operating state, not a new
+      // N-1 contingency. Emitting it would duplicate the base case and skew
+      // scenario counts and severity summaries.
+      if !phase_closed {
+        continue
+      }
       let edges : Array[DistEdge] = []
       for i in 0..<net.edge_count() {
         let edge = net.edge_at(i)

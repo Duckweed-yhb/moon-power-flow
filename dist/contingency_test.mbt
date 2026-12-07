@@ -74,3 +74,30 @@ test "contingency summary separates solver failures from limit violations" {
     assert_true(!row.converged() || row.violation_count().unwrap_or(0) > 0)
   }
 }
+
+///|
+test "contingency scan skips phases already open in the base network" {
+  let base = @dist.case_balanced()
+  let edges : Array[@dist.DistEdge] = []
+  for index in 0..<base.edge_count() {
+    let edge = base.edge_at(index)
+    edges.push(
+      if index == 0 {
+        edge.with_switch(edge.sw().open_phase(0))
+      } else {
+        edge
+      },
+    )
+  }
+  let net = @dist.DistNet::make(
+    base.nodes(),
+    edges,
+    base.root_id(),
+    base.v_root(),
+  )
+  let rows = @dist.scan_single_phase_outages(net, 0.95, 1.05, 1.0e-10, 100).unwrap()
+  assert_eq(rows.length(), base.edge_count() * 3 - 1)
+  for row in rows {
+    assert_false(row.edge_index() == 0 && row.phase() == 0)
+  }
+}
