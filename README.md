@@ -134,8 +134,9 @@ moon run examples/profile_demo --target native
 
 > OpenDSS 对照本机已执行（2026-12-08，`opendssdirect.py` 0.9.4，环境与数值见
 > [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1），CI ubuntu 环境同口径复跑；
-> pandapower 本机与 CI 均未接入。本机实测指标、容差依据、规模行为与「未执行项」
-> 清单见 [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
+> pandapower 本机可装可导入（3.5.6），但对照模型 / 脚本尚未接入，不用 OpenDSS 代偿。
+> 本机实测指标、容差依据、规模行为与「未执行项」清单见
+> [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
 
 ### IEEE 4 节点馈线与 OpenDSS
 
@@ -169,6 +170,8 @@ python scripts/check_ieee13_angles_opendss.py
 
 OpenDSS 源角 30° 先回移到 MoonBit 根相量参考系，再比 32 个带电相相角；容差 0.02°（≈3.5e-4 rad，由模长容差 3.0e-4 p.u. / 标称电压约 0.87 p.u. 推导），本机最大相角误差 `1.077e-3°`，覆盖 611、652 单相节点与 645 两相节点。
 
+完整官方馈线（三台调压器 + 控制器、并联电容、三角负荷、633→634 多基准变压器）另存为 OpenDSS 侧参考台账 `cases/ieee13/IEEE13-official.dss`，快照由 `scripts/dump_ieee13_official.py` 导出；这四类元件在当前内核的缺口层级记录在 `docs/VERIFICATION.md` §6.1，本轮标未执行，不用星形等效或固定变比冒充。
+
 ### 独立 Newton 参考
 
 ```sh
@@ -195,7 +198,7 @@ moon run examples/bench_wallclock --target native
 
 ### 内存 RSS 基准与 5000 节点单次记录
 
-`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64` 取峰值（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值无进程内接口，记为未测，不做估算。默认 `repeats=1` 为单次求解峰值 RSS；4 节点单次进程短于采样窗口，单次峰值记未测，改用 `repeats>1` 进程内重复求解后的稳态驻留 RSS 补一档（口径不同，见 §4.2.1）：4 节点重复 5000 次，稳态驻留约 8.08 MiB（4 次采样 8.074–8.098 MiB）。5000 节点为单次运行、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.3。
+`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64`（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值无进程内接口，记为未测，不做估算。两个口径分列不混列：`repeats=1` 为单次求解峰值 RSS，本轮各档进程短于采样窗口、`samples=0`，单次峰值记未测；`repeats=5000` 为进程内重复求解后的稳态驻留 RSS（不是单次峰值，见 §4.2.2），本轮 4 / 13 / 100 / 1000 节点稳态驻留 8.098 / 8.062 / 8.133 / 8.816（峰值）MiB。5000 节点为 2026-12-07 单次归档记录、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.2.2、§4.3。
 
 ## 浏览器演示
 
@@ -229,7 +232,7 @@ pwsh scripts/check-release.ps1
 - 只支持单电源辐射网，不支持环网、网络重构和多电源并列；
 - 不提供 Newton–Raphson 主求解器，也不支持 PV 节点和发电机无功限值；
 - 当前三相内核以三线制为主，中性点位移是后处理近似，不是完整四线制节点方程；
-- 变压器模型未覆盖励磁支路、饱和和完整零序网络；
+- 变压器模型未覆盖励磁支路、饱和和完整零序网络；尚不支持分相独立档位的调压器控制器（含 PT/CT 与线路压降补偿）、节点并联电容 / 线路对地电容、三角（线电压）负荷与跨电压基准的变比变压器（缺口层级见 `docs/VERIFICATION.md` §6.1）；
 - ZIP 为静态负荷模型，不含动态负荷、暂态和谐波；
 - 项目尚未替代 OpenDSS、pandapower 等成熟系统级工具。
 - 未经校验的拓扑直接交给 `solver/flow.mbt`、`ybus/ybus.mbt` 会以数组越界 abort；这属于调用方违约的前置条件，不是内核可恢复的错误路径。调用方应先通过 `build_topology` 校验，或直接使用 `solve_validated`。
