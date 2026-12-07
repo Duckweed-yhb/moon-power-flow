@@ -194,6 +194,8 @@ pwsh scripts/check-release.ps1
 
 `scan_single_phase_outages` 会在保持其余开关状态不变的前提下，依次断开每条支路的 a/b/c 相，并记录收敛状态、最低/最高电压、越限数量、有功损耗和迭代次数。场景先按 `ContingencyStatus` 分级：`Rejected`（配置/拓扑拒绝）、`NonConverged`（未收敛或非有限值）属于求解失败；`Nominal`、`VoltageViolation`、`DeEnergized` 属于成功工况。每条场景同时给出受影响节点数、失电相数、整节点断电数、失供有功（标幺）和严重度评分；`rank_phase_contingencies` 按严重度降序稳定排序，`phase_contingencies_to_csv` / `phase_contingencies_to_json` 可导出稳定、可复现的评审材料。当前能力是配电网单相导体故障筛查，不等同于完整支路三相退出、重构或保护配合分析。
 
+`ContingencyStatus::from_sweep_error` 把公开的 `SweepErr` 映射到场景分级；`contingency_failed` 是失败场景行的公开构造入口，供外部自有情景筛查循环按同一行结构记录求解失败工况。需要注意：内置扫描在合法径向基准上不会逐场景产出 `Rejected` / `NonConverged` 行——场景只改动开关状态，拓扑与求解配置共享基准，基准不收敛时整个扫描直接返回错误；这两类失败行面向外部逐个求解自建场景的调用方。
+
 ## 已知边界
 
 - 只支持单电源辐射网，不支持环网、网络重构和多电源并列；

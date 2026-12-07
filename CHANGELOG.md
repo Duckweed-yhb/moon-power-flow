@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- N-1 失败分级公开可达：新增 `ContingencyStatus::from_sweep_error`（公开 `SweepErr` → 场景分级映射）与 `contingency_failed`（失败场景行公开工厂）；补充 `Rejected` / `NonConverged` 端到端用例，断言状态分桶、失败档严重度排序位置、CSV/JSON 字段与重复导出一致性。内置扫描在合法径向基准上不逐场景产出这两类失败行，原因与适用边界见 README。
+
 ## [0.2.6] - 2026-12-07
 
 - 单相 N-1 扫描新增稳定顺序的关键场景筛选，仅保留不收敛或存在电压越限的故障，便于演示和人工复核。

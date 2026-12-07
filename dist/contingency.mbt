@@ -408,28 +408,16 @@ pub fn scan_single_phase_outages(
         net.v_root(),
       )
       match sweep(scenario, topo, tolerance, max_iter) {
-        Err(e) => {
-          let status = classify_sweep_error(e)
-          out.push({
-            edge_index,
-            from_id: base_edge.from_id(),
-            to_id: base_edge.to_id(),
-            phase,
-            status,
-            converged: false,
-            min_voltage: None,
-            max_voltage: None,
-            violation_count: None,
-            affected_nodes: None,
-            deenergized_phases: None,
-            isolated_nodes: None,
-            unserved_active: None,
-            total_loss_active: None,
-            iterations: None,
-            severity: failure_severity(status),
-            error: Some(e.describe()),
-          })
-        }
+        Err(e) =>
+          out.push(
+            contingency_failed(
+              edge_index,
+              base_edge.from_id(),
+              base_edge.to_id(),
+              phase,
+              e,
+            ),
+          )
         Ok(solved) => {
           let limits = match
             voltage_violations_checked(
@@ -483,13 +471,48 @@ pub fn scan_single_phase_outages(
 }
 
 ///|
-/// 区分「配置/拓扑被拒绝」与「求解器跑完但没收敛」，两类失败不混在一个桶里。
-fn classify_sweep_error(e : SweepErr) -> ContingencyStatus {
+/// 把公开的求解器错误映射到场景分级：拓扑/拓扑不匹配/配置非法归为 `Rejected`，
+/// 未收敛或出现非有限值归为 `NonConverged`。两个枚举均为公开类型，不暴露内部状态。
+pub fn ContingencyStatus::from_sweep_error(e : SweepErr) -> ContingencyStatus {
   match e {
     SweepErr::Topology(_)
     | SweepErr::TopologyMismatch
     | SweepErr::InvalidConfig => Rejected
     SweepErr::NonFinite(_) | SweepErr::NotConverged(_, _) => NonConverged
+  }
+}
+
+///|
+/// 求解失败场景的公开构造入口：外部自有的情景筛查循环（例如读入外部场景表后
+/// 逐个求解）可以用同一套行结构记录失败工况，字段口径与内置扫描保持一致。
+/// 失败行的数值结果字段全部为 `None`，严重度按失败类型取失败档，错误信息取自
+/// `SweepErr::describe`。
+pub fn contingency_failed(
+  edge_index : Int32,
+  from_id : Int32,
+  to_id : Int32,
+  phase : Int32,
+  err : SweepErr,
+) -> PhaseContingency {
+  let status = ContingencyStatus::from_sweep_error(err)
+  {
+    edge_index,
+    from_id,
+    to_id,
+    phase,
+    status,
+    converged: false,
+    min_voltage: None,
+    max_voltage: None,
+    violation_count: None,
+    affected_nodes: None,
+    deenergized_phases: None,
+    isolated_nodes: None,
+    unserved_active: None,
+    total_loss_active: None,
+    iterations: None,
+    severity: failure_severity(status),
+    error: Some(err.describe()),
   }
 }
 
