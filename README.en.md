@@ -18,7 +18,7 @@ Local verification toolchain: moon 0.1.20261126 (moonc v1.0.0-rc1+3c0520448). Ru
 
 | Purpose | Command |
 |---|---|
-| Add to another MoonBit project | `moon add Duckweed/moon-power-flow@0.2.5` |
+| Add to another MoonBit project | `moon add Duckweed/moon-power-flow@0.2.6` |
 | Static check (native, warnings as errors) | `moon check --target native --deny-warn` |
 | Run tests (native) | `moon test --target native` |
 | Static check (wasm-gc) | `moon check --target wasm-gc --deny-warn` |
@@ -114,7 +114,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 - Independent baseline: the 18 voltage components of the three non-root buses in the four-node case are computed by `scripts/gen_dist_fixtures.py` (an independent Python backward/forward sweep) and hard-coded in `dist/fixtures_test.mbt`; they are not taken from this library's output.
 - IEEE/OpenDSS baseline: `cases/ieee4/4Bus-YY-Bal.DSS` preserves EPRI OpenDSS's IEEE 4-bus Y-Y balanced feeder. `python scripts/check_ieee4_opendss.py` runs OpenDSSDirect and MoonBit independently and compares all 12 bus-phase voltage magnitudes within `1.5e-4 pu`. The MoonBit model intentionally omits line shunt capacitance, the tiny source impedance and the magnetising branch; those boundaries are documented rather than hidden in the tolerance.
 - Single-phase side: the three-bus GS case converges in 8 sweeps; expected Ybus values are hand-calculated.
-- Package version: `Duckweed/moon-power-flow@0.2.5`. This release includes the timestamped node-level profile workflow, CSV exports and operating-risk summaries, in addition to the transformer, validation and OpenDSS comparison work listed in the changelog.
+- Package version: `Duckweed/moon-power-flow@0.2.6`. This release includes the timestamped node-level profile workflow, CSV exports and operating-risk summaries, in addition to the transformer, validation and OpenDSS comparison work listed in the changelog.
 
 ## Planned (not implemented this round, not counted as delivered)
 

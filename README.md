@@ -21,7 +21,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-power-flow@0.2.5
+moon add Duckweed/moon-power-flow@0.2.6
 ```
 
 ## 快速开始

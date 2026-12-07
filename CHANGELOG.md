@@ -1,12 +1,13 @@
 # Changelog
 
-- 单相 N-1 扫描新增稳定顺序的关键场景筛选，仅保留不收敛或存在电压越限的故障，便于演示和人工复核。
-- 单相 N-1 扫描新增汇总指标，区分不收敛场景、发生越限的场景数和越限总数，便于季度赛演示与批量报告。
-
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-07
+
+- 单相 N-1 扫描新增稳定顺序的关键场景筛选，仅保留不收敛或存在电压越限的故障，便于演示和人工复核。
+- 单相 N-1 扫描新增汇总指标，区分不收敛场景、发生越限的场景数和越限总数，便于季度赛演示与批量报告。
 - 新增 `scan_single_phase_outages`：逐支路、逐相构造独立开相场景，记录电压极值与越限、网损、迭代次数和错误信息；新增稳定 CSV 导出与 3 条回归测试。
 - N-1 场景分级：新增 `ContingencyStatus`（`Rejected` / `NonConverged` / `Nominal` / `VoltageViolation` / `DeEnergized`），把「求解失败（配置/拓扑拒绝、未收敛或非有限值）」与「求解成功但越限或失电」分开；`ContingencySummary` 按状态分桶，并汇总受影响节点、失电相、整节点断电与失供有功。
 - 每条场景补充受影响节点数、失电相数、整节点断电数、失供有功（标幺）和严重度评分；`rank_phase_contingencies` 按严重度降序、同分按支路号与相号升序排序，比较器为全序，结果与后端和重复运行无关；新增 `phase_contingencies_to_json` 确定性导出，CSV 同步补充上述列。
@@ -24,7 +25,6 @@
 - `examples/profile_demo` 同时展示统一倍率、节点级时间快照、逐步明细 CSV 与风险摘要 CSV。
 - 四后端严格检查通过，Native、JavaScript、Wasm、Wasm-GC 均为 138/138。
 - 新增 IEEE 4-bus Y-Y 标准馈线与 OpenDSSDirect 自动对照：同一线路几何、变压器和负荷下比较 12 个母线相电压，并在 CI 中执行。
-
 - `examples/reject_demo` 增加上下界倒置的电压限值演示，让参数校验可由验收命令直接复现。
 - 新增 `voltage_violations_checked`，在生成越限清单前拒绝非有限、负数及上下界倒置的电压限值，避免错误阈值生成看似有效的报告。
 - 变压器相移复用公共 `symmetrical_components` 分解，不再维护第二份 Fortescue 公式，避免相移、VUF 与公开序分量接口在后续修改中产生口径漂移。
@@ -36,7 +36,6 @@
 ### Added
 
 - `TxSpec` 增加组别相移 `shift_deg`（度，默认 0）：`with_phase_shift(deg)` 设置、`phase_shift_deg()` 读取，非有限角度直接忽略。相移按对称分量逐序旋转，正序 +θ、负序 −θ、零序不动，落在新文件 `dist/txshift.mbt`（`sym_parts` / `sequence_rotate` / `tx_secondary_voltage` / `tx_primary_current`）。前推 `V_sec = k·T(θ)·V_pri − Z_t·I_sec`、回代 `I_pri = k·T(−θ)·I_sec`，`root_injection_power` 同步换成同一个折算函数，逐序复功率守恒。零序通路未建模，含零序的不平衡工况下零序不随组别旋转是近似，README 已写明。回归六条：平衡集 +30° 各相模长不变、相角整体前移；+θ 再 −θ 复原（平衡与不平衡集都测）；零相移与旧解逐位一致；±30° 两台同参数变压器副边相角差 60°、模长相同；带相移时根注入 = 负荷 + 损耗；OLTC 的 `with_ratio` 保留相移、非有限角度不写入。
-
 - `dist::case_tx_open_phase()`：变压器支路 b 相断开的两节点算例（变压器按串联支路建模，不区分高压 / 低压侧），补上此前只覆盖线路侧单相断开的缺口。断点落在变压器支路上，副边该相电压与支路电流为零，a/c 两相经变比与漏阻抗继续供负荷，根注入按导通两相与损耗平衡。回归一条：检查副边 b 相电压与支路 b 相电流为零、a/c 两相仍供电，并按导通两相校验根注入；算例同时纳入「全部内置算例可解且收敛」的自洽性检查。
 
 ### Changed
