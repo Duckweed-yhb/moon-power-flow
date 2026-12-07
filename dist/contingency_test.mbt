@@ -68,4 +68,9 @@ test "contingency summary separates solver failures from limit violations" {
   assert_eq(summary.non_converged(), 0)
   assert_true(summary.scenarios_with_violations() > 0)
   assert_true(summary.total_violations() >= summary.scenarios_with_violations())
+  let critical = @dist.critical_phase_contingencies(rows)
+  assert_eq(critical.length(), summary.scenarios_with_violations())
+  for row in critical {
+    assert_true(!row.converged() || row.violation_count().unwrap_or(0) > 0)
+  }
 }

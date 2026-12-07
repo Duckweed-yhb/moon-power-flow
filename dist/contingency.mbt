@@ -130,6 +130,25 @@ pub fn summarize_phase_contingencies(
 }
 
 ///|
+/// Keep scenarios that either fail to converge or contain at least one voltage
+/// violation. Original scan order is preserved for deterministic reports.
+pub fn critical_phase_contingencies(
+  rows : Array[PhaseContingency],
+) -> Array[PhaseContingency] {
+  let out : Array[PhaseContingency] = []
+  for row in rows {
+    let has_violation = match row.violation_count() {
+      Some(count) => count > 0
+      None => false
+    }
+    if !row.converged() || has_violation {
+      out.push(row)
+    }
+  }
+  out
+}
+
+///|
 /// Scan every branch and phase with that phase opened while the other phases
 /// remain in their original switch state. Each scenario is independent and
 /// starts from the same base network.
