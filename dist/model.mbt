@@ -198,15 +198,38 @@ pub fn Z3::mul(self : Z3, i : Phasor) -> Phasor {
 }
 
 ///|
-/// 配电母线：外部编号 + 三相负荷复功率（取用为正，缺相填 0）。
-pub struct DistNode {
-  id : Int32
-  s : Phasor
+/// 逐相复导纳相乘：Y · V（并联导纳电流用）。
+pub fn phasor_mul(a : Phasor, b : Phasor) -> Phasor {
+  {
+    a: @model.cx_mul(a.a, b.a),
+    b: @model.cx_mul(a.b, b.b),
+    c: @model.cx_mul(a.c, b.c),
+  }
 }
 
 ///|
+/// 配电母线：外部编号 + 三相负荷复功率（取用为正，缺相填 0）+ 三相对地
+/// 并联导纳（p.u.，Y = G + jB；电容 B > 0，电感 B < 0；缺相填 0）。
+pub struct DistNode {
+  id : Int32
+  s : Phasor
+  y_shunt : Phasor
+}
+
+///|
+/// 无并联导纳的母线（等价于 `y_shunt` 三相全零）。
 pub fn DistNode::make(id : Int32, s : Phasor) -> DistNode {
-  { id, s, }
+  { id, s, y_shunt: Phasor::zero(), }
+}
+
+///|
+/// 带三相对地并联导纳的母线。导纳为 p.u. 基准内值，换算依据见算例注释。
+pub fn DistNode::make_with_shunt(
+  id : Int32,
+  s : Phasor,
+  y_shunt : Phasor,
+) -> DistNode {
+  { id, s, y_shunt, }
 }
 
 ///|
@@ -217,6 +240,12 @@ pub fn DistNode::id(self : DistNode) -> Int32 {
 ///|
 pub fn DistNode::s(self : DistNode) -> Phasor {
   self.s
+}
+
+///|
+/// 三相对地并联导纳（p.u.），Y = G + jB；电容 B > 0。
+pub fn DistNode::shunt_admittance(self : DistNode) -> Phasor {
+  self.y_shunt
 }
 
 ///|

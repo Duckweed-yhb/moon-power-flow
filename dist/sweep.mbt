@@ -199,7 +199,14 @@ fn sweep_with_zip(
           v[u],
           zip,
         )
-        let mut total = i_load
+        // 并联导纳电流 I_shunt = Y_shunt · V（电容 B>0 时电流超前电压 90°，
+        // 向网络发出无功）。与负荷电流一样按取用方向汇总到上游支路；断开相置零。
+        let y_shunt = net
+          .node_at(u)
+          .shunt_admittance()
+          .apply_switch(supplied[u])
+        let i_shunt = phasor_mul(y_shunt, v[u]).apply_switch(supplied[u])
+        let mut total = i_load.add(i_shunt)
         for ch in children[u] {
           // 变压器支路存的是副边侧电流 I_sec，父节点在**原边**，累加时要按
           // I_pri = k·T(-θ)·I_sec 折算回原边（θ 为组别相移，无相移时 T 是恒等算子）。
