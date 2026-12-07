@@ -1,8 +1,8 @@
 # 数值验证与误差 / 性能报告
 
-> 最近本机实测：2026-12-07，Windows 本机 native 后端。四后端（native / js /
-> wasm / wasm-gc）单元测试计数见 README；外部求解器对照只在 CI 环境执行，
-> 本机缺对应 Python 依赖，未填入任何外部参考电压。
+> 最近本机实测：2026-12-08，Windows 本机 native 后端。四后端（native / js /
+> wasm / wasm-gc）单元测试计数见 README；OpenDSS 对照本机已执行（环境与数值
+> 见 §3.1），pandapower 对照本机与 CI 均未接入。
 
 ## 1. 范围与单位口径
 
@@ -21,9 +21,9 @@
 
 | 算例 | 公开来源 | 许可证 | 建模边界（相对原始馈线的省略） | 本机状态 |
 |---|---|---|---|---|
-| IEEE 4-bus Y-Y 平衡馈线 | EPRI OpenDSS `Distrib/IEEETestCases/4Bus-YY-Bal` | BSD-3-Clause | 省略并联电容、源阻抗与励磁支路；线路矩阵为中性线归约后的 6 MVA 基准 | 本机仅求解本库模型；OpenDSS 对照**未执行**（缺 `opendssdirect`），CI 执行 |
-| IEEE 4-bus 副边 1.05 档 | 同上，低压绕组固定 tap 1.05 | BSD-3-Clause | 漏阻抗按 `Zpu,new = Zpu,old · k²` 归算到副边；其余同上 | 同上 |
-| IEEE 13 节点串联剖面 | `tshort/OpenDSS` `Distrib/IEEETestCases/13Bus/IEEE13Nodeckt.dss` | BSD-3-Clause | 旁路三台调压器、633–634 变压器及 634 负荷；671/692 三角负荷改为等总功率平衡星形；省略并联电容与线路对地电容；恒功率模型；逐相映射见 `cases/ieee13/README.md` | 本机仅求解本库模型；OpenDSS 对照**未执行**，CI 执行 |
+| IEEE 4-bus Y-Y 平衡馈线 | EPRI OpenDSS `Distrib/IEEETestCases/4Bus-YY-Bal` | BSD-3-Clause | 省略并联电容、源阻抗与励磁支路；线路矩阵为中性线归约后的 6 MVA 基准 | 本机已执行（2026-12-08，§3.1）：12 相电压，最大误差 1.077e-4 p.u.；CI 同口径复跑 |
+| IEEE 4-bus 副边 1.05 档 | 同上，低压绕组固定 tap 1.05 | BSD-3-Clause | 漏阻抗按 `Zpu,new = Zpu,old · k²` 归算到副边；其余同上 | 本机已执行：12 相电压，最大误差 9.624e-5 p.u.；CI 复跑 |
+| IEEE 13 节点串联剖面 | `tshort/OpenDSS` `Distrib/IEEETestCases/13Bus/IEEE13Nodeckt.dss` | BSD-3-Clause | 旁路三台调压器、633–634 变压器及 634 负荷；671/692 三角负荷改为等总功率平衡星形；省略并联电容与线路对地电容；恒功率模型；逐相映射见 `cases/ieee13/README.md` | 本机已执行：32 相电压模长最大误差 2.175e-5 p.u.，32 相相角最大误差 1.077e-3°；CI 复跑 |
 | 组合馈线 Newton 参考 | 原创 Python 标准库实现，有限差分雅可比 | 本仓库原创，非第三方数据 | 仅覆盖 `case_tx_oltc_open` 连通母线的复电流平衡方程 | 脚本 `scripts/check_combo_reference.py`，CI 执行 |
 | 四节点 fixtures | 原创独立前推回代脚本 `scripts/gen_dist_fixtures.py` | 本仓库原创 | 与 MoonBit 库独立实现，交叉核对 | 单元测试内执行 |
 | `four_node` / `balanced` / `coupled` 等内置算例 | 本仓库原创 | 本仓库原创 | 不是 MATPOWER / PGLib 数据 | 单元测试内执行 |
@@ -53,6 +53,28 @@
   不替代外部求解器数值对照。
 - `tx_oltc_open` 的 b 相在基准工况断开，`load_demand_active` 仍计入三相需求，
   平衡恒等式必须用 `served_load_demand_active`（排除断开相）核对。
+
+### 3.1 本机 OpenDSS 对照结果（2026-12-08，native）
+
+环境：Windows 11 专业版（10.0.22631）；Python 3.13.16；
+`opendssdirect.py` 0.9.4、`dss-python` 0.15.7、`dss-python-backend` 0.14.5、
+`numpy` 2.5.5；moon 0.1.20261126，moonc v1.0.0-rc1+3c0520448。对照脚本在
+`scripts/` 下，CI examples job 同口径复跑。
+
+| 对照 | 脚本 | 相/电压点数 | 容差 | 本机最大误差 | 结论 |
+|---|---|---:|---:|---:|---|
+| IEEE 4 Y-Y 平衡馈线 | `check_ieee4_opendss.py` | 12 相电压模长 | abs 1.5e-4 p.u. | 1.077e-4 p.u. | PASS |
+| IEEE 4 副边 tap 1.05 | `check_ieee4_tap_opendss.py` | 12 相电压模长 | abs 2.0e-4 p.u. | 9.624e-5 p.u. | PASS |
+| IEEE 13 剖面电压模长 | `check_ieee13_opendss.py` | 32 个带电相 | abs 3.0e-4 p.u. | 2.175e-5 p.u. | PASS |
+| IEEE 13 剖面相角 | `check_ieee13_angles_opendss.py` | 32 个带电相 | abs 0.02°（≈3.5e-4 rad） | 1.077e-3° | PASS |
+
+相角口径与参考系：DSS 源声明 `angle=30`（A 相 30°），MoonBit 根相量 A 相为
+0°；对照时把 OpenDSS 相角回移 30° 后再比。相角容差由模长容差推导：
+`|Δθ| ≤ Δ|V|/|V| ≈ 3.0e-4 / 0.87 ≈ 3.45e-4 rad ≈ 0.0198°`，向上取 0.02°。
+单相 / 两相节点逐相明细：611.3（单相 c 相）误差 1.077e-3°，652.1（单相 a 相）
+5.46e-4°，645.2/645.3（两相）2.47e-4° / 4.88e-4°；最差相角出现在 611.3 与
+675.3（1.050e-3°）。差异主要来自建模边界（省略电容 / 励磁 / 源阻抗、三角负荷
+改星形、旁路调压器与 634 变比），不是求解残差。
 
 ## 4. 规模行为（`examples/scale_demo`，native）
 
@@ -112,11 +134,13 @@ bench 包自适应合并为批次计时，表中 `batch` 为每批求解次数�
 
 测量方法与口径：
 
-- 测量对象：独立启动的 native 子进程，构建 `build_chain(n)` 后执行一次
-  `solve_validated`，求解完成即退出；每档单独起一个进程，不在同一进程内累积
-  多档数据。
+- 测量对象：独立启动的 native 子进程，构建 `build_chain(n)` 后执行
+  `solve_validated`；`repeats = 1`（默认）求解一次即退出，每档单独起一个进程，
+  不在同一进程内累积多档数据。`repeats > 1` 时在同一进程内对同一网架重复求解
+  N 次，用于让短寿命小网架活到宿主采样窗口内，见 §4.2.1。
 - 指标：进程 RSS（Windows `WorkingSet64`，物理内存驻留集，字节）。由宿主侧
-  PowerShell 在进程存活期间按 **1 ms 间隔**采样，取存活期内最大值（峰值 RSS）。
+  PowerShell 脚本 `scripts/bench_memory_rss.ps1` 在进程存活期间紧循环采样，
+  取存活期内最大值（峰值 RSS）；紧循环间隔受 OS 调度限制，不保证 1 ms 节拍。
 - 口径边界：该 RSS 含 MoonBit native 运行时、静态数据与 GC 已分配但尚未回收的
   驻留页；native AOT 产物无 JIT 编译开销。**分配器累计分配峰值未测**：core 与
   runtime 未暴露进程内堆 / 分配计数接口，本库没有可读取的分配器峰值数字，表内
@@ -126,7 +150,7 @@ bench 包自适应合并为批次计时，表中 `batch` 为每批求解次数�
 
 | 节点 | 峰值 RSS (B) | 峰值 RSS (KiB) | 峰值 RSS (MiB) | 备注 |
 |---:|---:|---:|---:|---|
-| 4 | 未测 | — | — | 进程在首次采样前已退出，未捕获到 `WorkingSet64`；不用估算值填充 |
+| 4 | 未测（单次峰值） | — | — | 单次求解进程在首次采样前已退出，未捕获到 `WorkingSet64`；重复求解稳态驻留 RSS 见 §4.2.1，不用估算值填充 |
 | 13 | 8,503,296 | 8304 | 8.109 | |
 | 100 | 8,499,200 | 8300 | 8.105 | |
 | 1000 | 8,617,984 | 8416 | 8.219 | |
@@ -135,6 +159,28 @@ bench 包自适应合并为批次计时，表中 `batch` 为每批求解次数�
 趋势：13 → 1000 节点峰值 RSS 基本持平（约 8.1–8.2 MiB），档位间差异落在采样
 与 GC 驻留噪声内；5000 节点升至约 11.79 MiB。运行时基线驻留占表内 RSS 的大头，
 该表不反映分配器累计分配量。
+
+#### 4.2.1 4 节点重复求解稳态驻留 RSS（native，2026-12-08 本机实测）
+
+单次口径下 4 节点进程存活时间短于宿主采样窗口（§4.2 表内记未测）。本档改用
+`bench_memory` 的重复求解模式：同一 4 节点链式网架在同一进程内重复求解 5000
+次，进程活到采样窗口内，宿主脚本 `bench_memory_rss.ps1` 紧循环读取
+`WorkingSet64`。**这是重复求解后的稳态驻留 RSS，不是单次求解峰值**，与 §4.2
+上表口径不同，不能直接并列比较。
+
+环境与 §4.2 相同。重复 5000 次求解启动多个进程，宿主在每个进程存活期内紧循环
+采样；单次进程内采到的样本数受 OS 调度影响（数例为 4–12 个），下表取代表性 4
+次进程的末次 / 峰值采样值：
+
+| 项目 | 数值 | 口径 |
+|---|---:|---|
+| 重复求解次数 | 5000 次/进程 | 同一网架、同一 `solve_validated` 参数（tol 1e-9 p.u.，max_iter 2000） |
+| 稳态驻留 RSS 范围 | 8.074 – 8.098 MiB（8,466,432 – 8,491,008 B） | 4 次进程末次 / 峰值采样值，GC 驻留噪声内 |
+| 中位稳态驻留 RSS | 8.082 MiB（8,474,624 B） | 4 次采样中位 |
+| 单次求解迭代 / max\|dV\| | 5 次 / 4.00e-11 p.u. | 与 §4 规模表 4 节点档一致 |
+
+该档位 RSS 与 13 节点单次峰值 8.109 MiB 同处运行时基线驻留量级，说明 4 节点
+未测主要是进程寿命问题，不是内存异常偏低。分配器累计分配峰值仍未测（§6）。
 
 ### 4.3 5000 节点单次运行记录（native，2026-12-07 本机实测）
 
@@ -162,24 +208,24 @@ bench 包自适应合并为批次计时，表中 `batch` 为每批求解次数�
 | 求解收敛判据（相电压） | 1e-12 p.u. | 测试与示例统一口径；双精度相量迭代的末位量级 |
 | 测试收敛后 max\|dV\| 上限 | 1e-9 p.u. | 覆盖 native / js / wasm / wasm-gc 跨后端浮点末位差异；实测均 ≤ 5e-13 |
 | 有功平衡残差 | 1e-9 p.u. | 负荷量级 0.08–2.7 p.u.；恒功率电流 `conj(S/V)` 的双精度算术误差；与既有 `loss_test` / `open_test` 一致 |
-| IEEE 4 OpenDSS 对照 | abs 1.5e-4 p.u.，12 个母线相电压 | 差异主要来自建模边界（省略电容 / 励磁 / 源阻抗），不是求解残差；见 `scripts/check_ieee4_opendss.py` |
-| IEEE 13 OpenDSS 对照 | abs 3.0e-4 p.u.，32 个带电母线相电压 | 同上，且三角负荷改星形、旁路调压器与 634 变比引入附加建模差；见 `scripts/check_ieee13_opendss.py` |
+| IEEE 4 OpenDSS 对照（平衡馈线） | abs 1.5e-4 p.u.，12 个母线相电压 | 差异主要来自建模边界（省略电容 / 励磁 / 源阻抗），不是求解残差；本机最大误差 1.077e-4 p.u.，见 `scripts/check_ieee4_opendss.py` |
+| IEEE 4 OpenDSS 对照（tap 1.05） | abs 2.0e-4 p.u.，12 个母线相电压 | 漏阻抗按 k² 归算到副边；本机最大误差 9.624e-5 p.u.，见 `scripts/check_ieee4_tap_opendss.py` |
+| IEEE 13 OpenDSS 对照（模长） | abs 3.0e-4 p.u.，32 个带电母线相电压 | 同上，且三角负荷改星形、旁路调压器与 634 变比引入附加建模差；本机最大误差 2.175e-5 p.u.，见 `scripts/check_ieee13_opendss.py` |
+| IEEE 13 OpenDSS 对照（相角） | abs 0.02°（≈3.5e-4 rad），32 个带电相 | 由模长容差 3.0e-4 p.u. / 标称 |V|≈0.87 p.u. 推导 `|Δθ| ≤ Δ|V|/|V| ≈ 3.45e-4 rad`，向上取 0.02°；OpenDSS 相角先回移源角 30°；本机最大误差 1.077e-3°，见 `scripts/check_ieee13_angles_opendss.py` |
 | 组合馈线 Newton 对照 | rel 1e-8 / abs 1e-10，4 个量 | 有限差分雅可比参考模型；见 `scripts/check_combo_reference.py` |
 
 ## 6. 未执行项与原因（不得据此推断通过）
 
-- **OpenDSS 对照（IEEE 4 ×2、IEEE 13）：本机未执行。** 本机 Python 3.13.16
-  未安装 `opendssdirect`、`pandapower`、`numpy`（已用 `importlib.util.find_spec`
-  核实）。本报告没有填写任何 OpenDSS / pandapower 参考电压；对照在 GitHub
-  Actions ubuntu 环境安装 `opendssdirect.py==0.9.4` 后执行，流程见
-  `.github/workflows/ci.yml` 的 `examples` job。
+- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 模长与相角）：本机已执行。** 2026-12-08 在
+  Windows 本机 Python 3.13.16 安装 `opendssdirect.py==0.9.4`（连带 `dss-python`
+  0.15.7、`dss-python-backend` 0.14.5、`numpy` 2.5.5）后跑通四条对照脚本，环境
+  与最大误差见 §3.1；CI examples job 在 ubuntu 环境同口径复跑。
 - **pandapower 对照：未接入。** 本机与 CI 均未执行，不存在 pandapower 参考数值。
 - **分配器累计分配峰值：未测。** core 与 runtime 未暴露进程内堆 / 分配计数
   接口，本库没有可读取的分配器峰值数字；§4.2 记录的是宿主侧采样的进程峰值 RSS
   （`WorkingSet64`），不等于分配器累计分配量。进程内堆统计若后续接入，需另加
   基准并标注硬件与口径。
-- **外部求解器耗时对照：未执行。** 本机无 OpenDSS / pandapower，§4.1 仅为本
-  实现同口径规模趋势，不与外部工具比耗时。
+- **外部求解器耗时对照：未执行。** OpenDSS 虽已在本机安装（见上），但未做与本实现的墙钟 / 内存横向耗时对比；§4.1 仅为本实现同口径规模趋势，不与外部工具比耗时。pandapower 同样未接入耗时对照。
 - **完整 IEEE 13 馈线（调压器、电容、三角负荷、634 变比）：未建模。**
   本库剖面只验证多相线路矩阵、相别映射、不平衡恒功率负荷与深层辐射拓扑。
 

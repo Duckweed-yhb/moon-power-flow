@@ -132,9 +132,10 @@ moon run examples/profile_demo --target native
 
 ## 可复现验证
 
-> 本机 Python 未安装 OpenDSSDirect / pandapower / numpy，下列外部对照在 GitHub
-> Actions ubuntu 环境执行；本机只求解本库模型。本机实测指标、容差依据、规模
-> 行为与「未执行项」清单见 [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
+> OpenDSS 对照本机已执行（2026-12-08，`opendssdirect.py` 0.9.4，环境与数值见
+> [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1），CI ubuntu 环境同口径复跑；
+> pandapower 本机与 CI 均未接入。本机实测指标、容差依据、规模行为与「未执行项」
+> 清单见 [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
 
 ### IEEE 4 节点馈线与 OpenDSS
 
@@ -158,7 +159,15 @@ python scripts/check_ieee4_tap_opendss.py
 python scripts/check_ieee13_opendss.py
 ```
 
-该剖面为当前三线制恒功率内核与 OpenDSS 的等价方程对照，不冒充完整 IEEE 13 Node Test Feeder；旁路和变换项见 [`cases/ieee13/README.md`](./cases/ieee13/README.md)。当前比较 32 个有效相电压，最大误差为 `2.175e-5 pu`。
+该剖面为当前三线制恒功率内核与 OpenDSS 的等价方程对照，不冒充完整 IEEE 13 Node Test Feeder；旁路和变换项见 [`cases/ieee13/README.md`](./cases/ieee13/README.md)。当前比较 32 个有效相电压模长，最大误差为 `2.175e-5 pu`。
+
+同剖面另做逐相相角对照：
+
+```sh
+python scripts/check_ieee13_angles_opendss.py
+```
+
+OpenDSS 源角 30° 先回移到 MoonBit 根相量参考系，再比 32 个带电相相角；容差 0.02°（≈3.5e-4 rad，由模长容差 3.0e-4 p.u. / 标称电压约 0.87 p.u. 推导），本机最大相角误差 `1.077e-3°`，覆盖 611、652 单相节点与 645 两相节点。
 
 ### 独立 Newton 参考
 
@@ -186,7 +195,7 @@ moon run examples/bench_wallclock --target native
 
 ### 内存 RSS 基准与 5000 节点单次记录
 
-`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解一次后退出。内存由宿主侧按 1 ms 间隔采样进程 `WorkingSet64` 取峰值（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值无进程内接口，记为未测，不做估算。4 节点进程短于采样间隔未捕获到 RSS，如实记“未测”。5000 节点为单次运行、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.3。
+`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64` 取峰值（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值无进程内接口，记为未测，不做估算。默认 `repeats=1` 为单次求解峰值 RSS；4 节点单次进程短于采样窗口，单次峰值记未测，改用 `repeats>1` 进程内重复求解后的稳态驻留 RSS 补一档（口径不同，见 §4.2.1）：4 节点重复 5000 次，稳态驻留约 8.08 MiB（4 次采样 8.074–8.098 MiB）。5000 节点为单次运行、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.3。
 
 ## 浏览器演示
 
@@ -209,7 +218,7 @@ moon test --target wasm
 pwsh scripts/check-release.ps1
 ```
 
-当前四个后端本机实测均为 `174/174`（2026-12-07）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归，并锁定单节点、空负荷、极端阻抗、多跳断相传播、多开关预置与变压器/OLTC 下游故障等边界工况；IEEE 4 / IEEE 13 剖面另做收敛、有限值与有功平衡自检；网络 JSON 读写含往返一致性与九类非法输入失败路径用例；CSV 网络输入覆盖合法馈线与变压器支路解析、CSV→JSON 往返一致及同类非法输入失败路径；结果 CSV 覆盖与结果 JSON 的往返容差一致及引号单元格拒绝用例。
+当前四个后端本机实测均为 `174/174`（2026-12-08）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归，并锁定单节点、空负荷、极端阻抗、多跳断相传播、多开关预置与变压器/OLTC 下游故障等边界工况；IEEE 4 / IEEE 13 剖面另做收敛、有限值与有功平衡自检；网络 JSON 读写含往返一致性与九类非法输入失败路径用例；CSV 网络输入覆盖合法馈线与变压器支路解析、CSV→JSON 往返一致及同类非法输入失败路径；结果 CSV 覆盖与结果 JSON 的往返容差一致及引号单元格拒绝用例。
 
 `scan_single_phase_outages` 会在保持其余开关状态不变的前提下，依次断开每条支路的 a/b/c 相，并记录收敛状态、最低/最高电压、越限数量、有功损耗和迭代次数。场景先按 `ContingencyStatus` 分级：`Rejected`（配置/拓扑拒绝）、`NonConverged`（未收敛或非有限值）属于求解失败；`Nominal`、`VoltageViolation`、`DeEnergized` 属于成功工况。每条场景同时给出受影响节点数、失电相数、整节点断电数、失供有功（标幺）和严重度评分；`rank_phase_contingencies` 按严重度降序稳定排序，`phase_contingencies_to_csv` / `phase_contingencies_to_json` 可导出稳定、可复现的评审材料。当前能力是配电网单相导体故障筛查，不等同于完整支路三相退出、重构或保护配合分析。
 
