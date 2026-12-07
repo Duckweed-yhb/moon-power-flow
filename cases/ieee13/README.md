@@ -23,3 +23,14 @@
 - 电源近似为理想电压源。
 
 因此该剖面验证的是多相线路矩阵、相别映射、不平衡恒功率负荷和深层辐射拓扑，不验证完整 IEEE 13 节点馈线中的调压器、三角形负荷、低压变压器与电容器。
+
+## 官方完整参考算例（OpenDSS 侧台账）
+
+同目录 `IEEE13-official.dss` 按 EPRI OpenDSS 官方 `IEEE13Nodeckt.dss` 命令文本
+重建，含三台单相调压器与 RegControl（LDC）、两组并联电容、671/646/692 三角
+负荷、633→634 多基准变压器及全部官方负荷与线路定义。`scripts/dump_ieee13_official.py`
+编译求解后导出逐母线逐相模长 / 相角快照，存于 `IEEE13-official.snapshot.txt`。
+
+该参考算例只作参数台账与 OpenDSS 侧快照，**不与上面的 MoonBit 简化剖面对照**：
+四类元件在当前内核的缺口层级与官方参数逐项记录在 `docs/VERIFICATION.md` §6.1，
+未执行项不以星形等效或固定变比冒充。

@@ -1,0 +1,91 @@
+! IEEE 13 节点完整算例 —— 按 EPRI OpenDSS 官方 `IEEE13Nodeckt.dss` 命令文本重建。
+!
+! 用途：仅作 OpenDSS 侧参考快照与参数台账。本仓库 MoonBit 内核（见
+! docs/VERIFICATION.md §6.1）尚不支持调压器控制器、并联电容、三角负荷与
+! 多电压基准变压器，本文件不被 `check_*.py` 对照脚本引用，也不代表 MoonBit
+! 侧已建模这些元件。
+!
+! 来源：EPRI OpenDSS `Distrib/IEEETestCases/13Bus/IEEE13Nodeckt.dss`（BSD-3-Clause）；
+! 元件命令文本经 dss-extensions 官方导出页面与 Saving notebook 互相印证，
+! 逐项抄录，未凭印象估参数。线路阻抗矩阵沿用官方 mtx601–607 定义。
+
+Clear
+New Circuit.IEEE13Official phases=3 bus1=sourcebus basekv=115 pu=1.0001 angle=30 MVAsc3=20000 MVAsc1=21000
+
+! --- 线路阻抗码（官方 mtx601–607，单位 mi；含官方对地电容）---
+New LineCode.mtx601 nphases=3 units=mi
+~ rmatrix=(0.3465 | 0.1560 0.3375 | 0.1580 0.1535 0.3414)
+~ xmatrix=(1.0179 | 0.5017 1.0478 | 0.4236 0.3849 1.0348)
+New LineCode.mtx602 nphases=3 units=mi
+~ rmatrix=(0.7526 | 0.1580 0.7475 | 0.1560 0.1535 0.7436)
+~ xmatrix=(1.1814 | 0.4236 1.1983 | 0.5017 0.3849 1.2112)
+New LineCode.mtx603 nphases=2 units=mi
+~ rmatrix=(1.3238 | 0.2066 1.3294) xmatrix=(1.3569 | 0.4591 1.3471)
+New LineCode.mtx604 nphases=2 units=mi
+~ rmatrix=(1.3238 | 0.2066 1.3294) xmatrix=(1.3569 | 0.4591 1.3471)
+New LineCode.mtx605 nphases=1 units=mi r1=1.3292 x1=1.3475 r0=1.3292 x0=1.3475
+New LineCode.mtx606 nphases=3 units=mi
+~ rmatrix=(0.791721 | 0.318476 0.781649 | 0.28345 0.318476 0.791721)
+~ xmatrix=(0.438352 | 0.0276838 0.396697 | -0.0184204 0.0276838 0.438352)
+~ cmatrix=(383.948 | 0 383.948 | 0 0 383.948)
+New LineCode.mtx607 nphases=1 units=mi r1=1.3425 x1=0.5124 r0=1.3425 x0=0.5124 c1=236 c0=236
+
+! --- 上游变电站变压器：sourcebus Δ 115kV → 650 Y 4.16kV ---
+New Transformer.sub phases=3 windings=2
+~ buses=[sourcebus, 650] conns=[delta, wye] kVs=[115, 4.16] kVAs=[5000, 5000]
+~ XHL=0.008 %Rs=[0.0005, 0.0005] taps=[1, 1]
+
+! --- 三台单相调压器：650.x → rg60.x，2.4kV，1666 kVA ---
+New Transformer.reg1 phases=1 bank=reg1 buses=[650.1, rg60.1] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01
+New Transformer.reg2 phases=1 bank=reg1 buses=[650.2, rg60.2] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01
+New Transformer.reg3 phases=1 bank=reg1 buses=[650.3, rg60.3] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01
+
+! --- 调压器控制器（线路压降补偿器 LDC：R/X、PT/CT 变比）---
+New RegControl.reg1 transformer=reg1 winding=2 VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9
+New RegControl.reg2 transformer=reg2 winding=2 VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9
+New RegControl.reg3 transformer=reg3 winding=2 VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9
+
+! --- 633→634 三相星-星变压器：4.16/0.48 kV，500 kVA ---
+New Transformer.xfm1 phases=3 windings=2
+~ buses=[633, 634] conns=[wye, wye] kVs=[4.16, 0.48] kVAs=[500, 500]
+~ XHL=2.0 %Rs=[0.55, 0.55] taps=[1, 1]
+
+! --- 并联电容器组 ---
+New Capacitor.cap1 bus1=675 phases=3 kvar=[600] kV=4.16
+New Capacitor.cap2 bus1=611.3 phases=1 kvar=[100] kV=2.4
+
+! --- 馈线线路 ---
+New Line.650632 phases=3 bus1=rg60.1.2.3 bus2=632.1.2.3 linecode=mtx601 length=2000 units=ft
+New Line.632670 phases=3 bus1=632.1.2.3 bus2=670.1.2.3 linecode=mtx601 length=667 units=ft
+New Line.670671 phases=3 bus1=670.1.2.3 bus2=671.1.2.3 linecode=mtx601 length=1333 units=ft
+New Line.671680 phases=3 bus1=671.1.2.3 bus2=680.1.2.3 linecode=mtx601 length=1000 units=ft
+New Line.632633 phases=3 bus1=632.1.2.3 bus2=633.1.2.3 linecode=mtx602 length=500 units=ft
+New Line.632645 phases=2 bus1=632.3.2 bus2=645.3.2 linecode=mtx603 length=500 units=ft
+New Line.645646 phases=2 bus1=645.3.2 bus2=646.3.2 linecode=mtx603 length=300 units=ft
+New Line.671692 phases=3 bus1=671.1.2.3 bus2=692.1.2.3 rmatrix=(0.0001 | 0 0.0001 | 0 0 0.0001) xmatrix=(0 0 0 | 0 0 0 | 0 0 0) length=1 units=none
+New Line.692675 phases=3 bus1=692.1.2.3 bus2=675.1.2.3 linecode=mtx606 length=500 units=ft
+New Line.671684 phases=2 bus1=671.1.3 bus2=684.1.3 linecode=mtx604 length=300 units=ft
+New Line.684611 phases=1 bus1=684.3 bus2=611.3 linecode=mtx605 length=300 units=ft
+New Line.684652 phases=1 bus1=684.1 bus2=652.1 linecode=mtx607 length=800 units=ft
+
+! --- 负荷（conn / 相别 / kV / kW / kvar / model，逐项照抄官方）---
+New Load.671   bus1=671.1.2.3 phases=3 conn=delta model=1 kV=4.16 kW=1155 kvar=660
+New Load.634a bus1=634.1 phases=1 conn=wye  model=1 kV=0.277 kW=160 kvar=110
+New Load.634b bus1=634.2 phases=1 conn=wye  model=1 kV=0.277 kW=120 kvar=90
+New Load.634c bus1=634.3 phases=1 conn=wye  model=1 kV=0.277 kW=120 kvar=90
+New Load.645   bus1=645.2 phases=1 conn=wye  model=1 kV=2.4 kW=170 kvar=125
+New Load.646   bus1=646.2.3 phases=1 conn=delta model=2 kV=4.16 kW=230 kvar=132
+New Load.692   bus1=692.3.1 phases=1 conn=delta model=5 kV=4.16 kW=170 kvar=151
+New Load.675a  bus1=675.1 phases=1 conn=wye  model=1 kV=2.4 kW=485 kvar=190
+New Load.675b  bus1=675.2 phases=1 conn=wye  model=1 kV=2.4 kW=68  kvar=60
+New Load.675c  bus1=675.3 phases=1 conn=wye  model=1 kV=2.4 kW=290 kvar=212
+New Load.611   bus1=611.3 phases=1 conn=wye  model=5 kV=2.4 kW=170 kvar=80
+New Load.652   bus1=652.1 phases=1 conn=wye  model=2 kV=2.4 kW=128 kvar=86
+New Load.670a  bus1=670.1 phases=1 conn=wye  model=1 kV=2.4 kW=17  kvar=10
+New Load.670b  bus1=670.2 phases=1 conn=wye  model=1 kV=2.4 kW=66  kvar=38
+New Load.670c  bus1=670.3 phases=1 conn=wye  model=1 kV=2.4 kW=117 kvar=68
+
+BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
+Set VoltageBases=(115, 4.16, 0.48)
+CalcVoltageBases
+Solve mode=snapshot controlmode=on
