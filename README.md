@@ -173,7 +173,15 @@ python scripts/check_combo_reference.py --check-moonbit
 moon run examples/scale_demo --target native
 ```
 
-规模示例从小型网络扩展到 5000 节点，记录拓扑构建、迭代次数和求解耗时，用于观察辐射网前推回代的扩展趋势。规模结果是工程基线，不等同于跨工具性能排名。
+规模示例从小型网络扩展到 5000 节点，记录拓扑构建、迭代次数和收敛偏差，用于观察辐射网前推回代的扩展趋势。规模结果是工程基线，不等同于跨工具性能排名；`scale_demo` 本身不测墙钟时间。
+
+### 墙钟基准
+
+```sh
+moon run examples/bench_wallclock --target native
+```
+
+`bench_wallclock` 在 4 / 13 / 100 / 1000 节点链式馈线上各重复 20 次经校验求解，用单调时钟报中位数、最小值、最大值与均值（µs）。数字只反映本实现在基准机器上的规模趋势，不与外部求解器做耗时对比；环境、统计口径与实测表见 `docs/VERIFICATION.md` §4.1。
 
 ## 浏览器演示
 
