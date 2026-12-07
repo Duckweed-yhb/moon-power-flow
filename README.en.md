@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-12-07): native, js, wasm-gc and wasm each pass 161/161 tests.
+> Local verification (2026-12-07): native, js, wasm-gc and wasm each pass 168/168 tests.
 
 [中文](./README.md) · English
 
@@ -74,6 +74,7 @@ moon-power-flow/
 - Engineering risk summary: `summarize_profile` and `summarize_timed_profile` count violation samples, total per-node/per-phase violations and the longest consecutive violation run, and locate the minimum-voltage and peak-loss steps. For uniformly spaced samples, multiplying run length by the sampling period gives violation duration; `profile_risk_to_csv` exports the summary.
 - Duration conversion: `violation_duration_hours` and `longest_violation_duration_hours` validate a positive finite sampling interval and convert sampled violations into cumulative and longest-continuous operating hours without double-counting simultaneous node/phase violations.
 - Timestamped risk location: `summarize_timed_profile_with_labels` maps the minimum-voltage and peak-loss operating points back to their source timestamps, while `timed_profile_risk_to_csv` emits a directly traceable report row.
+- Network model JSON I/O: `dist_net_to_json` serializes the network with a fixed, replayable key order; `dist_net_from_json` validates strictly and returns `Err` with a location message instead of aborting. `power_flow_result_to_json` exports per-phase voltage/current magnitude and angle, iteration count, maximum voltage deviation and four power metrics (load demand, loss, root injection, balance residual). `solve_validated` is the validated single solver entry: it runs `build_topology` before `sweep`. Rejection paths cover unknown node references, duplicate ids, negative or all-zero self impedance, illegal phase keys (only a/b/c accepted), missing fields, non-finite NaN/Inf values, and non-`pu` unit declarations. The module accepts per-unit values only and does not convert physical units; CSV network input is deferred to a later release.
 
 ### Single-phase balanced (`model/` + `ybus/` + `solver/`, comparison)
 
@@ -102,7 +103,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 
 ## Verified (local runs, 2026-12-05)
 
-- Current working tree: native, js, wasm and wasm-gc each pass 161/161 (measured 2026-12-07).
+- Current working tree: native, js, wasm and wasm-gc each pass 168/168 (measured 2026-12-07).
 - Machine-local Python has no OpenDSSDirect / pandapower / numpy; the external comparisons below run in the GitHub Actions ubuntu job. Local metrics, tolerance basis, scale behaviour and the list of items not run locally are recorded in [docs/VERIFICATION.md](./docs/VERIFICATION.md).
 - `scan_single_phase_outages` opens every branch phase independently and records convergence, voltage extrema/violations, active loss and iterations. Each scenario carries a `ContingencyStatus` (`Rejected` / `NonConverged` are solver failures; `Nominal` / `VoltageViolation` / `DeEnergized` are successful solves), plus affected nodes, de-energized phases, fully isolated nodes, unserved active demand (pu) and a severity score. `rank_phase_contingencies` sorts by severity descending with an edge/phase tie-break; `phase_contingencies_to_csv` and `phase_contingencies_to_json` export deterministic review artifacts. This is single-conductor contingency screening, not full three-phase branch outage, network reconfiguration, or protection coordination.
 
@@ -149,6 +150,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 - No sparse storage; dense matrices are used as node count grows, so this is not aimed at large-scale systems.
 - The single-phase side targets small networks with mild parameters; high R/X ratios or near-singular cases may fail to converge and return a structured error.
 - The complex-number type is a lightweight record defined in this library, covering only the operations needed by the solver; it does not aim for a complete general math library.
+- Feeding an unvalidated topology straight into `solver/flow.mbt` or `ybus/ybus.mbt` aborts on an out-of-bounds index; this is a caller-contract violation, not a recoverable solver path. Callers should validate via `build_topology` first, or use `solve_validated`.
 
 ## Duplicate-check status (measured 2026-11-09)
 

@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 
+- 网络模型 JSON 读写与严格校验：新增 `dist_net_to_json` / `dist_net_from_json`（确定性序列化与读入校验）、`power_flow_result_to_json`（逐相电压电流模角、迭代数、最大偏差与功率平衡残差）和经拓扑校验的求解入口 `solve_validated`。读入失败一律返回 `Err` 不 abort，覆盖未知节点引用、重复编号、负电阻/全零自阻抗、非法相编号、缺字段、NaN/Inf 非有限值与非 `pu` 单位；补充 import→solve→export→re-import 往返一致性用例与九类非法输入失败路径用例。CSV 网络输入格式留待后续版本。
 - N-1 失败分级公开可达：新增 `ContingencyStatus::from_sweep_error`（公开 `SweepErr` → 场景分级映射）与 `contingency_failed`（失败场景行公开工厂）；补充 `Rejected` / `NonConverged` 端到端用例，断言状态分桶、失败档严重度排序位置、CSV/JSON 字段与重复导出一致性。内置扫描在合法径向基准上不逐场景产出这两类失败行，原因与适用边界见 README。
 
 ## [0.2.6] - 2026-12-07

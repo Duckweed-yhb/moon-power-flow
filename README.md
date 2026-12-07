@@ -85,6 +85,12 @@ ZIP 负荷组合恒阻抗、恒电流和恒功率三种静态分量。节点或�
 
 `summarize_timed_profile_with_labels` 会进一步把最低电压和峰值损耗工况映射回原始时间标签；`timed_profile_risk_to_csv` 可直接输出带时间定位的风险摘要，便于告警回查和运行日报使用。
 
+### 网络模型读写与严格校验
+
+`dist_net_to_json` 把网络模型序列化为键序固定、可重放的 JSON；`dist_net_from_json` 在读入时做严格校验，非法输入一律返回 `Err` 并带定位说明，而不是 abort。`power_flow_result_to_json` 导出逐相电压 / 电流模角、迭代次数、最大电压偏差和四项功率指标（负荷有功、损耗、根注入、平衡残差）。`solve_validated` 是经过拓扑校验的单一求解入口：先 `build_topology` 再 `sweep`，避免把未校验拓扑交给求解内核。
+
+读入校验覆盖：未知节点引用、重复节点编号、负电阻或全零自阻抗、非法相编号（仅接受 a/b/c）、缺字段、NaN/Inf 等非有限值，以及声明为非 `pu` 的单位。模块只认标幺值（p.u.），不做 kVA/kW 与标幺之间的物理换算；CSV 网络输入格式留待后续版本。
+
 ```moonbit
 let points = @dist.run_load_profile(
   @dist.case_four_node(),
@@ -190,7 +196,7 @@ moon test --target wasm
 pwsh scripts/check-release.ps1
 ```
 
-当前四个后端本机实测均为 `161/161`（2026-12-07）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归，并锁定单节点、空负荷、极端阻抗、多跳断相传播、多开关预置与变压器/OLTC 下游故障等边界工况；IEEE 4 / IEEE 13 剖面另做收敛、有限值与有功平衡自检。
+当前四个后端本机实测均为 `168/168`（2026-12-07）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归，并锁定单节点、空负荷、极端阻抗、多跳断相传播、多开关预置与变压器/OLTC 下游故障等边界工况；IEEE 4 / IEEE 13 剖面另做收敛、有限值与有功平衡自检；网络 JSON 读写含往返一致性与九类非法输入失败路径用例。
 
 `scan_single_phase_outages` 会在保持其余开关状态不变的前提下，依次断开每条支路的 a/b/c 相，并记录收敛状态、最低/最高电压、越限数量、有功损耗和迭代次数。场景先按 `ContingencyStatus` 分级：`Rejected`（配置/拓扑拒绝）、`NonConverged`（未收敛或非有限值）属于求解失败；`Nominal`、`VoltageViolation`、`DeEnergized` 属于成功工况。每条场景同时给出受影响节点数、失电相数、整节点断电数、失供有功（标幺）和严重度评分；`rank_phase_contingencies` 按严重度降序稳定排序，`phase_contingencies_to_csv` / `phase_contingencies_to_json` 可导出稳定、可复现的评审材料。当前能力是配电网单相导体故障筛查，不等同于完整支路三相退出、重构或保护配合分析。
 
@@ -204,6 +210,7 @@ pwsh scripts/check-release.ps1
 - 变压器模型未覆盖励磁支路、饱和和完整零序网络；
 - ZIP 为静态负荷模型，不含动态负荷、暂态和谐波；
 - 项目尚未替代 OpenDSS、pandapower 等成熟系统级工具。
+- 未经校验的拓扑直接交给 `solver/flow.mbt`、`ybus/ybus.mbt` 会以数组越界 abort；这属于调用方违约的前置条件，不是内核可恢复的错误路径。调用方应先通过 `build_topology` 校验，或直接使用 `solve_validated`。
 
 ## 开源与来源
 
