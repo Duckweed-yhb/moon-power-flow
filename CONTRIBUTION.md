@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 200/200
+moon test --target all                      # native/js/wasm/wasm-gc 各 207/207
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
@@ -30,7 +30,7 @@ python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模�
 
 ## 未覆盖边界
 
-- **调压器控制器**：三台单相调节器各自停位 + PT/CT 变比 + 线路压降补偿（LDC）未建模；现有 OLTC 是一台三相共用一个整数档位。
+- **调压器控制器**：PT/CT 变比与 R+jX 补偿折算、合成网闭环调档驱动已落地（`dist/ldc.mbt`、`dist/ldc_loop.mbt`）；三台单相调节器分相独立停位、闭环接入真实 IEEE 13 剖面与最小动作间隔未建模；现有 OLTC 仍是一台三相共用一个整数档位。
 - **跨基准变压器**：633→634 的 4.16/0.48 kV 多基准变比，需要分绕组电压基准声明与跨基准漏阻抗归算，当前网络只声明一组基准。
 - **IEEE 13 三角负荷**：模型层方程与三角变体剖面已启用，并通过 OpenDSS 三角变体同口径对照；星形基线剖面仍把 671/646/692 记为等总功率星形等效，作为对照基准保留。剩余子缺口：646 model2、692 model5 的电压敏感负荷特性未建模（两侧统一按恒功率 model=1 展平），`s_delta` 的 JSON/CSV 往返未导出。
 - **线路对地电容**（mtx606/607 CMatrix）未建模；`y_shunt` 的 JSON/CSV 往返未导出。
