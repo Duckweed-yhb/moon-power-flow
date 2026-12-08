@@ -3,7 +3,8 @@
 > 最近本机实测：2026-12-08，Windows 本机 native 后端。四后端（native / js /
 > wasm / wasm-gc）单元测试计数见 README；OpenDSS 对照本机已执行（环境与数值
 > 见 §3.1）；pandapower 3.5.6 本机可装可导入，首轮 best-effort 模型与对照脚本已落地，
-> 但超差、未采纳为第二实现证据（见 §3.2、§6.2）。
+> 但超差、未采纳为第二实现证据（见 §3.2、§6.2）；LDC 补偿折算与判据层已落地并通过
+> 本机单测，闭环动作循环与 RegControl 变体对照未执行（见 §3.3、§6.1）。
 
 ## 1. 范围与单位口径
 
@@ -192,6 +193,49 @@ MoonBit 0.96531 / 0.99567 / 0.95529，pandapower 0.93246 / 0.95673 / 0.93031
 线路互阻抗矩阵、分相 shunt，或改用 DSS→pandapower 转换工具整体导入后再比对。
 该脚本不纳入 CI examples job（已知超差，不能作为门禁）。
 
+### 3.3 LDC 补偿器本机自检（2026-12-08，native；纯计算层，无外部对照）
+
+`dist/ldc.mbt` 实现调压器线路压降补偿（RegControl 补偿器）的折算与动作判据，
+**不含闭环调档循环**。参数取自官方台账 `cases/ieee13/IEEE13-official.dss`
+第 44–46 行 `New RegControl.reg1/2/3 transformer=regX winding=2 VReg=122
+Band=2 PTRatio=20 CTPrim=700 R=3 X=9`。两点台账未显式给出、按 OpenDSS 默认取值：
+CTSec=5 A（RegControl 二次额定电流默认 5 A）；档位范围 [-16, +16]（RegControl
+默认 ±16 档，台账 Transformer 命令未列 taps 数）。
+
+折算口径（补偿器 R/X、目标 VReg、死区 Band 均在 PT/CT 二次侧基准）：
+
+- PT 二次相电压：`V_pt = V_primary_pu · V_nom_LN / PTRatio`；
+- CT 二次电流：`I_ct = I_primary_pu · (S_phase·1000 / V_nom_LN) / (CTPrim/CTSec)`；
+- 补偿点电压：`V_comp = V_pt − I_ct·(R + jX)`，比较 `|V_comp|` 与
+  `[VReg − Band/2, VReg + Band/2] = [121, 123] V`。
+
+本机单测结果（`dist/ldc_test.mbt`，四后端一致，200/200 内含这八条）：
+
+| 自检项 | 输入 / 条件 | 期望 | 本机结果 |
+|---|---|---|---|
+| 欠压升档 | `|V_comp| = 120.0 V < 121 V` | RaiseTap | RaiseTap |
+| 过压降档 | `|V_comp| = 124.0 V > 123 V` | LowerTap | LowerTap |
+| 带内保持 | 122.0 V；边界 121.0 / 123.0 V | InBand | InBand |
+| 顶上限不动 | 已在 +16 档仍欠压 | AtUpperLimit | AtUpperLimit |
+| 压下限不动 | 已在 −16 档仍过压 | AtLowerLimit | AtLowerLimit |
+| 档位钳位 | +16 档再升、−16 档再降 | 档位不变 | 钳在 ±16 |
+| 补偿方向翻转 | PT 侧 122.5 V、电流 0.6−j0.2 pu；零补偿 R/X=0 | InBand | InBand |
+| 同上，串官方 R=3/X=9 | 补偿点模长约 107.3 V（< 121 V） | RaiseTap | RaiseTap |
+
+基准折算核对：1.0 pu、2400 V 一次相电压 → PT 二次 120.0 V；1.0 pu 一次电流
+→ 基准电流约 694.46 A（每相 1666.7 kVA / 2.4 kV），CT 变比 140，二次约 4.960 A。
+补偿压降随 R 增大而增大：同一组测量，R 由 3 Ω 加到 6 Ω，补偿点模长进一步下降。
+
+未执行项（不据此推断通过）：
+
+- **闭环动作循环未接入**：尚未把 LDC 判据接进「求解 → 判动作 → 改 tap → 重解」
+  迭代，也没接进 IEEE 13 剖面；前置条件见 §6.1。因此本轮**没有** LDC 使能的
+  OpenDSS RegControl 变体对照（第五组对照空缺），也无闭环收敛迭代次数可报。
+- **时间延时未建模**：RegControl Delay 台账行未列（OpenDSS 默认 15 s）；稳态
+  回代无时间动态，本层不做最小动作间隔 / 延时判据。
+- 既有四组 OpenDSS 对照（星形 / 三角 / 星形+调压器 / 三角+调压器）的结论与容差
+  原样保留，未因 LDC 改动；本轮不为 LDC 对齐调容差，也未改 MoonBit 剖面既有输入。
+
 
 ## 4. 规模行为（`examples/scale_demo`，native）
 
@@ -366,6 +410,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | IEEE 13 三角变体 OpenDSS 对照（相角） | abs 0.02°（≈3.5e-4 rad），32 个带电相 | 相角推导与星形基线同口径；OpenDSS 相角先回移源角 30°；本机最大误差 6.277e-4°，见 `scripts/check_ieee13_delta_opendss.py` |
 | IEEE 13 固定档位调压器对照（星形 / 三角两组） | abs 3.0e-4 p.u. 模长、0.02° 相角，各 32 个带电相 | 与既有基线同容差；两侧 tap 固定 1.0、不挂 RegControl；调节器铭牌漏阻抗按百分比/100 折算到自身基准；本机模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°，见 `scripts/check_ieee13_reg_opendss.py` |
 | IEEE 13 pandapower 首轮对照（同口径容差） | abs 3.0e-4 p.u. 模长、0.02° 相角，32 个带电相 | 沿用 OpenDSS 容差，不为准入而放宽；本机首轮 FAIL，最差模长 7.828e-2 p.u.、相角 3.841°（§3.2），超差未通过、不作为第二实现证据；差异来源见 §6.2，脚本 `scripts/check_ieee13_pandapower.py` |
+| LDC 补偿器内部单测 | 解析手算口径，无外部对照容差 | 补偿电压折算、PT/CT 缩放与动作方向由闭式定义与边界值锁定，不与外部求解器比对；见 `dist/ldc_test.mbt`、§3.3 |
 | 组合馈线 Newton 对照 | rel 1e-8 / abs 1e-10，4 个量 | 有限差分雅可比参考模型；见 `scripts/check_combo_reference.py` |
 
 ## 6. 未执行项与原因（不得据此推断通过）
@@ -383,6 +428,10 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
   同采样的 harness；§4.1 / §4.2 仅为本实现同口径规模趋势，不与外部工具比耗时或
   内存。pandapower 首轮对照脚本已落地但超差、未采纳为证据（§3.2、§6.2），同样
   未接入横向耗时 / 内存对照。
+- **LDC 闭环动作循环与 RegControl 变体对照：未执行。** 本轮只交付 LDC 补偿折算 +
+  判据纯计算层（§3.3）；闭环调档循环、IEEE 13 剖面接入与 OpenDSS RegControl
+  同口径对照（第五组）均未落地，前置条件见 §6.1。OpenDSS 官方台账快照
+  （controlmode=on，4 迭代，三台 tap=0）仅作参数台账，不构成 MoonBit 对照证据。
 
 ### 6.1 完整 IEEE 13 四类元件：模型缺口矩阵
 
@@ -397,7 +446,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 
 | 元件 | 官方真实参数 | 模型层现状 | 缺口层级与待补能力 | 状态 |
 |---|---|---|---|---|
-| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/oltc.mbt` 闭环调压层仍是一台三相共用一个整数档位，直接读母线电压模长判带；无 PT/CT 变比，无线路压降补偿 | **控制律层（模型层未支持）**：仍需分相独立档位（三台单相调节器各自停位）+ LDC 补偿量测（按 I·(R+jX) 折算、PT/CT 比、目标用 V 而非 p.u.）。固定档位支路 / 剖面 / 对照已完成；分相停位与 LDC 仍未做 | 固定档位层已做；LDC 控制律层未执行 |
+| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/ldc.mbt` 为 LDC 补偿折算 + 判据层：PT/CT 变比缩放、二次侧 R+jX 补偿压降 `V_comp=V_pt−I_ct·(R+jX)`、V 口径目标/死区、档位限位与升/降/保持/限位判据，`dist/ldc_test.mbt` 八条单测；`dist/oltc.mbt` 闭环调压层仍是一台三相共用一个整数档位，直接读母线电压模长判带 | **控制律层（部分未支持）**：已做 LDC 补偿量测折算与方向判据。仍需：①把 LDC 判据接入「求解→判动作→改 tap→重解」闭环迭代（含最大迭代次数、最小动作间隔/延时）；②三台单相调节器分相独立停位；③网络层物理基准声明与 p.u.→二次侧 V/A 换算接入。固定档位支路 / 剖面 / 对照已完成；闭环动作循环、分相停位未做 | 固定档位层已做；LDC 补偿折算 / 判据已做；闭环动作循环与分相停位未执行 |
 | 并联电容 cap1 / cap2 | cap1 母线 675，3 相，600 kvar，4.16 kV；cap2 母线 611.3，单相，100 kvar，2.4 kV | `DistNode` 已增三相对地并联导纳字段 `y_shunt`（`make_with_shunt` / `shunt_admittance`）；回代每轮迭代加入并联电流 `I_shunt = Y_shunt·V`，断开相经 supplied 开关置零；IEEE 13 剖面 cap1 三相 j0.120、cap2 c 相 j0.060（5 MVA 三相基准、每相 1666.7 kVA，额定电压等于基准电压）；单测覆盖仅电容抬升方向与量级、在/不在差值对齐闭式解、0 kvar 与负电纳不崩 | 并联电容已入解算。**剩余子缺口**：线路对地电容（mtx606/607 CMatrix）仍未建模，同属节点 / 支路并联导纳层；JSON / CSV 序列化尚未导出或读入 `y_shunt` | 已做（并联电容）；线路对地电容、序列化往返未执行 |
 | 三角负荷 671 / 646 / 692 | 671 delta 3 相 4.16 kV 1155/660 model1；646 delta 646.2.3 两相 4.16 kV 230/132 model2；692 delta 692.3.1 两相 4.16 kV 170/151 model5 | `DistNode` 新增三角支路复功率字段 `s_delta`（`make_with_delta` / `make_with_shunt_delta` / `delta_branch_power`），三分量依次为 S_ab / S_bc / S_ca；`dist/delta.mbt` 按 `I_xy = conj(S_xy)/conj(V_xy)` 求支路电流，再按 `I_a = I_ab − I_ca` 等差流换算为线注入，回代每轮与星形负荷、并联导纳同方向汇总，断开相经 supplied 置零；单测用根母线平衡相量手算解析期望，覆盖平衡、不平衡、两相（b-c / c-a）、零支路功率与零线电压防 NaN；IEEE 13 三角变体剖面 `case_ieee13_delta_profile()` 按官方接法接入 671 三相、646 b-c、692 c-a，对照脚本 `scripts/check_ieee13_delta_opendss.py` 同口径跑通（§3.1.1） | 三角支路方程与变体剖面启用已完成。**剩余子缺口**：星形基线剖面仍把 671/646/692 记为等总功率星形等效（保留为对照基准）；646 model2、692 model5 的电压敏感负荷特性未建模，两侧统一按恒功率（model=1）展平；JSON / CSV 序列化尚未导出或读入 `s_delta` | 已完成（模型层 + 变体剖面 + OpenDSS 同口径对照）；星形等效保留、负荷特性模型、序列化往返未执行 |
 | 变压器 xfm1（633→634 多基准变比） | 3 相 wye-wye，633→634，4.16/0.48 kV，500 kVA，XHL=2.0，%R=0.55，taps=[1,1]；634 星形负荷 160/110、120/90、120/90（0.277 kV LN） | `TxSpec.ratio` 在单一 p.u. 基准内做非额定变比偏移，k=1 即额定；本轮新增 `dist/txbase.mbt` 折算公式层：额定线电压比、非额定电压增益 k=(V_B1/V_B2)·(V2_nom/V1_nom)/tap、漏阻抗基准归算 Z_pu,new=Z_pu,old·(V_nom2/V_B2)²·(S_B/S_tx)，`dist/txbase_test.mbt` 六条单测按上述台账手算锁定；网络仍只声明一组基准，无分绕组额定 kV / 第二电压基准声明 | **p.u. 基准 / 数据模型层（跨基准接入未支持）**：公式折算已备；仍需网络分绕组基准声明、低压侧负荷 / 电流按副边基准换算、漏阻抗换算接入 `TxSpec` 构造与序列化，才能在现有框架内正确表达 4.16/0.48 kV 额定变比与低压侧基准 | 公式层已做（折算公式 + 单测）；跨基准剖面接入与 OpenDSS 对照未执行 |
