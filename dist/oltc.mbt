@@ -555,7 +555,7 @@ fn run_oltc_with(
   let moves : Array[(Int32, Double)] = []
   let mut latest : (DistNet, SweepOk)? = None
   let mut reached = false
-  let mut status = InBand
+  let mut status : OltcStatus = OltcStatus::InBand
   // `max_moves` 是允许的调档次数，不是求解次数：每到一档都要解一次潮流，
   // 所以最多求解 `max_moves + 1` 次。先解、再判断、最后才决定是否调档，
   // 保证返回的 `oltc` 永远是最后一次解过潮的那个档位。
