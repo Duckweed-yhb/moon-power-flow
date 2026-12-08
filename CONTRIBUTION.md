@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 182/182
+moon test --target all                      # native/js/wasm/wasm-gc 各 188/188
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）

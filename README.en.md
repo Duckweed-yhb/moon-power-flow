@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-12-08): native, js, wasm-gc and wasm each pass 182/182 tests.
+> Local verification (2026-12-08): native, js, wasm-gc and wasm each pass 188/188 tests.
 
 [中文](./README.md) · English
 
@@ -106,7 +106,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 
 ## Verified (local runs, 2026-12-08)
 
-- Current working tree: native, js, wasm and wasm-gc each pass 182/182 (measured 2026-12-08).
+- Current working tree: native, js, wasm and wasm-gc each pass 188/188 (measured 2026-12-08).
 - OpenDSS comparisons run locally (2026-12-08, `opendssdirect.py` 0.9.4; environment and numbers in [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1) and are re-run in the CI ubuntu job; pandapower 3.5.6 installs and imports locally, but no comparison model/script is wired in locally or in CI, and OpenDSS results are not used as a pandapower substitute. Local metrics, tolerance basis, scale behaviour and the list of items not run locally are recorded in [docs/VERIFICATION.md](./docs/VERIFICATION.md).
 - `scan_single_phase_outages` opens every branch phase independently and records convergence, voltage extrema/violations, active loss and iterations. Each scenario carries a `ContingencyStatus` (`Rejected` / `NonConverged` are solver failures; `Nominal` / `VoltageViolation` / `DeEnergized` are successful solves), plus affected nodes, de-energized phases, fully isolated nodes, unserved active demand (pu) and a severity score. `rank_phase_contingencies` sorts by severity descending with an edge/phase tie-break; `phase_contingencies_to_csv` and `phase_contingencies_to_json` export deterministic review artifacts. This is single-conductor contingency screening, not full three-phase branch outage, network reconfiguration, or protection coordination.
 
