@@ -139,13 +139,30 @@ fn make_ieee4_yy(ratio : Double) -> DistNet {
 /// This is deliberately not advertised as the complete IEEE feeder: the source
 /// is placed at RG60 (regulators bypassed), bus 634 and its 4.16/0.48 kV
 /// transformer are outside the profile, and the original delta loads at
-/// 671/692 are represented by equal-total-power grounded-wye loads. The two
+/// 671/646/692 are represented by equal-total-power grounded-wye loads. The two
 /// shunt capacitors (cap1 600 kvar @675, cap2 100 kvar @611.3) are included as
 /// per-phase susceptance on a 5 MVA base. The remaining 13-node radial graph
 /// preserves the official line matrices, lengths, phase availability and wye
 /// loads on a 5 MVA base. `cases/ieee13/README.md` records the exact mapping
 /// and source revision.
 pub fn case_ieee13_series_profile() -> DistNet {
+  make_ieee13_series(false)
+}
+
+///|
+/// IEEE 13 剖面的三角（delta）接法负荷变体：拓扑、线路、电容与
+/// `case_ieee13_series_profile()` 完全一致，仅把官方三角负荷 671（三相）、
+/// 646（b-c 两相支路）、692（c-a 两相支路）从星形等效改为 `s_delta` 支路
+/// 功率接入，星形 `s` 在这三个母线置零，避免重复计列。支路功率按 5 MVA
+/// 三相基准、每相 1666.7 kVA 换算：671 每支路 (1155+j660)/3 kVA，
+/// 646 支路 b-c 230+j132 kVA，692 支路 c-a 170+j151 kVA。调压器控制器与
+/// 633→634 跨基准变压器仍旁路，模型边界与星形基准剖面相同。
+pub fn case_ieee13_delta_profile() -> DistNet {
+  make_ieee13_series(true)
+}
+
+///|
+fn make_ieee13_series(use_delta : Bool) -> DistNet {
   let z601_2000 = z3_symmetric(
     @model.cx(0.0379212509, 0.1113998306),
     @model.cx(0.0369362834, 0.1146721117),
@@ -251,7 +268,18 @@ pub fn case_ieee13_series_profile() -> DistNet {
           @model.cx(0.0702, 0.0408),
         ),
       ), // 670
-      DistNode::make(4, Phasor::uniform(@model.cx(0.2310, 0.1320))), // 671
+      // 671：官方三相三角负荷 1155 kW / 660 kvar @4.16 kV。星形等效按等总
+      // 功率均分到三相；三角变体把总功率均分到三条支路（每支路
+      // 385+j220 kVA → 0.2310+j0.1320 p.u.），星形 s 置零。
+      if use_delta {
+        DistNode::make_with_delta(
+          4,
+          Phasor::zero(),
+          Phasor::uniform(@model.cx(0.2310, 0.1320)),
+        )
+      } else {
+        DistNode::make(4, Phasor::uniform(@model.cx(0.2310, 0.1320)))
+      }, // 671
       DistNode::make(5, Phasor::zero()), // 680
       DistNode::make(6, Phasor::zero()), // 633
       DistNode::make(
@@ -262,8 +290,36 @@ pub fn case_ieee13_series_profile() -> DistNet {
           @model.cx(0.0, 0.0),
         ),
       ), // 645
-      DistNode::make(8, Phasor::zero()), // 646
-      DistNode::make(9, Phasor::uniform(@model.cx(0.0340, 0.0302))), // 692
+      // 646：官方 b-c 两相三角支路 230 kW / 132 kvar @4.16 kV；星形基准剖面
+      // 不挂该负荷。三角变体 S_bc = 230+j132 kVA → 0.1380+j0.0792 p.u.。
+      if use_delta {
+        DistNode::make_with_delta(
+          8,
+          Phasor::zero(),
+          phasor(
+            @model.cx(0.0, 0.0),
+            @model.cx(0.1380, 0.0792),
+            @model.cx(0.0, 0.0),
+          ),
+        )
+      } else {
+        DistNode::make(8, Phasor::zero())
+      }, // 646
+      // 692：官方 c-a 两相三角支路 170 kW / 151 kvar @4.16 kV。星形等效按
+      // 等总功率均分到三相；三角变体 S_ca = 170+j151 kVA → 0.1020+j0.0906 p.u.。
+      if use_delta {
+        DistNode::make_with_delta(
+          9,
+          Phasor::zero(),
+          phasor(
+            @model.cx(0.0, 0.0),
+            @model.cx(0.0, 0.0),
+            @model.cx(0.1020, 0.0906),
+          ),
+        )
+      } else {
+        DistNode::make(9, Phasor::uniform(@model.cx(0.0340, 0.0302)))
+      }, // 692
       DistNode::make_with_shunt(
         10,
         phasor(

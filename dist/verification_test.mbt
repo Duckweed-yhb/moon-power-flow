@@ -34,6 +34,7 @@ test "reference-built cases converge and hold active power balance" {
     @dist.case_ieee4_yy_bal(),
     @dist.case_ieee4_yy_tap_105(),
     @dist.case_ieee13_series_profile(),
+    @dist.case_ieee13_delta_profile(),
     @dist.case_coupled(),
   ]
   for net in cases {
@@ -66,6 +67,7 @@ test "IEEE series profiles keep voltages in a bounded engineering band" {
     @dist.case_ieee4_yy_bal(),
     @dist.case_ieee4_yy_tap_105(),
     @dist.case_ieee13_series_profile(),
+    @dist.case_ieee13_delta_profile(),
   ]
   for net in cases {
     let r = verification_solve(net)
