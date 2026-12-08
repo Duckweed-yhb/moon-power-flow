@@ -1,0 +1,69 @@
+Clear
+New Circuit.IEEE13DeltaReg phases=3 bus1=650 basekv=4.16 pu=1.0 angle=30 MVAsc3=1000000000 MVAsc1=1000000000
+
+! 固定档位调压器（不含 LDC 控制律）：官方 reg1/2/3 三台单相调节器，
+! 650.x → rg60.x，2.4 kV、1666 kVA、XHL=0.01、%LoadLoss=0.01；
+! taps 固定在 1.0（额定档），不挂 RegControl。对照 MoonBit 三角+调压器剖面。
+New Transformer.reg1 phases=1 bank=reg1 buses=[650.1, rg60.1] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01 taps=[1.0, 1.0]
+New Transformer.reg2 phases=1 bank=reg2 buses=[650.2, rg60.2] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01 taps=[1.0, 1.0]
+New Transformer.reg3 phases=1 bank=reg3 buses=[650.3, rg60.3] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01 taps=[1.0, 1.0]
+
+New LineCode.mtx601 nphases=3 units=mi
+~ rmatrix=(0.3465 | 0.1560 0.3375 | 0.1580 0.1535 0.3414)
+~ xmatrix=(1.0179 | 0.5017 1.0478 | 0.4236 0.3849 1.0348)
+~ cmatrix=(0 | 0 0 | 0 0 0)
+New LineCode.mtx602 nphases=3 units=mi
+~ rmatrix=(0.7526 | 0.1580 0.7475 | 0.1560 0.1535 0.7436)
+~ xmatrix=(1.1814 | 0.4236 1.1983 | 0.5017 0.3849 1.2112)
+~ cmatrix=(0 | 0 0 | 0 0 0)
+New LineCode.mtx603 nphases=2 units=mi
+~ rmatrix=(1.3238 | 0.2066 1.3294) xmatrix=(1.3569 | 0.4591 1.3471)
+~ cmatrix=(0 | 0 0)
+New LineCode.mtx604 nphases=2 units=mi
+~ rmatrix=(1.3238 | 0.2066 1.3294) xmatrix=(1.3569 | 0.4591 1.3471)
+~ cmatrix=(0 | 0 0)
+New LineCode.mtx605 nphases=1 units=mi r1=1.3292 x1=1.3475 r0=1.3292 x0=1.3475 c1=0 c0=0
+New LineCode.mtx606 nphases=3 units=mi
+~ rmatrix=(0.791721 | 0.318476 0.781649 | 0.28345 0.318476 0.791721)
+~ xmatrix=(0.438352 | 0.0276838 0.396697 | -0.0184204 0.0276838 0.438352)
+~ cmatrix=(0 | 0 0 | 0 0 0)
+New LineCode.mtx607 nphases=1 units=mi r1=1.3425 x1=0.5124 r0=1.3425 x0=0.5124 c1=0 c0=0
+
+New Line.650632 phases=3 bus1=RG60.1.2.3 bus2=632.1.2.3 linecode=mtx601 length=2000 units=ft
+New Line.632670 phases=3 bus1=632.1.2.3 bus2=670.1.2.3 linecode=mtx601 length=667 units=ft
+New Line.670671 phases=3 bus1=670.1.2.3 bus2=671.1.2.3 linecode=mtx601 length=1333 units=ft
+New Line.671680 phases=3 bus1=671.1.2.3 bus2=680.1.2.3 linecode=mtx601 length=1000 units=ft
+New Line.632633 phases=3 bus1=632.1.2.3 bus2=633.1.2.3 linecode=mtx602 length=500 units=ft
+New Line.632645 phases=2 bus1=632.3.2 bus2=645.3.2 linecode=mtx603 length=500 units=ft
+New Line.645646 phases=2 bus1=645.3.2 bus2=646.3.2 linecode=mtx603 length=300 units=ft
+New Line.671692 phases=3 bus1=671.1.2.3 bus2=692.1.2.3 rmatrix=(0.0001 | 0 0.0001 | 0 0 0.0001) xmatrix=(0 0 0 | 0 0 0 | 0 0 0) length=1 units=none
+New Line.692675 phases=3 bus1=692.1.2.3 bus2=675.1.2.3 linecode=mtx606 length=500 units=ft
+New Line.671684 phases=2 bus1=671.1.3 bus2=684.1.3 linecode=mtx604 length=300 units=ft
+New Line.684611 phases=1 bus1=684.3 bus2=611.3 linecode=mtx605 length=300 units=ft
+New Line.684652 phases=1 bus1=684.1 bus2=652.1 linecode=mtx607 length=800 units=ft
+
+New Load.670a bus1=670.1 phases=1 conn=wye model=1 kv=2.4 kw=17 kvar=10
+New Load.670b bus1=670.2 phases=1 conn=wye model=1 kv=2.4 kw=66 kvar=38
+New Load.670c bus1=670.3 phases=1 conn=wye model=1 kv=2.4 kw=117 kvar=68
+New Load.645b bus1=645.2 phases=1 conn=wye model=1 kv=2.4 kw=170 kvar=125
+! 官方三角负荷：671 三相 delta 1155/660；646 b-c 两相 delta 230/132；
+! 692 c-a 两相 delta 170/151。两侧负荷特性在本剖面统一按恒功率（model=1）
+! 展平，与星形基准剖面同一建模边界；线路对地电容仍省略。
+New Load.671 bus1=671.1.2.3 phases=3 conn=delta model=1 kv=4.16 kw=1155 kvar=660
+New Load.646 bus1=646.2.3 phases=1 conn=delta model=1 kv=4.16 kw=230 kvar=132
+New Load.692 bus1=692.3.1 phases=1 conn=delta model=1 kv=4.16 kw=170 kvar=151
+New Load.675a bus1=675.1 phases=1 conn=wye model=1 kv=2.4 kw=485 kvar=190
+New Load.675b bus1=675.2 phases=1 conn=wye model=1 kv=2.4 kw=68 kvar=60
+New Load.675c bus1=675.3 phases=1 conn=wye model=1 kv=2.4 kw=290 kvar=212
+New Load.611c bus1=611.3 phases=1 conn=wye model=1 kv=2.4 kw=170 kvar=80
+New Load.652a bus1=652.1 phases=1 conn=wye model=1 kv=2.4 kw=128 kvar=86
+
+! cap1：675 三相并联电容 600 kvar @4.16 kV，星形固定投切（默认 state=fixed）。
+New Capacitor.cap1 bus1=675.1.2.3 phases=3 conn=wye kv=4.16 kvar=[600]
+! cap2：611.3 单相 c 相并联电容 100 kvar @2.4 kV，星形固定投切。
+New Capacitor.cap2 bus1=611.3 phases=1 conn=wye kv=2.4 kvar=[100]
+
+BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
+Set VoltageBases=[4.16]
+CalcVoltageBases
+Solve mode=snapshot controlmode=off
