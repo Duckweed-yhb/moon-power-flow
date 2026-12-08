@@ -208,18 +208,21 @@ pub fn phasor_mul(a : Phasor, b : Phasor) -> Phasor {
 }
 
 ///|
-/// 配电母线：外部编号 + 三相负荷复功率（取用为正，缺相填 0）+ 三相对地
-/// 并联导纳（p.u.，Y = G + jB；电容 B > 0，电感 B < 0；缺相填 0）。
+/// 配电母线：外部编号 + 三相星形负荷复功率（取用为正，缺相填 0）+ 三相对地
+/// 并联导纳（p.u.，Y = G + jB；电容 B > 0，电感 B < 0；缺相填 0）+ 三角
+/// 支路复功率（取用为正；`a` 相量分量为 S_ab、`b` 为 S_bc、`c` 为 S_ca，
+/// 无该支路填 0）。
 pub struct DistNode {
   id : Int32
   s : Phasor
   y_shunt : Phasor
+  s_delta : Phasor
 }
 
 ///|
-/// 无并联导纳的母线（等价于 `y_shunt` 三相全零）。
+/// 无并联导纳、无三角负荷的母线（等价于 `y_shunt`、`s_delta` 全零）。
 pub fn DistNode::make(id : Int32, s : Phasor) -> DistNode {
-  { id, s, y_shunt: Phasor::zero(), }
+  { id, s, y_shunt: Phasor::zero(), s_delta: Phasor::zero(), }
 }
 
 ///|
@@ -229,7 +232,28 @@ pub fn DistNode::make_with_shunt(
   s : Phasor,
   y_shunt : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt, }
+  { id, s, y_shunt, s_delta: Phasor::zero(), }
+}
+
+///|
+/// 带三角支路负荷的母线：`s_delta` 三分量依次为 S_ab / S_bc / S_ca（取用为正）。
+pub fn DistNode::make_with_delta(
+  id : Int32,
+  s : Phasor,
+  s_delta : Phasor,
+) -> DistNode {
+  { id, s, y_shunt: Phasor::zero(), s_delta, }
+}
+
+///|
+/// 同时带并联导纳与三角支路负荷的母线。
+pub fn DistNode::make_with_shunt_delta(
+  id : Int32,
+  s : Phasor,
+  y_shunt : Phasor,
+  s_delta : Phasor,
+) -> DistNode {
+  { id, s, y_shunt, s_delta, }
 }
 
 ///|
@@ -246,6 +270,12 @@ pub fn DistNode::s(self : DistNode) -> Phasor {
 /// 三相对地并联导纳（p.u.），Y = G + jB；电容 B > 0。
 pub fn DistNode::shunt_admittance(self : DistNode) -> Phasor {
   self.y_shunt
+}
+
+///|
+/// 三角支路复功率（p.u.）：`a`=S_ab、`b`=S_bc、`c`=S_ca；无支路填 0。
+pub fn DistNode::delta_branch_power(self : DistNode) -> Phasor {
+  self.s_delta
 }
 
 ///|

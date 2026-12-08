@@ -70,10 +70,26 @@ pub fn load_demand_active(net : DistNet) -> Double {
   for i in 0..<net.node_count() {
     let node = net.node_at(i)
     if node.id() != root_id {
-      sum = sum + node.s().a().re + node.s().b().re + node.s().c().re
+      let sd = node.delta_branch_power()
+      sum = sum +
+        node.s().a().re +
+        node.s().b().re +
+        node.s().c().re +
+        sd.a().re +
+        sd.b().re +
+        sd.c().re
     }
   }
   sum
+}
+
+///|
+/// 三角支路在供电相下的有功需求：支路两端相都合闸才计入。
+fn delta_served_real(sd : Phasor, sw : Switch) -> Double {
+  let pab = if sw.a() && sw.b() { sd.a().re } else { 0.0 }
+  let pbc = if sw.b() && sw.c() { sd.b().re } else { 0.0 }
+  let pca = if sw.c() && sw.a() { sd.c().re } else { 0.0 }
+  pab + pbc + pca
 }
 
 ///|
@@ -127,6 +143,8 @@ pub fn served_load_demand_active(net : DistNet, r : SweepOk) -> Double {
     if node.id() != net.root_id() {
       let s = node.s().apply_switch(r.supplied[i])
       total = total + s.a().re + s.b().re + s.c().re
+      total = total +
+        delta_served_real(node.delta_branch_power(), r.supplied[i])
     }
   }
   total

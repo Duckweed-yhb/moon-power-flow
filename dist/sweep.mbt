@@ -206,7 +206,14 @@ fn sweep_with_zip(
           .shunt_admittance()
           .apply_switch(supplied[u])
         let i_shunt = phasor_mul(y_shunt, v[u]).apply_switch(supplied[u])
-        let mut total = i_load.add(i_shunt)
+        // 三角支路负荷：线电压驱动支路电流，再差流换算成三相线注入；与星形
+        // 负荷、并联导纳同一取用方向汇总，断开相置零。
+        let i_delta = delta_line_current(
+          net.node_at(u).delta_branch_power(),
+          v[u],
+          supplied[u],
+        )
+        let mut total = i_load.add(i_shunt).add(i_delta)
         for ch in children[u] {
           // 变压器支路存的是副边侧电流 I_sec，父节点在**原边**，累加时要按
           // I_pri = k·T(-θ)·I_sec 折算回原边（θ 为组别相移，无相移时 T 是恒等算子）。
