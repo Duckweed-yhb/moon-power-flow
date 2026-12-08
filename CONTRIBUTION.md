@@ -17,12 +17,13 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 188/188
+moon test --target all                      # native/js/wasm/wasm-gc 各 192/192
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
 python scripts/check_ieee13_angles_opendss.py # 32 相相角 7.921e-4°（容差 0.02°）
 python scripts/check_ieee13_delta_opendss.py # 32 相模长 3.027e-5 p.u.、相角 6.277e-4°（容差 3.0e-4 / 0.02°）
+python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）
 ```
 
 耗时与内存的口径、采样方式与实测表在 `docs/VERIFICATION.md` §4.1–§4.4；每条对照的环境与最大误差见 §3.1。

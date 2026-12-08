@@ -25,6 +25,8 @@
 | IEEE 4-bus 副边 1.05 档 | 同上，低压绕组固定 tap 1.05 | BSD-3-Clause | 漏阻抗按 `Zpu,new = Zpu,old · k²` 归算到副边；其余同上 | 本机已执行：12 相电压，最大误差 9.624e-5 p.u.；CI 复跑 |
 | IEEE 13 节点星形基准剖面 | `tshort/OpenDSS` `Distrib/IEEETestCases/13Bus/IEEE13Nodeckt.dss` | BSD-3-Clause | 旁路三台调压器、633–634 变压器及 634 负荷；671/646/692 三角负荷改为等总功率平衡星形；两组并联电容（cap1 600 kvar@675、cap2 100 kvar@611.3）已按逐相电纳入解，线路对地电容仍省略；恒功率模型；逐相映射见 `cases/ieee13/README.md` | 本机已执行：32 相电压模长最大误差 4.028e-5 p.u.，32 相相角最大误差 7.921e-4°；CI 复跑 |
 | IEEE 13 节点三角接法变体剖面 | 同上 EPRI 算例；变体 DSS `cases/ieee13/IEEE13-series-delta.dss` | BSD-3-Clause | 拓扑、线路、电容与星形基准剖面一致；671 三相、646 b-c 两相、692 c-a 两相按官方 `conn=delta` 接入，MoonBit 侧走 `s_delta` 支路功率；调压器控制器、633→634 跨基准变压器与线路对地电容仍旁路；两侧负荷特性统一按恒功率（model=1）展平 | 本机已执行（2026-12-08，§3.1）：32 相电压模长最大误差 3.027e-5 p.u.，32 相相角最大误差 6.277e-4° |
+| IEEE 13 星形 + 固定档位调压器剖面 | 同上 EPRI 算例；变体 DSS `cases/ieee13/IEEE13-series-reg.dss` | BSD-3-Clause | 源移到 650；三台单相调节器 reg1/2/3（650.x→rg60.x，2.4 kV、1666 kVA、XHL=0.01、%LoadLoss=0.01）在 MoonBit 侧合并为一条三相同变比支路，两侧 tap 固定 1.0、不挂 RegControl；其余拓扑、线路、电容、星形负荷与基线剖面一致；633→634 跨基准变压器与线路对地电容仍旁路 | 本机已执行（2026-12-08，§3.1）：32 相电压模长最大误差 4.050e-5 p.u.，32 相相角最大误差 7.930e-4° |
+| IEEE 13 三角 + 固定档位调压器剖面 | 同上；变体 DSS `cases/ieee13/IEEE13-delta-reg.dss` | BSD-3-Clause | 调压器固定档位口径与星形+调压器剖面一致；三角负荷（671/646/692）按官方 `conn=delta` 接入，MoonBit 侧走 `s_delta`；LDC 控制律、633→634 跨基准变压器、线路对地电容仍旁路 | 本机已执行（2026-12-08，§3.1）：32 相电压模长最大误差 3.046e-5 p.u.，32 相相角最大误差 6.320e-4° |
 | IEEE 13 完整官方参考算例（OpenDSS 侧台账） | EPRI OpenDSS `Distrib/IEEETestCases/13Bus/IEEE13Nodeckt.dss`，命令文本经 dss-extensions 官方导出页与 Saving notebook 互证 | BSD-3-Clause | 含三台单相调压器 + RegControl（LDC）、两组并联电容、671/646/692 三角负荷、633→634 多基准变压器；仅在 OpenDSS 内编译求解作参数台账与参考快照，**不与 MoonBit 简化剖面对照**（模型缺口见 §6.1） | 本机已编译收敛（snapshot 4 迭代）；快照 `cases/ieee13/IEEE13-official.snapshot.txt`，导出脚本 `scripts/dump_ieee13_official.py` |
 | 组合馈线 Newton 参考 | 原创 Python 标准库实现，有限差分雅可比 | 本仓库原创，非第三方数据 | 仅覆盖 `case_tx_oltc_open` 连通母线的复电流平衡方程 | 脚本 `scripts/check_combo_reference.py`，CI 执行 |
 | 四节点 fixtures | 原创独立前推回代脚本 `scripts/gen_dist_fixtures.py` | 本仓库原创 | 与 MoonBit 库独立实现，交叉核对 | 单元测试内执行 |
@@ -64,7 +66,8 @@
 `numpy` 2.4.6（pandapower 3.5.6 连带降级，见 §6.2）；moon 0.1.20261126，
 moonc v1.0.0-rc1+3c0520448。本轮 IEEE 13 剖面补入两组并联电容（MoonBit 侧
 逐相电纳与 DSS 侧 Capacitor 命令同口径），并新增三角接法变体剖面与对应对照脚本；
-五条脚本在同一台机器重跑（下表即本轮实测）；IEEE 4 两条剖面未改，数值与上轮一致。
+后续又补入固定档位调压器的星形 / 三角两组变体与对照脚本。全部脚本在同一台机器
+重跑（下表即本轮实测）；IEEE 4 两条剖面未改，数值与上轮一致。
 对照脚本在 `scripts/` 下，CI examples job 同口径复跑。
 
 | 对照 | 脚本 | 相/电压点数 | 容差 | 本机最大误差 | 结论 |
@@ -75,6 +78,8 @@ moonc v1.0.0-rc1+3c0520448。本轮 IEEE 13 剖面补入两组并联电容（Moo
 | IEEE 13 剖面相角 | `check_ieee13_angles_opendss.py` | 32 个带电相 | abs 0.02°（≈3.5e-4 rad） | 7.921e-4° | PASS |
 | IEEE 13 三角变体剖面电压模长 | `check_ieee13_delta_opendss.py` | 32 个带电相 | abs 3.0e-4 p.u. | 3.027e-5 p.u. | PASS |
 | IEEE 13 三角变体剖面相角 | 同上 | 32 个带电相 | abs 0.02°（≈3.5e-4 rad） | 6.277e-4° | PASS |
+| IEEE 13 星形 + 固定档位调压器 | `check_ieee13_reg_opendss.py` | 32 个带电相 | abs 3.0e-4 p.u. / 0.02° | 模长 4.050e-5 p.u.，相角 7.930e-4° | PASS |
+| IEEE 13 三角 + 固定档位调压器 | 同上 | 32 个带电相 | abs 3.0e-4 p.u. / 0.02° | 模长 3.046e-5 p.u.，相角 6.320e-4° | PASS |
 
 相角口径与参考系：DSS 源声明 `angle=30`（A 相 30°），MoonBit 根相量 A 相为
 0°；对照时把 OpenDSS 相角回移 30° 后再比。相角容差由模长容差推导：
@@ -318,13 +323,14 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | IEEE 13 OpenDSS 对照（相角） | abs 0.02°（≈3.5e-4 rad），32 个带电相 | 由模长容差 3.0e-4 p.u. / 标称 |V|≈0.87 p.u. 推导 `|Δθ| ≤ Δ|V|/|V| ≈ 3.45e-4 rad`，向上取 0.02°；OpenDSS 相角先回移源角 30°；本机最大误差 7.921e-4°，见 `scripts/check_ieee13_angles_opendss.py` |
 | IEEE 13 三角变体 OpenDSS 对照（模长） | abs 3.0e-4 p.u.，32 个带电母线相电压 | 与星形基线同容差；三角支路按线电压驱动、差流为线注入；调压器与 634 变比仍旁路；本机最大误差 3.027e-5 p.u.，见 `scripts/check_ieee13_delta_opendss.py` |
 | IEEE 13 三角变体 OpenDSS 对照（相角） | abs 0.02°（≈3.5e-4 rad），32 个带电相 | 相角推导与星形基线同口径；OpenDSS 相角先回移源角 30°；本机最大误差 6.277e-4°，见 `scripts/check_ieee13_delta_opendss.py` |
+| IEEE 13 固定档位调压器对照（星形 / 三角两组） | abs 3.0e-4 p.u. 模长、0.02° 相角，各 32 个带电相 | 与既有基线同容差；两侧 tap 固定 1.0、不挂 RegControl；调节器铭牌漏阻抗按百分比/100 折算到自身基准；本机模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°，见 `scripts/check_ieee13_reg_opendss.py` |
 | 组合馈线 Newton 对照 | rel 1e-8 / abs 1e-10，4 个量 | 有限差分雅可比参考模型；见 `scripts/check_combo_reference.py` |
 
 ## 6. 未执行项与原因（不得据此推断通过）
 
-- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角）：本机已执行。** 2026-12-08 在
+- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组）：本机已执行。** 2026-12-08 在
   Windows 本机 Python 3.13.16 安装 `opendssdirect.py==0.9.4`（连带 `dss-python`
-  0.15.7、`dss-python-backend` 0.14.5、`numpy` 2.4.6）后跑通五条对照脚本，环境
+  0.15.7、`dss-python-backend` 0.14.5、`numpy` 2.4.6）后跑通七条对照脚本，环境
   与最大误差见 §3.1；CI examples job 在 ubuntu 环境同口径复跑。
 - **分配器累计分配峰值：未测。** core 与 runtime 未暴露进程内堆 / 分配计数
   接口，本库没有可读取的分配器峰值数字；§4.2 记录的是宿主侧采样的进程 RSS
@@ -348,7 +354,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 
 | 元件 | 官方真实参数 | 模型层现状 | 缺口层级与待补能力 | 状态 |
 |---|---|---|---|---|
-| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | `dist/oltc.mbt` 有闭环调压层，但一台三相共用一个整数档位，直接读母线电压模长判带；无 PT/CT 变比，无线路压降补偿 | **控制律层（模型层未支持）**：需分相独立档位（三台单相调节器各自停位）+ LDC 补偿量测（按 I·(R+jX) 折算、PT/CT 比、目标用 V 而非 p.u.） | 未执行 |
+| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/oltc.mbt` 闭环调压层仍是一台三相共用一个整数档位，直接读母线电压模长判带；无 PT/CT 变比，无线路压降补偿 | **控制律层（模型层未支持）**：仍需分相独立档位（三台单相调节器各自停位）+ LDC 补偿量测（按 I·(R+jX) 折算、PT/CT 比、目标用 V 而非 p.u.）。固定档位支路 / 剖面 / 对照已完成；分相停位与 LDC 仍未做 | 固定档位层已做；LDC 控制律层未执行 |
 | 并联电容 cap1 / cap2 | cap1 母线 675，3 相，600 kvar，4.16 kV；cap2 母线 611.3，单相，100 kvar，2.4 kV | `DistNode` 已增三相对地并联导纳字段 `y_shunt`（`make_with_shunt` / `shunt_admittance`）；回代每轮迭代加入并联电流 `I_shunt = Y_shunt·V`，断开相经 supplied 开关置零；IEEE 13 剖面 cap1 三相 j0.120、cap2 c 相 j0.060（5 MVA 三相基准、每相 1666.7 kVA，额定电压等于基准电压）；单测覆盖仅电容抬升方向与量级、在/不在差值对齐闭式解、0 kvar 与负电纳不崩 | 并联电容已入解算。**剩余子缺口**：线路对地电容（mtx606/607 CMatrix）仍未建模，同属节点 / 支路并联导纳层；JSON / CSV 序列化尚未导出或读入 `y_shunt` | 已做（并联电容）；线路对地电容、序列化往返未执行 |
 | 三角负荷 671 / 646 / 692 | 671 delta 3 相 4.16 kV 1155/660 model1；646 delta 646.2.3 两相 4.16 kV 230/132 model2；692 delta 692.3.1 两相 4.16 kV 170/151 model5 | `DistNode` 新增三角支路复功率字段 `s_delta`（`make_with_delta` / `make_with_shunt_delta` / `delta_branch_power`），三分量依次为 S_ab / S_bc / S_ca；`dist/delta.mbt` 按 `I_xy = conj(S_xy)/conj(V_xy)` 求支路电流，再按 `I_a = I_ab − I_ca` 等差流换算为线注入，回代每轮与星形负荷、并联导纳同方向汇总，断开相经 supplied 置零；单测用根母线平衡相量手算解析期望，覆盖平衡、不平衡、两相（b-c / c-a）、零支路功率与零线电压防 NaN；IEEE 13 三角变体剖面 `case_ieee13_delta_profile()` 按官方接法接入 671 三相、646 b-c、692 c-a，对照脚本 `scripts/check_ieee13_delta_opendss.py` 同口径跑通（§3.1.1） | 三角支路方程与变体剖面启用已完成。**剩余子缺口**：星形基线剖面仍把 671/646/692 记为等总功率星形等效（保留为对照基准）；646 model2、692 model5 的电压敏感负荷特性未建模，两侧统一按恒功率（model=1）展平；JSON / CSV 序列化尚未导出或读入 `s_delta` | 已完成（模型层 + 变体剖面 + OpenDSS 同口径对照）；星形等效保留、负荷特性模型、序列化往返未执行 |
 | 变压器 xfm1（633→634 多基准变比） | 3 相 wye-wye，633→634，4.16/0.48 kV，500 kVA，XHL=2.0，%R=0.55，taps=[1,1]；634 星形负荷 160/110、120/90、120/90（0.277 kV LN） | `TxSpec.ratio` 在单一 p.u. 基准内做非额定变比偏移，k=1 即额定；本轮新增 `dist/txbase.mbt` 折算公式层：额定线电压比、非额定电压增益 k=(V_B1/V_B2)·(V2_nom/V1_nom)/tap、漏阻抗基准归算 Z_pu,new=Z_pu,old·(V_nom2/V_B2)²·(S_B/S_tx)，`dist/txbase_test.mbt` 六条单测按上述台账手算锁定；网络仍只声明一组基准，无分绕组额定 kV / 第二电压基准声明 | **p.u. 基准 / 数据模型层（跨基准接入未支持）**：公式折算已备；仍需网络分绕组基准声明、低压侧负荷 / 电流按副边基准换算、漏阻抗换算接入 `TxSpec` 构造与序列化，才能在现有框架内正确表达 4.16/0.48 kV 额定变比与低压侧基准 | 公式层已做（折算公式 + 单测）；跨基准剖面接入与 OpenDSS 对照未执行 |

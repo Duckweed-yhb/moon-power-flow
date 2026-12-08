@@ -50,6 +50,26 @@ MoonBit 侧对应 `case_ieee13_delta_profile()`，支路功率经 `s_delta` 按�
 646 model2、692 model5 的电压敏感负荷特性未建模，两侧统一按恒功率（model=1）
 展平；该对照不覆盖完整官方馈线。
 
+## 固定档位调压器变体剖面
+
+在星形 / 三角两种负荷口径之外，各补一条带固定档位调节器的变体：源母线移到 650，
+三台单相调节器 reg1/2/3（650.x→rg60.x，2.4 kV、1666 kVA、XHL=0.01、
+%LoadLoss=0.01）在 MoonBit 侧合并为一条三相同变比支路，两侧 tap 固定 1.0、
+不挂 RegControl。
+
+- MoonBit 侧：`case_ieee13_reg_profile(tap)`（星形 + 调压器）、
+  `case_ieee13_delta_reg_profile(tap)`（三角 + 调压器）；对应 demo
+  `examples/ieee13_reg_demo`、`examples/ieee13_delta_reg_demo`。
+- OpenDSS 侧参考 DSS：`IEEE13-series-reg.dss`、`IEEE13-delta-reg.dss`。
+- 对照脚本 `scripts/check_ieee13_reg_opendss.py` 各比较 32 个带电相：
+  星形 + 调压器最大模长误差 `4.050e-5 p.u.`、相角 `7.930e-4°`；
+  三角 + 调压器最大模长误差 `3.046e-5 p.u.`、相角 `6.320e-4°`
+  （容差 3.0e-4 p.u. / 0.02°）。
+
+边界：本层只建模固定档位；闭环 LDC 控制律（PT/CT 变比、R/X 线路压降补偿、
+分相独立停位）仍未接入。三台单相调节器在固定档位下电气等价为一条三相支路，
+分相独立停位属后续控制律层缺口。
+
 ## 官方完整参考算例（OpenDSS 侧台账）
 
 同目录 `IEEE13-official.dss` 按 EPRI OpenDSS 官方 `IEEE13Nodeckt.dss` 命令文本
