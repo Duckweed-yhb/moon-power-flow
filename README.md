@@ -134,7 +134,8 @@ moon run examples/profile_demo --target native
 
 > OpenDSS 对照本机已执行（2026-12-08，`opendssdirect.py` 0.9.4，环境与数值见
 > [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1），CI ubuntu 环境同口径复跑；
-> pandapower 本机可装可导入（3.5.6），但对照模型 / 脚本尚未接入，不用 OpenDSS 代偿。
+> pandapower 3.5.6 本机可装可导入；首轮 best-effort 对照脚本 `scripts/check_ieee13_pandapower.py`
+> 已落地但超差、未采纳为第二实现证据（§3.2、§6.2），不用 OpenDSS 代偿。
 > 本机实测指标、容差依据、规模行为与「未执行项」清单见
 > [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
 

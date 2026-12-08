@@ -2,7 +2,8 @@
 
 > 最近本机实测：2026-12-08，Windows 本机 native 后端。四后端（native / js /
 > wasm / wasm-gc）单元测试计数见 README；OpenDSS 对照本机已执行（环境与数值
-> 见 §3.1），pandapower 本机可装可导入但尚未接入对照模型 / 脚本（见 §6.2）。
+> 见 §3.1）；pandapower 3.5.6 本机可装可导入，首轮 best-effort 模型与对照脚本已落地，
+> 但超差、未采纳为第二实现证据（见 §3.2、§6.2）。
 
 ## 1. 范围与单位口径
 
@@ -150,6 +151,46 @@ OpenDSS 三角变体 DSS 的模长误差。
   需求由 1.7016 升至 1.8396 p.u.，增量即 646 有功 230 kW（0.138 p.u.）。
 - 因此本对照只覆盖「同口径下三角负荷方程与 OpenDSS 三角接法的一致性」，
   不代表完整官方馈线；调压器档位 / LDC 与跨基准变比仍属模型层缺口（§6.1）。
+
+### 3.2 pandapower 首轮对照（2026-12-08，native；超差，未采纳为证据）
+
+环境与 §3.1 同一台机器：Python 3.13.16、pandapower 3.5.6、numpy 2.4.6。
+脚本 `scripts/check_ieee13_pandapower.py` 在 pandapower 3 相求解（`runpp_3ph`）
+内按同一 IEEE 13 星形基线重建网络：拓扑、逐相 wye 负荷、线路物理参数
+（Ω/mi ÷ 1.609344 得 Ω/km，ft × 0.0003048 得 km）与本仓库 `cases.mbt` 下游
+输入逐项对齐；源角 30° 回移后逐相比较，容差沿用 OpenDSS 口径
+（模长 3.0e-4 p.u.、相角 0.02°）。
+
+| 对照 | 脚本 | 相/电压点数 | 容差 | 本机最大误差 | 结论 |
+|---|---|---:|---:|---:|---|
+| IEEE 13 星形基线 vs pandapower | `check_ieee13_pandapower.py` | 32 个带电相 | abs 3.0e-4 p.u. / 0.02° | 模长 7.828e-2 p.u.，相角 3.841° | **FAIL（29/32 相超差）**，未采纳为第二实现证据 |
+
+实测分布：pandapower 各带电相电压系统性偏低，近源 632 三相
+MoonBit 0.96531 / 0.99567 / 0.95529，pandapower 0.93246 / 0.95673 / 0.93031
+（模长差 3.286e-2 / 3.894e-2 / 2.498e-2 p.u.，相角差 1.276° / 1.356° / 1.611°）；
+最差模长相为 675.2（MB 1.00914 / PP 0.93085，差 7.828e-2 p.u.），最差相角相为
+675.3（差 3.841°）。首轮把电容无功按正值传入时被 pandapower 当作感性电抗器，
+模长误差一度到 1.341e-1 p.u.；按 `create_shunt_as_capacitor` 口径把电容 q 取负
+后，模长最差降到 7.828e-2 p.u.，仍远超容差。
+
+已定位的建模边界差异（pandapower 侧表达能力限制）：
+
+- **线路互阻抗丢失**：pandapower 线路只有序分量标量 R/X（`r_ohm_per_km` /
+  `x_ohm_per_km` 及对应零序列），没有 3×3 相阻抗矩阵列；IEEE 13 DSS R/X 矩阵的
+  相间互阻抗（off-diagonal）在本模型中丢弃，对角自阻抗取均值标量化。
+- **无分相不对称 shunt 元件**：cap2（611.3 单相 100 kvar）在 pandapower 无对应
+  元件，本轮省略并记录为缺口；cap1（675 三相 600 kvar）用平衡 `create_shunt`
+  接入（电容无功 q 取负）。
+- **无开相开关概念**：单/两相分支在 pandapower 里母线仍按带电母线处理，开路相
+  上仍有母线电压；对照脚本因此跳过 MoonBit 基线记为 0 的开路相（不计入 32 相）。
+- **求解路径不同**：pandapower 先解正/负/零序网络再反变换到相量，与本库及
+  OpenDSS 的相域前推回代是不同数值路径。
+
+剩余约 5–8% 首端压降差本轮**尚未单独隔离到某一处可修输入**；本轮不调容差迁就、
+不改 MoonBit 剖面输入、不改动既有 OpenDSS 星形 / 三角 / 调压器对照结论与容差，
+也不把超差写成通过。要得到可采纳的第二实现证据，需要 pandapower 侧支持 3×3
+线路互阻抗矩阵、分相 shunt，或改用 DSS→pandapower 转换工具整体导入后再比对。
+该脚本不纳入 CI examples job（已知超差，不能作为门禁）。
 
 
 ## 4. 规模行为（`examples/scale_demo`，native）
@@ -324,6 +365,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | IEEE 13 三角变体 OpenDSS 对照（模长） | abs 3.0e-4 p.u.，32 个带电母线相电压 | 与星形基线同容差；三角支路按线电压驱动、差流为线注入；调压器与 634 变比仍旁路；本机最大误差 3.027e-5 p.u.，见 `scripts/check_ieee13_delta_opendss.py` |
 | IEEE 13 三角变体 OpenDSS 对照（相角） | abs 0.02°（≈3.5e-4 rad），32 个带电相 | 相角推导与星形基线同口径；OpenDSS 相角先回移源角 30°；本机最大误差 6.277e-4°，见 `scripts/check_ieee13_delta_opendss.py` |
 | IEEE 13 固定档位调压器对照（星形 / 三角两组） | abs 3.0e-4 p.u. 模长、0.02° 相角，各 32 个带电相 | 与既有基线同容差；两侧 tap 固定 1.0、不挂 RegControl；调节器铭牌漏阻抗按百分比/100 折算到自身基准；本机模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°，见 `scripts/check_ieee13_reg_opendss.py` |
+| IEEE 13 pandapower 首轮对照（同口径容差） | abs 3.0e-4 p.u. 模长、0.02° 相角，32 个带电相 | 沿用 OpenDSS 容差，不为准入而放宽；本机首轮 FAIL，最差模长 7.828e-2 p.u.、相角 3.841°（§3.2），超差未通过、不作为第二实现证据；差异来源见 §6.2，脚本 `scripts/check_ieee13_pandapower.py` |
 | 组合馈线 Newton 对照 | rel 1e-8 / abs 1e-10，4 个量 | 有限差分雅可比参考模型；见 `scripts/check_combo_reference.py` |
 
 ## 6. 未执行项与原因（不得据此推断通过）
@@ -339,7 +381,8 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 - **外部求解器墙钟 / 内存横向对照：口径不可比。** OpenDSS 虽已在本机安装，但
   基准网架是仓库内部合成链式馈线，未导出成 DSS，OpenDSS 侧没有同拓扑、同命令、
   同采样的 harness；§4.1 / §4.2 仅为本实现同口径规模趋势，不与外部工具比耗时或
-  内存。pandapower 同样未接入横向对照（§6.2）。
+  内存。pandapower 首轮对照脚本已落地但超差、未采纳为证据（§3.2、§6.2），同样
+  未接入横向耗时 / 内存对照。
 
 ### 6.1 完整 IEEE 13 四类元件：模型缺口矩阵
 
@@ -363,15 +406,22 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 在简化剖面以理想电压源旁路；其 Δ/Y 组别相移与上游基准同样未建模，不在本轮四类
 缺口内，仅在此标注边界。
 
-### 6.2 pandapower 对照：本机可装可导入，对照模型 / 脚本未接入
+### 6.2 pandapower 对照：脚本已落地，首轮超差，未采纳为证据
 
 - 本机 Python 3.13.16 `pip install pandapower` 成功，装得 **pandapower 3.5.6**
   （连带 pandas 2.3.3、scipy 1.18.1、pandera 0.36.0、pydantic 2.14.4、
   networkx 3.7；numpy 由 2.5.5 降到 2.4.6）。`import pandapower` 与
   `import opendssdirect` 复核均正常。
-- 仓库**尚未接入 pandapower 对照模型 / 脚本**，不存在 pandapower 参考数值，
-  CI 同样未接入。OpenDSS 与 pandapower 是两套不同的参考实现，不用 OpenDSS 的
-  对照结论代偿 pandapower；后续接入时需另建 pandapower 模型并单独标注口径。
+- 已新增 best-effort 对照脚本 `scripts/check_ieee13_pandapower.py`：在 pandapower
+  `runpp_3ph` 内重建 IEEE 13 星形基线，逐相比模长 / 相角，容差沿用 3.0e-4 p.u. /
+  0.02°。本机首轮 **FAIL**：32 个带电相最差模长 7.828e-2 p.u.、最差相角 3.841°，
+  29/32 相超差（明细 §3.2）。该结果**不作为第二实现证据**，脚本退出码 1，且未纳入 CI。
+- 已记录的差异来源：线路 3×3 相间互阻抗在 pandapower 标量序分量线路模型中无处
+  表达；无分相不对称 shunt（cap2 省略）；无开相开关；序分量求解与相域前推回代是
+  不同数值路径。剩余压降差尚未隔离到单一可修输入。
+- OpenDSS 与 pandapower 是两套不同的参考实现，不用 OpenDSS 的对照结论代偿
+  pandapower；后续若要采纳 pandapower 证据，需先补齐上述表达能力或经转换工具
+  整体导入，再单独标注口径与容差。
 
 ## 7. 边界声明
 
