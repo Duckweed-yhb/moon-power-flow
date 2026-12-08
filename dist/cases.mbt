@@ -162,7 +162,13 @@ pub fn case_ieee13_delta_profile() -> DistNet {
 }
 
 ///|
-fn make_ieee13_series(use_delta : Bool) -> DistNet {
+
+///|
+/// IEEE 13 馈线的下游网络（不含源侧调压器）：13 个母线、13 条支路。
+///
+/// 抽出这一层是为了同时服务两种包装：无调压器旁路剖面（源放在 RG60）与
+/// 固定档位调压器剖面（源放在 650，经一条三相等变比调节器支路到 RG60）。
+fn ieee13_downstream(use_delta : Bool) -> (Array[DistNode], Array[DistEdge]) {
   let z601_2000 = z3_symmetric(
     @model.cx(0.0379212509, 0.1113998306),
     @model.cx(0.0369362834, 0.1146721117),
@@ -256,118 +262,172 @@ fn make_ieee13_series(use_delta : Bool) -> DistNet {
   let open_b = Switch::closed().open_phase(1)
   let only_a = Switch::closed().open_phase(1).open_phase(2)
   let only_c = Switch::closed().open_phase(0).open_phase(1)
-  DistNet::make(
-    [
-      DistNode::make(1, Phasor::zero()), // RG60
-      DistNode::make(2, Phasor::zero()), // 632
-      DistNode::make(
-        3,
-        phasor(
-          @model.cx(0.0102, 0.0060),
-          @model.cx(0.0396, 0.0228),
-          @model.cx(0.0702, 0.0408),
-        ),
-      ), // 670
-      // 671：官方三相三角负荷 1155 kW / 660 kvar @4.16 kV。星形等效按等总
-      // 功率均分到三相；三角变体把总功率均分到三条支路（每支路
-      // 385+j220 kVA → 0.2310+j0.1320 p.u.），星形 s 置零。
-      if use_delta {
-        DistNode::make_with_delta(
-          4,
-          Phasor::zero(),
-          Phasor::uniform(@model.cx(0.2310, 0.1320)),
-        )
-      } else {
-        DistNode::make(4, Phasor::uniform(@model.cx(0.2310, 0.1320)))
-      }, // 671
-      DistNode::make(5, Phasor::zero()), // 680
-      DistNode::make(6, Phasor::zero()), // 633
-      DistNode::make(
-        7,
+  let nodes = [
+    DistNode::make(1, Phasor::zero()), // RG60
+    DistNode::make(2, Phasor::zero()), // 632
+    DistNode::make(
+      3,
+      phasor(
+        @model.cx(0.0102, 0.0060),
+        @model.cx(0.0396, 0.0228),
+        @model.cx(0.0702, 0.0408),
+      ),
+    ), // 670
+    // 671：官方三相三角负荷 1155 kW / 660 kvar @4.16 kV。星形等效按等总
+    // 功率均分到三相；三角变体把总功率均分到三条支路（每支路
+    // 385+j220 kVA → 0.2310+j0.1320 p.u.），星形 s 置零。
+    if use_delta {
+      DistNode::make_with_delta(
+        4,
+        Phasor::zero(),
+        Phasor::uniform(@model.cx(0.2310, 0.1320)),
+      )
+    } else {
+      DistNode::make(4, Phasor::uniform(@model.cx(0.2310, 0.1320)))
+    }, // 671
+    DistNode::make(5, Phasor::zero()), // 680
+    DistNode::make(6, Phasor::zero()), // 633
+    DistNode::make(
+      7,
+      phasor(
+        @model.cx(0.0, 0.0),
+        @model.cx(0.1020, 0.0750),
+        @model.cx(0.0, 0.0),
+      ),
+    ), // 645
+    // 646：官方 b-c 两相三角支路 230 kW / 132 kvar @4.16 kV；星形基准剖面
+    // 不挂该负荷。三角变体 S_bc = 230+j132 kVA → 0.1380+j0.0792 p.u.。
+    if use_delta {
+      DistNode::make_with_delta(
+        8,
+        Phasor::zero(),
         phasor(
           @model.cx(0.0, 0.0),
-          @model.cx(0.1020, 0.0750),
+          @model.cx(0.1380, 0.0792),
           @model.cx(0.0, 0.0),
         ),
-      ), // 645
-      // 646：官方 b-c 两相三角支路 230 kW / 132 kvar @4.16 kV；星形基准剖面
-      // 不挂该负荷。三角变体 S_bc = 230+j132 kVA → 0.1380+j0.0792 p.u.。
-      if use_delta {
-        DistNode::make_with_delta(
-          8,
-          Phasor::zero(),
-          phasor(
-            @model.cx(0.0, 0.0),
-            @model.cx(0.1380, 0.0792),
-            @model.cx(0.0, 0.0),
-          ),
-        )
-      } else {
-        DistNode::make(8, Phasor::zero())
-      }, // 646
-      // 692：官方 c-a 两相三角支路 170 kW / 151 kvar @4.16 kV。星形等效按
-      // 等总功率均分到三相；三角变体 S_ca = 170+j151 kVA → 0.1020+j0.0906 p.u.。
-      if use_delta {
-        DistNode::make_with_delta(
-          9,
-          Phasor::zero(),
-          phasor(
-            @model.cx(0.0, 0.0),
-            @model.cx(0.0, 0.0),
-            @model.cx(0.1020, 0.0906),
-          ),
-        )
-      } else {
-        DistNode::make(9, Phasor::uniform(@model.cx(0.0340, 0.0302)))
-      }, // 692
-      DistNode::make_with_shunt(
-        10,
-        phasor(
-          @model.cx(0.2910, 0.1140),
-          @model.cx(0.0408, 0.0360),
-          @model.cx(0.1740, 0.1272),
-        ),
-        // cap1：675 三相电容 600 kvar @4.16 kV，每相 200 kvar。5 MVA 三相基准、
-        // 每相基准 1666.7 kVA，额定电压等于基准电压 → B_pu = 200 / 1666.7 = 0.120。
-        Phasor::uniform(@model.cx(0.0, 0.120)),
-      ), // 675
-      DistNode::make(11, Phasor::zero()), // 684
-      DistNode::make_with_shunt(
-        12,
+      )
+    } else {
+      DistNode::make(8, Phasor::zero())
+    }, // 646
+    // 692：官方 c-a 两相三角支路 170 kW / 151 kvar @4.16 kV。星形等效按
+    // 等总功率均分到三相；三角变体 S_ca = 170+j151 kVA → 0.1020+j0.0906 p.u.。
+    if use_delta {
+      DistNode::make_with_delta(
+        9,
+        Phasor::zero(),
         phasor(
           @model.cx(0.0, 0.0),
           @model.cx(0.0, 0.0),
-          @model.cx(0.1020, 0.0480),
+          @model.cx(0.1020, 0.0906),
         ),
-        // cap2：611.3 单相 c 相电容 100 kvar @2.4 kV；B_pu = 100 / 1666.7 = 0.060。
-        phasor(@model.cx(0.0, 0.0), @model.cx(0.0, 0.0), @model.cx(0.0, 0.060)),
-      ), // 611
-      DistNode::make(
-        13,
-        phasor(
-          @model.cx(0.0768, 0.0516),
-          @model.cx(0.0, 0.0),
-          @model.cx(0.0, 0.0),
-        ),
-      ), // 652
-    ],
-    [
-      DistEdge::make(1, 2, z601_2000),
-      DistEdge::make(2, 3, z601_667),
-      DistEdge::make(3, 4, z601_1333),
-      DistEdge::make(4, 5, z601_1000),
-      DistEdge::make(2, 6, z602_500),
-      DistEdge::make(2, 7, z603_500).with_switch(open_a),
-      DistEdge::make(7, 8, z603_300).with_switch(open_a),
-      DistEdge::make(4, 9, tiny),
-      DistEdge::make(9, 10, z606_500),
-      DistEdge::make(4, 11, z604_300).with_switch(open_b),
-      DistEdge::make(11, 12, z605_300).with_switch(only_c),
-      DistEdge::make(11, 13, z607_800).with_switch(only_a),
-    ],
-    1,
-    Phasor::balanced(1.0, 0.0),
-  )
+      )
+    } else {
+      DistNode::make(9, Phasor::uniform(@model.cx(0.0340, 0.0302)))
+    }, // 692
+    DistNode::make_with_shunt(
+      10,
+      phasor(
+        @model.cx(0.2910, 0.1140),
+        @model.cx(0.0408, 0.0360),
+        @model.cx(0.1740, 0.1272),
+      ),
+      // cap1：675 三相电容 600 kvar @4.16 kV，每相 200 kvar。5 MVA 三相基准、
+      // 每相基准 1666.7 kVA，额定电压等于基准电压 → B_pu = 200 / 1666.7 = 0.120。
+      Phasor::uniform(@model.cx(0.0, 0.120)),
+    ), // 675
+    DistNode::make(11, Phasor::zero()), // 684
+    DistNode::make_with_shunt(
+      12,
+      phasor(
+        @model.cx(0.0, 0.0),
+        @model.cx(0.0, 0.0),
+        @model.cx(0.1020, 0.0480),
+      ),
+      // cap2：611.3 单相 c 相电容 100 kvar @2.4 kV；B_pu = 100 / 1666.7 = 0.060。
+      phasor(@model.cx(0.0, 0.0), @model.cx(0.0, 0.0), @model.cx(0.0, 0.060)),
+    ), // 611
+    DistNode::make(
+      13,
+      phasor(
+        @model.cx(0.0768, 0.0516),
+        @model.cx(0.0, 0.0),
+        @model.cx(0.0, 0.0),
+      ),
+    ), // 652
+  ]
+  let edges = [
+    DistEdge::make(1, 2, z601_2000),
+    DistEdge::make(2, 3, z601_667),
+    DistEdge::make(3, 4, z601_1333),
+    DistEdge::make(4, 5, z601_1000),
+    DistEdge::make(2, 6, z602_500),
+    DistEdge::make(2, 7, z603_500).with_switch(open_a),
+    DistEdge::make(7, 8, z603_300).with_switch(open_a),
+    DistEdge::make(4, 9, tiny),
+    DistEdge::make(9, 10, z606_500),
+    DistEdge::make(4, 11, z604_300).with_switch(open_b),
+    DistEdge::make(11, 12, z605_300).with_switch(only_c),
+    DistEdge::make(11, 13, z607_800).with_switch(only_a),
+  ]
+  (nodes, edges)
+}
+
+///|
+/// 无调压器旁路的星形基线剖面（历史口径，结果与既有 OpenDSS 对照一致）。
+fn make_ieee13_series(use_delta : Bool) -> DistNet {
+  let (nodes, edges) = ieee13_downstream(use_delta)
+  DistNet::make(nodes, edges, 1, Phasor::balanced(1.0, 0.0))
+}
+
+///|
+/// 调压器固定档位的漏阻抗（p.u.，归算到副边）。
+///
+/// 官方 reg1/2/3 为 2.4 kV、1666 kVA 单相调节器，%LoadLoss=0.01、XHL=0.01
+/// （OpenDSS 阻抗按百分比录入，pu = 百分比/100）。本网每相基准 1666.7 kVA、
+/// 电压基准 2.4 kV LN，与铭牌基准一致，铭牌 p.u. 直接沿用，不再二次归算。
+fn regulator_leakage() -> Z3 {
+  let z = @model.cx(0.01 / 100.0, 0.01 / 100.0)
+  z3_diag(z, z, z)
+}
+
+///|
+/// 固定档位调压器剖面：源母线 650 经一条三相等变比调节器支路到 RG60（节点 1），
+/// 下游拓扑、线路、电容、负荷与 `make_ieee13_series` 完全一致。
+///
+/// 台账位置：官方 reg1=650.1→rg60.1（a 相）、reg2=650.2→rg60.2（b 相）、
+/// reg3=650.3→rg60.3（c 相），三台同档位。前推回代要求网络是一棵树（每个
+/// 非根母线只有一条父边），固定档位下三台单相调节器电气上等价为一条三相同
+/// 变比支路，故在此合并建模；分相独立档位与 LDC 控制律仍是后续缺口。
+/// `reg_tap` 即求解器口径的固定变比 k（副/原电压增益），不作为闭环控制量。
+fn make_ieee13_regulated(use_delta : Bool, reg_tap : Double) -> DistNet {
+  let (down_nodes, downstream) = ieee13_downstream(use_delta)
+  let reg_tx = match TxSpec::new(reg_tap, regulator_leakage()) {
+    Ok(t) => t
+    Err(_) => TxSpec::disabled()
+  }
+  let nodes : Array[DistNode] = [DistNode::make(14, Phasor::zero())] // 650
+  for n in down_nodes {
+    nodes.push(n)
+  }
+  let edges : Array[DistEdge] = [DistEdge::make_tx(14, 1, reg_tx)]
+  for e in downstream {
+    edges.push(e)
+  }
+  DistNet::make(nodes, edges, 14, Phasor::balanced(1.0, 0.0))
+}
+
+///|
+/// 星形负荷 + 固定档位调压器剖面。`reg_tap` 为固定变比 k（1.0 即额定档）。
+pub fn case_ieee13_reg_profile(reg_tap : Double) -> DistNet {
+  make_ieee13_regulated(false, reg_tap)
+}
+
+///|
+/// 三角负荷 + 固定档位调压器剖面。拓扑、线路、电容与 `case_ieee13_reg_profile()`
+/// 一致，仅 671/646/692 按官方 `conn=delta` 经 `s_delta` 接入。
+pub fn case_ieee13_delta_reg_profile(reg_tap : Double) -> DistNet {
+  make_ieee13_regulated(true, reg_tap)
 }
 
 ///|

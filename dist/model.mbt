@@ -180,6 +180,21 @@ pub fn z3_symmetric(
 }
 
 ///|
+/// 三个互阻抗（ab / ac / bc）模长的最大值；用于校验支路是否无相间耦合。
+pub fn Z3::off_diag_max_abs(self : Z3) -> Double {
+  let mut m = @model.cx_abs(self.ab)
+  let ac = @model.cx_abs(self.ac)
+  let bc = @model.cx_abs(self.bc)
+  if ac > m {
+    m = ac
+  }
+  if bc > m {
+    m = bc
+  }
+  m
+}
+
+///|
 /// 对称阻抗矩阵乘三相电流相量，得到三相电压降。
 pub fn Z3::mul(self : Z3, i : Phasor) -> Phasor {
   let va = @model.cx_add(
