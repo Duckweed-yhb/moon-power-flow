@@ -1,6 +1,6 @@
 # moon-power-flow
 
-[English](./README.en.md)
+[English](./README_EN.md)
 
 用 MoonBit 实现的三相不平衡辐射配电网潮流内核。求解器使用前推回代法，按相建模负荷，以 3×3 复阻抗矩阵保留相间互阻抗，并覆盖变压器、相移、OLTC、ZIP 负荷、缺相传播和中性点位移近似。
 
