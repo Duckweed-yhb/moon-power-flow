@@ -431,6 +431,106 @@ pub fn case_ieee13_delta_reg_profile(reg_tap : Double) -> DistNet {
 }
 
 ///|
+/// IEEE 13 剖面的 xfm1 跨基准变体：在星形基线剖面上接入 633→634 的
+/// 4.16/0.48 kV、500 kVA 三相星-星变压器与 634 的三相星形负荷。
+///
+/// 两个电压区各自声明基准：原边 4.16 kV / 5000 kVA，副边 0.48 kV / 5000 kVA
+/// （容量基准全网一致，电压基准按额定比下降）。k 与漏阻抗由
+/// `TxSpec::from_nameplate` 从铭牌推导，不再手算：
+/// - k = (4.16/0.48)·(0.48/4.16)/1 = 1；
+/// - 铭牌 %Rs=[0.55,0.55] → 总 %R=1.1，XHL=2.0 → z_nom = 0.011+j0.020
+///   （500 kVA 自身基准），归算到 5000 kVA 网络基准乘 10 → 0.11+j0.20 p.u.。
+///
+/// 634 负荷按官方 160/110、120/90、120/90 kW/kvar @0.277 kV LN 换算：恒功率
+/// 负荷的 S_pu 只与容量基准有关，每相 1666.7 kVA → a 相 0.096+j0.066、
+/// b/c 相 0.072+j0.054。低压侧电流由 I=conj(S/V) 自动落在副边电流基准上。
+///
+/// 调压器控制器（LDC）与线路对地电容仍旁路，模型边界与星形基线剖面相同。
+pub fn case_ieee13_xfm1_profile() -> DistNet {
+  make_ieee13_xfm1(false)
+}
+
+///|
+/// xfm1 跨基准 + 三角负荷变体：671/646/692 按官方 `conn=delta` 经 `s_delta`
+/// 接入，其余与 `case_ieee13_xfm1_profile()` 一致。
+pub fn case_ieee13_xfm1_delta_profile() -> DistNet {
+  make_ieee13_xfm1(true)
+}
+
+///|
+/// 原边电压区基准：4.16 kV 线电压、5000 kVA 三相（每相 1666.7 kVA）。
+pub fn ieee13_primary_zone() -> ZoneBase {
+  match ZoneBase::new(4.16, 5000.0) {
+    Ok(z) => z
+    Err(_) => { v_kv: 4.16, s_kva: 5000.0, }
+  }
+}
+
+///|
+/// 副边电压区基准：0.48 kV 线电压（相电压 0.2771 kV）、容量基准与原边一致。
+pub fn ieee13_secondary_zone() -> ZoneBase {
+  match ZoneBase::new(0.48, 5000.0) {
+    Ok(z) => z
+    Err(_) => { v_kv: 0.48, s_kva: 5000.0, }
+  }
+}
+
+///|
+/// xfm1 官方铭牌：`kVs=[4.16,0.48] kVAs=[500,500] XHL=2.0 %Rs=[0.55,0.55]
+/// taps=[1,1]`，逐绕组 %R 由 `from_windings` 求和。
+fn xfm1_nameplate() -> TxNameplate {
+  match TxNameplate::from_windings(4.16, 0.48, 500.0, 0.55, 0.55, 2.0, 1.0) {
+    Ok(np) => np
+    // 常量铭牌不可能非法；与本文件其他构造同样给等价字面量兜底，
+    // 不用 panic 让算例构造函数带上不可达分支的运行时风险。
+    Err(_) =>
+      {
+        v1_nom_kv: 4.16,
+        v2_nom_kv: 0.48,
+        s_tx_kva: 500.0,
+        r_pct: 1.1,
+        x_pct: 2.0,
+        tap: 1.0,
+      }
+  }
+}
+
+///|
+/// 在下游网络上追加 634 母线（节点 15）与 633→634 的 xfm1 支路。
+fn make_ieee13_xfm1(use_delta : Bool) -> DistNet {
+  let (down_nodes, downstream) = ieee13_downstream(use_delta)
+  let tx = match
+    TxSpec::from_nameplate(
+      xfm1_nameplate(),
+      ieee13_primary_zone(),
+      ieee13_secondary_zone(),
+    ) {
+    Ok(t) => t
+    Err(_) => TxSpec::disabled()
+  }
+  let nodes : Array[DistNode] = []
+  for n in down_nodes {
+    nodes.push(n)
+  }
+  nodes.push(
+    DistNode::make(
+      15,
+      phasor(
+        @model.cx(0.0960, 0.0660),
+        @model.cx(0.0720, 0.0540),
+        @model.cx(0.0720, 0.0540),
+      ),
+    ),
+  ) // 634
+  let edges : Array[DistEdge] = []
+  for e in downstream {
+    edges.push(e)
+  }
+  edges.push(DistEdge::make_tx(6, 15, tx))
+  DistNet::make(nodes, edges, 1, Phasor::balanced(1.0, 0.0))
+}
+
+///|
 /// 带相间互阻抗的算例：三相自阻抗不同、且存在 ab/ac/bc 互阻抗。
 /// 用来确认 3x3 矩阵不是只用了对角。
 pub fn case_coupled() -> DistNet {

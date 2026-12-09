@@ -3,7 +3,7 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-power-flow@0.2.7
+moon add Duckweed/moon-power-flow@0.3.0
 ```
 
 ## 从源码复现
@@ -30,6 +30,6 @@ moon run examples/dist_demo --target native
 moon run examples/profile_demo --target native
 ```
 
-示例输出统一负荷倍率序列、带时间标签的节点级快照、逐步 CSV 和风险摘要 CSV。2026-12-08 本机实测 Native、JavaScript、Wasm、Wasm-GC 四后端均为 207/207；OpenDSS 对照（IEEE 4 ×2 模长、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组，含两组并联电容）本机已跑通，环境与最大误差见 `docs/VERIFICATION.md` §3.1；pandapower 3.5.6 本机可装可导入；首轮 best-effort 对照脚本 `scripts/check_ieee13_pandapower.py` 已落地但超差、未采纳为证据（§3.2、§6.2），不用 OpenDSS 结论代偿。`scan_single_phase_outages` 形成逐支路、逐相的 N-1 开相风险清单：按场景分级（拒绝/未收敛/合格/越限/失电），统计受影响节点、失电相、整节点断电与失供有功，并给出严重度排序，可通过 `phase_contingencies_to_csv` / `phase_contingencies_to_json` 导出。
+示例输出统一负荷倍率序列、带时间标签的节点级快照、逐步 CSV 和风险摘要 CSV。2026-12-09 本机实测 Native、JavaScript、Wasm、Wasm-GC 四后端均为 215/215；OpenDSS 对照（IEEE 4 ×2 模长、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组、IEEE 13 xfm1 跨基准星形 / 三角两组另加 634 物理读数核对，含两组并联电容）本机已跑通，环境与最大误差见 `docs/VERIFICATION.md` §3.1；pandapower 3.5.6 本机可装可导入；首轮 best-effort 对照脚本 `scripts/check_ieee13_pandapower.py` 已落地但超差、未采纳为证据（§3.2、§6.2），不用 OpenDSS 结论代偿。`scan_single_phase_outages` 形成逐支路、逐相的 N-1 开相风险清单：按场景分级（拒绝/未收敛/合格/越限/失电），统计受影响节点、失电相、整节点断电与失供有功，并给出严重度排序，可通过 `phase_contingencies_to_csv` / `phase_contingencies_to_json` 导出。
 
 [使用说明](README.md) · [版本记录](CHANGELOG.md) · [代码与数据来源](PROVENANCE.md) · [数值验证与误差/性能报告](docs/VERIFICATION.md)

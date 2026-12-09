@@ -4,6 +4,57 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### 新增
+
+- xfm1 跨基准变压器声明层：`dist/txbase.mbt` 在既有折算公式之上补齐声明层。
+  `ZoneBase::new(v_kv, s_kva)` 显式声明一个电压区的线电压基准与三相容量基准，
+  派生 `phase_voltage_kv()`（kV LN）、`current_base_a()`（S/(√3·V_LL)）、
+  `impedance_base_ohm()`（V_LL²/S_3φ），并提供 `to_line_kv()` / `to_amp()`
+  把 p.u. 读回工程量。`TxNameplate::from_windings(...)` 按 OpenDSS 逐绕组口径
+  录入铭牌并求和总 %R。`TxSpec::from_nameplate(np, primary, secondary)` 由铭牌
+  与两侧基准推导求解器要的 k 与归算后的 z，两侧容量基准不同直接返回 Err，
+  不再让算例作者手算两个数塞进 `TxSpec::new`。
+- IEEE 13 xfm1 跨基准剖面：`case_ieee13_xfm1_profile()` 与
+  `case_ieee13_xfm1_delta_profile()` 在星形 / 三角基线上追加 634 母线与
+  633→634 的 4.16/0.48 kV、500 kVA wye-wye 变压器及 634 三相星形负荷，
+  共 14 母线 13 支路。配套 `ieee13_primary_zone()` / `ieee13_secondary_zone()`
+  给出 4.16 kV 与 0.48 kV 两个电压区（共用 5000 kVA 容量基准）。
+  新增示例 `examples/ieee13_xfm1_demo`、`examples/ieee13_xfm1_delta_demo`，
+  除逐母逐相 p.u. 模长 / 相角外，另打印 634 的 kV LN 物理读数与副边电流基准。
+- OpenDSS 跨基准对照：新增 `cases/ieee13/IEEE13-series-xfm1.dss`、
+  `IEEE13-series-xfm1-delta.dss`（`Set VoltageBases=[4.16, 0.48]`）与
+  `scripts/check_ieee13_xfm1_opendss.py`，一条命令跑两个变体。除 35 个带电相的
+  模长 / 相角外，另核对 634 三相 kV LN 物理读数——两侧分别用
+  `ZoneBase::phase_voltage_kv()` 与 `Bus.kVBase()` 换算，都不写死 0.277 常数。
+  本机实测：星形最大模长 4.734e-5 p.u.、相角 1.020e-3°；三角 3.395e-5 p.u.、
+  7.148e-4°；634 物理读数最大误差 6.719e-6 / 4.714e-6 kV LN，全部 PASS。
+- `dist/txbase_test.mbt` 由 6 条扩到 14 条：铭牌逐绕组求和、基准派生量、
+  额定与非额定档位、非额定副边基准归算、容量基准不一致拒绝、非法输入、
+  两个剖面端到端求解，以及跨基准剖面的 JSON 往返一致性。
+
+### 修复
+
+- 网络 JSON 序列化丢失母线并联导纳与三角负荷：`dist_net_to_json` 此前只写
+  `id` 与 `load`，`dist_net_from_json` 只读这两项，导致带并联电容或三角负荷的
+  网络导出再读入后元件被静默丢弃。IEEE 13 xfm1 剖面往返实测电压偏差达
+  5.4e-3 ~ 1.5e-2 p.u.。现非零时写出 `shunt`（每相 `{g,b}`）与 `load_delta`
+  （每相 `{p,q}`），读入缺键按全零处理，旧档语义不变；往返后逐相电压最大偏差
+  降到 4.4e-16 p.u.。CSV 列格式未变，CSV 往返仍不带这两项，已在文档标注。
+
+### 变更
+
+- 台账口径纠正：xfm1 的 `%Rs=[0.55,0.55]` 是**逐绕组**值，串联总电阻为
+  **1.1%**，此前 `docs/VERIFICATION.md` 与 `dist/txbase_test.mbt` 注释误记为
+  总 %R=0.55。经 OpenDSS 实测确认后改正文档口径；`nameplate_leakage` 的函数
+  行为本身无误（它收的就是两绕组之和），错的是把它标成 xfm1 总漏抗的注释。
+- 求解器未改动：`tx_secondary_voltage` / `tx_primary_current` 共用同一个 k，
+  在「两侧共用容量基准、电压基准各自声明」口径下即跨基准变压器的正确关系；
+  恒功率负荷的 S_pu 只与容量基准有关、与电压基准无关，低压侧电流由
+  I=conj(S/V) 自动落在副边电流基准上。
+- 四后端本机实测由 207/207 增至 215/215（native / wasm / wasm-gc / js 均全过）。
+
 ## [0.2.7] - 2026-12-09
 
 - LDC 闭环调档驱动：新增 `dist/ldc_loop.mbt` 与 `dist/ldc_loop_test.mbt`。把上轮的补偿折算 / 判据层接进真实求解迭代——按当前档位算调节器支路变比 `k=1+tap·step` → 前推回代求解 → 读受控母线 a 相电压相量与调节器支路 a 相电流相量 → `LdcCompensator::evaluate` 折算判方向 → 需动作则改一档重解，直到入带、顶限位或用完动作额度；`LdcRun` 记录最终补偿器、末次潮流解、入带标志、`(档位, 补偿点电压模长)` 轨迹、终止状态、求解次数与动作次数。三个防呆：同一档位不重复动作（防抖）；改档后必须重新收敛才允许下一次判定；顶到 ±16 限位即停且不计动作次数。七条单测在合成两节点馈线上锁定：欠压升一档进带（求解 2 次 / 动作 1 次，补偿点 120.397→122.870 V）、过压降两档进带（求解 3 次 / 动作 2 次，121.792→116.903 V）、带内零动作、上下限限位不动、动作额度用尽保留方向终态、普通线路 / 缺节点结构化报错。台账参数补偿器可穿过闭环跑通、电压有限。本轮**未**把闭环接进真实 IEEE 13 剖面：简化剖面上台账参数闭环 16 次动作未入带（终档 +8，仍判降档），根因指向既有缺口（633→634 跨基准变比、线路对地电容、三相共用档位近似）；第五组 OpenDSS RegControl 变体对照仍空缺，不调容差、不把未入带写成通过。既有四组 OpenDSS 对照结论与容差原样保留；四后端测试 200→207。

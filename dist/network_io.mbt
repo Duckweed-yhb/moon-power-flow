@@ -19,6 +19,13 @@ pub fn dist_net_to_json(net : DistNet) -> String {
     let obj : Map[String, @json.Json] = Map([])
     obj["id"] = @json.Json::number(node.id().to_double())
     obj["load"] = phasor_power_to_json(node.s())
+    // 并联导纳与三角支路负荷：非零才写键，保持无这两类元件的旧档输出不变。
+    if phasor_is_nonzero(node.shunt_admittance()) {
+      obj["shunt"] = phasor_admittance_to_json(node.shunt_admittance())
+    }
+    if phasor_is_nonzero(node.delta_branch_power()) {
+      obj["load_delta"] = phasor_power_to_json(node.delta_branch_power())
+    }
     nodes.push(@json.Json::object(obj))
   }
 
@@ -180,6 +187,31 @@ pub fn solve_validated(
 }
 
 // ---------- 导出辅助 ----------
+
+///|
+/// 三相量是否含非零分量：用于决定是否写出可选键，避免给无该元件的母线加噪声。
+fn phasor_is_nonzero(v : Phasor) -> Bool {
+  let nz = fn(z : @model.Cx) -> Bool { z.re() != 0.0 || z.im() != 0.0 }
+  nz(v.a()) || nz(v.b()) || nz(v.c())
+}
+
+///|
+/// 并联导纳相量导出：键用 g/b（S = G + jB），与负荷的 p/q 区分开。
+fn phasor_admittance_to_json(y : Phasor) -> @json.Json {
+  let o : Map[String, @json.Json] = Map([])
+  o["a"] = complex_admittance_to_json(y.a())
+  o["b"] = complex_admittance_to_json(y.b())
+  o["c"] = complex_admittance_to_json(y.c())
+  @json.Json::object(o)
+}
+
+///|
+fn complex_admittance_to_json(z : @model.Cx) -> @json.Json {
+  let o : Map[String, @json.Json] = Map([])
+  o["g"] = @json.Json::number(z.re())
+  o["b"] = @json.Json::number(z.im())
+  @json.Json::object(o)
+}
 
 ///|
 fn phasor_power_to_json(s : Phasor) -> @json.Json {
@@ -377,7 +409,24 @@ fn parse_nodes(j : @json.Json?) -> Result[Array[DistNode], String] {
       Ok(s) => s
       Err(e) => return Err(e)
     }
-    nodes.push(DistNode::make(id, load))
+    // 可选键：缺省即全零，旧档（只有 id/load）继续按原语义读入。
+    let shunt = match o.get("shunt") {
+      None => Phasor::zero()
+      Some(_) =>
+        match parse_admittance_phasor(o.get("shunt"), label + ".shunt") {
+          Ok(y) => y
+          Err(e) => return Err(e)
+        }
+    }
+    let delta = match o.get("load_delta") {
+      None => Phasor::zero()
+      Some(_) =>
+        match parse_power_phasor(o.get("load_delta"), label + ".load_delta") {
+          Ok(s) => s
+          Err(e) => return Err(e)
+        }
+    }
+    nodes.push(DistNode::make_with_shunt_delta(id, load, shunt, delta))
   }
   Ok(nodes)
 }
@@ -433,6 +482,62 @@ fn parse_complex_power(
         Err(e) => return Err(e)
       }
       Ok(@model.cx(p, q))
+    }
+  }
+}
+
+///|
+/// 并联导纳相量解析：每相是 {g, b}，缺相按 0；出现 a/b/c 以外的键直接报错。
+fn parse_admittance_phasor(
+  j : @json.Json?,
+  label : String,
+) -> Result[Phasor, String] {
+  let o = match require_object(j, label) {
+    Ok(o) => o
+    Err(e) => return Err(e)
+  }
+  let known = (if o.contains("a") { 1 } else { 0 }) +
+    (if o.contains("b") { 1 } else { 0 }) +
+    (if o.contains("c") { 1 } else { 0 })
+  if o.length() != known {
+    return Err(label + ": unknown phase key (expected a/b/c)")
+  }
+  let a = match parse_complex_admittance(o.get("a"), label + ".a") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let b = match parse_complex_admittance(o.get("b"), label + ".b") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let c = match parse_complex_admittance(o.get("c"), label + ".c") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  Ok(Phasor::{ a, b, c, })
+}
+
+///|
+fn parse_complex_admittance(
+  j : @json.Json?,
+  label : String,
+) -> Result[@model.Cx, String] {
+  match j {
+    None => Ok(@model.cx(0.0, 0.0))
+    Some(v) => {
+      let o = match v {
+        @json.Json::Object(o) => o
+        _ => return Err(label + " must be an object with g and b")
+      }
+      let g = match require_number(o, "g", label) {
+        Ok(x) => x
+        Err(e) => return Err(e)
+      }
+      let b = match require_number(o, "b", label) {
+        Ok(x) => x
+        Err(e) => return Err(e)
+      }
+      Ok(@model.cx(g, b))
     }
   }
 }

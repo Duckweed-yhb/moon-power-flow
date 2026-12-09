@@ -60,6 +60,8 @@ jobs:
         run: python3 scripts/check_ieee13_delta_opendss.py
       - name: Compare IEEE 13 fixed-tap regulator variants with OpenDSS
         run: python3 scripts/check_ieee13_reg_opendss.py
+      - name: Compare IEEE 13 xfm1 cross-base variants with OpenDSS
+        run: python3 scripts/check_ieee13_xfm1_opendss.py
       - name: Compare combination feeder with independent Newton reference
         run: python3 scripts/check_combo_reference.py --check-moonbit
       - name: Run ZIP tap regulation example
