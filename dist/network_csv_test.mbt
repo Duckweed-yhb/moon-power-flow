@@ -168,3 +168,151 @@ test "csv invalid inputs are rejected with structured errors" {
   )
   expect_csv_reject(bad_header, "header mismatch")
 }
+
+// ---------- 并联导纳 / 三角负荷的 CSV 往返（逐字段相等，不给容差） ----------
+
+///|
+fn expect_cx_exact(
+  tag : String,
+  want : @model.Cx,
+  got : @model.Cx,
+) -> Unit raise {
+  if want.re() != got.re() || want.im() != got.im() {
+    fail(
+      tag +
+      ": expected re=" +
+      want.re().to_string() +
+      " im=" +
+      want.im().to_string() +
+      ", got re=" +
+      got.re().to_string() +
+      " im=" +
+      got.im().to_string(),
+    )
+  }
+}
+
+///|
+fn expect_phasor_exact(
+  tag : String,
+  want : @dist.Phasor,
+  got : @dist.Phasor,
+) -> Unit raise {
+  expect_cx_exact(tag + ".a", want.a(), got.a())
+  expect_cx_exact(tag + ".b", want.b(), got.b())
+  expect_cx_exact(tag + ".c", want.c(), got.c())
+}
+
+///|
+fn expect_z3_exact(tag : String, want : @dist.Z3, got : @dist.Z3) -> Unit raise {
+  expect_cx_exact(tag + ".aa", want.aa, got.aa)
+  expect_cx_exact(tag + ".bb", want.bb, got.bb)
+  expect_cx_exact(tag + ".cc", want.cc, got.cc)
+  expect_cx_exact(tag + ".ab", want.ab, got.ab)
+  expect_cx_exact(tag + ".ac", want.ac, got.ac)
+  expect_cx_exact(tag + ".bc", want.bc, got.bc)
+}
+
+///|
+/// CSV 往返零损失：xm1 跨基准三角剖面同时带并联电容（`y_shunt`）、三角支路
+/// 功率（`s_delta`）与变压器支路，导出再导入后逐字段断言相等——不是「近似
+/// 相等」，是 `==`。这是本轮补上的缺口：导出端此前没有 `[nodes]` 的并联导纳
+/// 与三角负荷列，往返会把它们静默丢成零。
+test "csv round trip preserves shunt, delta and transformer fields exactly" {
+  let net = @dist.case_ieee13_xfm1_delta_profile()
+  let csv = @dist.dist_net_to_csv(net)
+  // 新列确实写出来了，否则下面的逐字段相等可能只是「两边都是零」。
+  assert_true(csv.contains("id,pa,pb,pc,qa,qb,qc,ga,gb,gc,ba,bb,bc"))
+  assert_true(csv.contains("dab_p,dab_q,dbc_p,dbc_q,dca_p,dca_q"))
+
+  let back = match @dist.dist_net_from_csv(csv) {
+    Ok(n) => n
+    Err(e) => fail("exported csv must parse back: " + e)
+  }
+  assert_true(back.root_id() == net.root_id())
+  assert_true(back.node_count() == net.node_count())
+  assert_true(back.edge_count() == net.edge_count())
+  expect_cx_exact("v_root.a", net.v_root().a(), back.v_root().a())
+
+  let mut shunt_phases = 0
+  let mut delta_branches = 0
+  for i in 0..<net.node_count() {
+    let a = net.node_at(i)
+    let b = back.node_at(i)
+    assert_true(a.id() == b.id())
+    expect_phasor_exact("node " + a.id().to_string() + ".load", a.s(), b.s())
+    expect_phasor_exact(
+      "node " + a.id().to_string() + ".shunt",
+      a.shunt_admittance(),
+      b.shunt_admittance(),
+    )
+    expect_phasor_exact(
+      "node " + a.id().to_string() + ".delta",
+      a.delta_branch_power(),
+      b.delta_branch_power(),
+    )
+    for
+      z in [
+        a.shunt_admittance().a(),
+        a.shunt_admittance().b(),
+        a.shunt_admittance().c(),
+      ] {
+      if z.re() != 0.0 || z.im() != 0.0 {
+        shunt_phases += 1
+      }
+    }
+    for z in [a.delta_branch_power().a(), a.delta_branch_power().b()] {
+      if z.re() != 0.0 || z.im() != 0.0 {
+        delta_branches += 1
+      }
+    }
+  }
+  // 断言这条剖面真的带这两类元件，否则上面的相等没有意义。
+  assert_true(shunt_phases >= 3)
+  assert_true(delta_branches >= 2)
+
+  for k in 0..<net.edge_count() {
+    let a = net.edge_at(k)
+    let b = back.edge_at(k)
+    assert_true(a.from_id() == b.from_id())
+    assert_true(a.to_id() == b.to_id())
+    assert_true(a.sw().a() == b.sw().a())
+    assert_true(a.sw().b() == b.sw().b())
+    assert_true(a.sw().c() == b.sw().c())
+    assert_true(a.tx().enabled() == b.tx().enabled())
+    if a.tx().enabled() {
+      assert_true(a.tx().ratio() == b.tx().ratio())
+      assert_true(a.tx().phase_shift_deg() == b.tx().phase_shift_deg())
+      expect_z3_exact("edge " + k.to_string() + ".tx.z", a.tx().z(), b.tx().z())
+    } else {
+      expect_z3_exact("edge " + k.to_string() + ".z", a.z(), b.z())
+    }
+  }
+
+  // 端到端：同一份输入解两次，电压逐位相等（零损失的直接证据）。
+  let r1 = solve_or_fail(net)
+  let r2 = solve_or_fail(back)
+  for i in 0..<net.node_count() {
+    expect_phasor_exact(
+      "solved node " + i.to_string(),
+      r1.voltages()[i],
+      r2.voltages()[i],
+    )
+  }
+}
+
+///|
+/// 旧 7 列 `[nodes]` 表头继续可用：并联导纳与三角负荷按零读入。
+test "legacy seven column node header still parses" {
+  let net = match @dist.dist_net_from_csv(csv_text(base_lines())) {
+    Ok(n) => n
+    Err(e) => fail("legacy node header must still parse: " + e)
+  }
+  for i in 0..<net.node_count() {
+    let y = net.node_at(i).shunt_admittance()
+    assert_true(y.a().re() == 0.0 && y.a().im() == 0.0)
+    assert_true(y.c().re() == 0.0 && y.c().im() == 0.0)
+    let d = net.node_at(i).delta_branch_power()
+    assert_true(d.a().re() == 0.0 && d.a().im() == 0.0)
+  }
+}

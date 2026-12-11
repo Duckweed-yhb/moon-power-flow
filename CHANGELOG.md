@@ -4,6 +4,42 @@
 
 ## [Unreleased]
 
+### 新增
+
+- CSV 网络导出 `dist_net_to_csv(net)`：`[nodes]` 节按 19 列写出星形负荷、三相对地
+  并联导纳与三角支路功率，支路节写 3x3 阻抗 / 变压器变比 / 逐相开关。与
+  `dist_net_from_csv` 互逆；旧 7 列表头继续可用，缺列按零读入。
+- `dist/provenance.mbt`：`Provenance` 记录基准数据来源、每个电压区基准（含派生的
+  相电压 / 阻抗 / 电流基准）与每台变压器铭牌出处；`power_flow_result_to_json_traced`
+  把 provenance 写进结果 JSON，`prov` 为空、来源为空或没有声明任何电压区基准时返回
+  `Err`，不输出追不回去的结果。
+- `dist/charging.mbt`：线路对地电容按 pi 模型把每相电纳折半并入两端母线并联导纳；
+  `case_ieee13_series_profile_charged()` 与 `cases/ieee13/IEEE13-series-charged.dss`
+  配套，`examples/ieee13_charging_demo` 同时打印开启 / 关闭两组电压。
+- `case_ieee13_xfm1_asym_profile()` 与 `cases/ieee13/IEEE13-series-xfm1-asym.dss`：
+  逐绕组 `%Rs=[0.55,0.85]`（串联总 1.4%）的对照变体，接入
+  `scripts/check_ieee13_xfm1_opendss.py` 第三个变体。
+- `examples/ieee13_ldc_demo`：LDC 闭环在真实调压器剖面上的调压前后逐节点对照，
+  台账补偿阻抗与零补偿两组参数各跑一次。
+
+### 变更
+
+- `scripts/check_ieee13_pandapower.py` 口径对齐：线路正序 / 零序自阻抗改由 3x3 相
+  阻抗矩阵推导（`z1 = (ΣZ_ii − ΣZ_ij)/3`、`z0 = (ΣZ_ii + 2ΣZ_ij)/3`），不再把相自
+  阻抗当正序阻抗。残差从 `7.828e-2` 降到 `1.236e-2 p.u.`。仍超 OpenDSS 容差，脚本
+  改为输出 `KNOWN-DIFFERENCE` 并以文档化归因上界（2e-2 p.u. / 0.6°）作为回归门禁，
+  纳入 CI examples job。
+- 网络节点 CSV 表头由 7 列扩到 19 列（新增 `ga..bc` 与 `dab_p..dca_q`），旧表头
+  继续接受。
+- 测试计数 215 → 226（四后端本机各 226/226）。
+
+### 文档
+
+- `docs/VERIFICATION.md` 新增 §3.1.3（线路对地电容与逐绕组漏阻抗差异）与 §3.5
+  （LDC 调压前后对照），重写 §3.2 / §6.2 的 pandapower 口径与归因；§6.1 撤销
+  「绕组间漏阻抗差异不建模」这条缺口，并把并联电容 / 三角负荷的 CSV 往返标记完成。
+- `cases/ieee13/README.md` 补两组变体剖面的边界与实测。
+
 ## [0.3.0] - 2026-12-09
 
 ### 新增

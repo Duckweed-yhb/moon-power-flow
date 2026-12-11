@@ -62,6 +62,16 @@ jobs:
         run: python3 scripts/check_ieee13_reg_opendss.py
       - name: Compare IEEE 13 xfm1 cross-base variants with OpenDSS
         run: python3 scripts/check_ieee13_xfm1_opendss.py
+      # 线路对地电容：比「开启减关闭」的逐相电压增量。绝对值容差分辨不出模型
+      # （增量只有 1.8e-5 p.u.），增量才有一阶分辨力。
+      - name: Compare IEEE 13 line charging (increment) with OpenDSS
+        run: python3 scripts/check_ieee13_charging_opendss.py
+      # pandapower 不是验收门禁，是「归因仍成立」的回归门禁：脚本输出固定带
+      # KNOWN-DIFFERENCE，只有残差越出文档化上界（2e-2 p.u. / 0.6°）才退出 1。
+      - name: Attribute the pandapower gap (known difference, not a pass)
+        run: |
+          python3 -m pip install --quiet pandapower==3.5.6
+          python3 scripts/check_ieee13_pandapower.py
       - name: Compare combination feeder with independent Newton reference
         run: python3 scripts/check_combo_reference.py --check-moonbit
       - name: Run ZIP tap regulation example

@@ -16,6 +16,14 @@ Nameplate reading: OpenDSS ``%Rs`` is per winding. xfm1 declares
 ``XHL=2.0`` is the total H-L leakage reactance. The MoonBit side sums the two
 winding resistances in ``TxNameplate::from_windings``.
 
+The third variant (``wye-asym-winding``) keeps the same topology but declares
+``%Rs=[0.55, 0.85]`` (total 1.4%). Because the official nameplate has two equal
+windings, the equal-nameplate variants alone cannot tell "sum both windings"
+from "take one winding"; this variant can. Measured on the OpenDSS side, the
+result depends only on the series total: ``%Rs=[0.55,0.55]``, ``[1.1,0.0]`` and
+``[0.0,1.1]`` give bit-identical voltages, and different per-winding kVA bases
+(``kVAs=[500,250]``) change nothing either.
+
 Modeling boundaries unchanged from the wye baseline: the three regulators with
 RegControl (LDC) and line shunt capacitance are bypassed; loads are flattened to
 constant power (model=1) on both sides.
@@ -39,6 +47,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 VARIANTS = (
     ("wye", "IEEE13-series-xfm1.dss", "ieee13_xfm1_demo"),
     ("delta", "IEEE13-series-xfm1-delta.dss", "ieee13_xfm1_delta_demo"),
+    # 逐绕组 %R 不相等（0.55 / 0.85，串联总 1.4）：官方铭牌两绕组恰好相等，
+    # 只比对等值铭牌区分不了「求和」与「只取一个绕组」。
+    ("wye-asym-winding", "IEEE13-series-xfm1-asym.dss", "ieee13_xfm1_asym_demo"),
 )
 BUSES = (
     "rg60", "632", "670", "671", "680", "633", "645", "646",

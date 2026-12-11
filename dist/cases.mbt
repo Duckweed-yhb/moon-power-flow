@@ -498,13 +498,15 @@ fn xfm1_nameplate() -> TxNameplate {
 ///|
 /// 在下游网络上追加 634 母线（节点 15）与 633→634 的 xfm1 支路。
 fn make_ieee13_xfm1(use_delta : Bool) -> DistNet {
+  make_ieee13_xfm1_with(xfm1_nameplate(), use_delta)
+}
+
+///|
+/// 同拓扑但用给定铭牌构造：用于「逐绕组 %R 不相等」的对照变体。
+fn make_ieee13_xfm1_with(np : TxNameplate, use_delta : Bool) -> DistNet {
   let (down_nodes, downstream) = ieee13_downstream(use_delta)
   let tx = match
-    TxSpec::from_nameplate(
-      xfm1_nameplate(),
-      ieee13_primary_zone(),
-      ieee13_secondary_zone(),
-    ) {
+    TxSpec::from_nameplate(np, ieee13_primary_zone(), ieee13_secondary_zone()) {
     Ok(t) => t
     Err(_) => TxSpec::disabled()
   }
@@ -673,4 +675,71 @@ pub fn case_tx_oltc_open() -> DistNet {
     ),
   ]
   DistNet::make(nodes, edges, 1, Phasor::balanced(1.0, 0.0))
+}
+
+///|
+/// 星形基线剖面 + 线路对地电容（官方台账里唯一带 CMatrix 的两条线路码）。
+///
+/// 参数逐字取自同目录 `IEEE13-official.dss`：
+/// - mtx606 `cmatrix=(383.948 | 0 383.948 | 0 0 383.948)`（每相对地，nF/mi），
+///   用于 692→675，500 ft；
+/// - mtx607 `c1=236 c0=236`（单相 a，nF/mi），用于 684→652，800 ft。
+///
+/// 601/602/603/604/605 在该台账里没有 CMatrix 字段，按 0 处理——这是台账本身的
+/// 取值，不是本实现省略。5 MVA / 4.16 kV 基准（Y_base = 0.288932 S）下全长电纳
+/// 分别为 4.7435e-5 与 4.6656e-5 p.u.，按 pi 模型折半挂到两端母线。
+///
+/// 与 `case_ieee13_series_profile()` 的唯一区别就是这两条线路的半充电导纳：
+/// 拓扑、阻抗、负荷与两组并联电容完全一致，因此两侧求差即可隔离对地电容的作用。
+pub fn case_ieee13_series_profile_charged() -> DistNet {
+  let base = ZoneBase::new(4.16, 5000.0).unwrap()
+  let b606 = charging_susceptance_pu(383.948, feet_to_mile(500.0), 60.0, base).unwrap()
+  let b607 = charging_susceptance_pu(236.0, feet_to_mile(800.0), 60.0, base).unwrap()
+  let net = case_ieee13_series_profile()
+  let per : Array[Phasor] = []
+  for k in 0..<net.edge_count() {
+    let edge = net.edge_at(k)
+    if edge.from_id() == 9 && edge.to_id() == 10 {
+      // 692 → 675，三相对地电容相同。
+      per.push(uniform_susceptance(b606))
+    } else if edge.from_id() == 11 && edge.to_id() == 13 {
+      // 684 → 652，单相 a 线路，只有 a 相有对地电容。
+      per.push(
+        phasor(@model.cx(0.0, b607), @model.cx(0.0, 0.0), @model.cx(0.0, 0.0)),
+      )
+    } else {
+      per.push(Phasor::zero())
+    }
+  }
+  with_line_charging(net, per).unwrap()
+}
+
+///|
+/// xfm1 逐绕组 %R 不等的变体：`%Rs=[0.55, 0.85]`（串联总 %R=1.4，XHL=2.0），
+/// 拓扑、两侧电压区基准与负荷与 `case_ieee13_xfm1_profile()` 完全一致。
+///
+/// 存在的理由：官方台账的 xfm1 两个绕组恰好都是 0.55%，只比对等值铭牌无法区分
+/// 「逐绕组求和」与「只取一个绕组」两种实现。本变体让两个绕组不同，配合
+/// `cases/ieee13/IEEE13-series-xfm1-asym.dss` 同口径对照，把「求和」这条口径
+/// 变成可证伪的断言：z 若仍按 0.55% 或 0.85% 单绕组折算，634 电压会偏。
+///
+/// 边界（OpenDSS 实测，`docs/VERIFICATION.md` §3.1.3）：2 绕组变压器的结果只
+/// 取决于串联总量，`%Rs=[0.55,0.55]`、`[1.1,0.0]`、`[0.0,1.1]` 三种写法在
+/// OpenDSS 侧逐位相同；逐绕组 kVA 基准不同（`kVAs=[500,250]`）也不改变结果。
+/// 因此本变体验证的是「总量」，不是「拆分位置」。
+pub fn case_ieee13_xfm1_asym_profile() -> DistNet {
+  let np = match
+    TxNameplate::from_windings(4.16, 0.48, 500.0, 0.55, 0.85, 2.0, 1.0) {
+    Ok(np) => np
+    Err(_) =>
+      {
+        v1_nom_kv: 4.16,
+        v2_nom_kv: 0.48,
+        s_tx_kva: 500.0,
+        r_pct: 1.4,
+        x_pct: 2.0,
+        tap: 1.0,
+      }
+  }
+  make_ieee13_xfm1_with(np, false)
 }

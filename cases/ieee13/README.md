@@ -109,6 +109,35 @@ New Transformer.xfm1 phases=3 windings=2
 （三相对角展开）；上游 `sub` 变压器与 Δ/Y 组别相移仍以理想电压源旁路。
 口径与推导见 `docs/VERIFICATION.md` §3.1.2。
 
+## 线路对地电容变体
+
+在星形基线剖面上只启用 mtx606 / mtx607 的对地电容，其余（拓扑、阻抗、负荷、两组
+并联电容、旁路的调压器与 633→634 变压器）完全不动：
+
+- mtx606 `cmatrix=(383.948 | 0 383.948 | 0 0 383.948)`（每相 nF/mi），692→675，500 ft；
+- mtx607 `c1=236 c0=236`（单相 a，nF/mi），684→652，800 ft。
+
+两个数逐字取自同目录 `IEEE13-official.dss`；601/602/603/604/605 在该台账里没有
+CMatrix 字段，保持不设。MoonBit 侧 `case_ieee13_series_profile_charged()` 用
+`dist/charging.mbt` 把每条支路的每相电纳折半并入两端母线的并联导纳（pi 模型），
+对照脚本 `scripts/check_ieee13_charging_opendss.py` 比的是**开启减关闭的逐相电压
+增量**：增量只有 1.8e-5 p.u.，比星形基线本身 4.0e-5 p.u. 的建模差还小，比绝对值
+分辨不出模型。本机最大增量 `1.823e-5 p.u.`（652.1），两侧增量差 `3.695e-9 p.u.`
+（容差 2.0e-7）。口径与实测见 `docs/VERIFICATION.md` §3.1.3。
+
+## xfm1 逐绕组 %R 不等变体
+
+`IEEE13-series-xfm1-asym.dss` 与 `IEEE13-series-xfm1.dss` 只差铭牌一行：
+`%Rs=[0.55, 0.85]`（串联总 %R=1.4），XHL 仍 2.0。存在的理由是官方铭牌两个绕组恰好
+都是 0.55%，等值铭牌区分不了「逐绕组求和」与「只取一个绕组」；不等值铭牌让这条
+口径变成可证伪的断言。MoonBit 侧 `case_ieee13_xfm1_asym_profile()`，脚本由
+`check_ieee13_xfm1_opendss.py` 的第三个变体覆盖：35 个带电相最大模长 `4.745e-5 p.u.`、
+相角 `1.023e-3°`，634 物理读数 `6.802e-6 kV LN`。
+
+已实测的边界（§3.1.3）：OpenDSS 侧 2 绕组变压器的结果只由串联总量决定，
+`%Rs=[0.55,0.55]`、`[1.1,0.0]`、`[0.0,1.1]` 逐位相同，逐绕组 kVA 不同
+（`kVAs=[500,250]`）也不改变结果。因此本库按总量建模既不多也不少。
+
 ## 官方完整参考算例（OpenDSS 侧台账）
 
 同目录 `IEEE13-official.dss` 按 EPRI OpenDSS 官方 `IEEE13Nodeckt.dss` 命令文本

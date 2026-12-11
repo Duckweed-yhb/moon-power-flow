@@ -30,7 +30,46 @@ fn meta_header() -> Array[String] {
 
 ///|
 fn node_header() -> Array[String] {
+  [
+    "id", "pa", "pb", "pc", "qa", "qb", "qc", "ga", "gb", "gc", "ba", "bb", "bc",
+    "dab_p", "dab_q", "dbc_p", "dbc_q", "dca_p", "dca_q",
+  ]
+}
+
+///|
+/// 旧版 7 列节点头（只有星形负荷）。读入端继续接受，缺的列按 0 补齐，
+/// 这样 0.3.0 之前写出的 CSV 不会被并联导纳 / 三角负荷列打断。
+fn legacy_node_header() -> Array[String] {
   ["id", "pa", "pb", "pc", "qa", "qb", "qc"]
+}
+
+///|
+fn header_matches(header : Array[String], expected : Array[String]) -> Bool {
+  if header.length() != expected.length() {
+    return false
+  }
+  for i in 0..<expected.length() {
+    if header[i] != expected[i] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// 取一格数值；列不存在时按 0（旧表头没有并联导纳 / 三角负荷列）。
+/// 只有在 `[nodes]` 的行宽校验已经通过之后才允许出现「列不存在」，
+/// 因此这里的 0 不是吞掉错误，而是旧格式的显式缺省。
+fn row_number(
+  cells : Array[String],
+  idx : Int32,
+  label : String,
+) -> Result[Double, String] {
+  if idx < cells.length() {
+    cell_number(cells, idx, label)
+  } else {
+    Ok(0.0)
+  }
 }
 
 ///|
@@ -257,18 +296,34 @@ fn parse_meta(rows : Array[Array[String]]) -> Result[Meta, String] {
 }
 
 ///|
+
+///|
 fn parse_node_rows(
   rows : Array[Array[String]],
 ) -> Result[Array[@json.Json], String] {
-  match check_header(rows, node_header(), "nodes") {
-    Ok(_) => ()
-    Err(e) => return Err(e)
+  if rows.length() == 0 {
+    return Err("csv: missing [nodes] section")
+  }
+  let header = rows[0]
+  // 两种表头都接受：扩展 19 列（带并联导纳与三角负荷）与旧 7 列。
+  let cols = if header_matches(header, node_header()) {
+    node_header()
+  } else if header_matches(header, legacy_node_header()) {
+    legacy_node_header()
+  } else {
+    return Err(
+      "csv: [nodes] header must be the 19-column form (" +
+      node_header().join(",") +
+      ") or the legacy 7-column form (" +
+      legacy_node_header().join(",") +
+      ")",
+    )
   }
   let out : Array[@json.Json] = []
   for r in 1..<rows.length() {
     let cells = rows[r]
     let label = "nodes[" + r.to_string() + "]"
-    match check_row_width(cells, node_header().length(), "nodes", r) {
+    match check_row_width(cells, cols.length(), "nodes", r) {
       Ok(_) => ()
       Err(e) => return Err(e)
     }
@@ -281,40 +336,43 @@ fn parse_node_rows(
       }
       Err(e) => return Err(e)
     }
-    let pa = match cell_number(cells, 1, label + ".pa") {
-      Ok(x) => x
-      Err(e) => return Err(e)
+    let v : Array[Double] = []
+    // 固定按扩展表头的列数收集：旧表头缺的列由 `row_number` 补 0，
+    // 这样下面的下标布局在两种表头下都成立。
+    for j in 1..<node_header().length() {
+      let x = match row_number(cells, j, label + "." + node_header()[j]) {
+        Ok(y) => y
+        Err(e) => return Err(e)
+      }
+      v.push(x)
     }
-    let pb = match cell_number(cells, 2, label + ".pb") {
-      Ok(x) => x
-      Err(e) => return Err(e)
-    }
-    let pc = match cell_number(cells, 3, label + ".pc") {
-      Ok(x) => x
-      Err(e) => return Err(e)
-    }
-    let qa = match cell_number(cells, 4, label + ".qa") {
-      Ok(x) => x
-      Err(e) => return Err(e)
-    }
-    let qb = match cell_number(cells, 5, label + ".qb") {
-      Ok(x) => x
-      Err(e) => return Err(e)
-    }
-    let qc = match cell_number(cells, 6, label + ".qc") {
-      Ok(x) => x
-      Err(e) => return Err(e)
-    }
+    // v 的布局：0..5 为星形负荷 pa..qc，6..11 为并联导纳 ga..bc，
+    // 12..17 为三角支路 dab_p..dca_q；旧表头没有后面两组，`row_number`
+    // 已按 0 补齐。
     let load = @json.Json::object(
       jmap([
-        ("a", power_json(pa, qa)),
-        ("b", power_json(pb, qb)),
-        ("c", power_json(pc, qc)),
+        ("a", power_json(v[0], v[3])),
+        ("b", power_json(v[1], v[4])),
+        ("c", power_json(v[2], v[5])),
       ]),
     )
     let obj : Map[String, @json.Json] = Map([])
     obj["id"] = @json.Json::number(id.to_double())
     obj["load"] = load
+    obj["shunt"] = @json.Json::object(
+      jmap([
+        ("a", admittance_json(v[6], v[9])),
+        ("b", admittance_json(v[7], v[10])),
+        ("c", admittance_json(v[8], v[11])),
+      ]),
+    )
+    obj["load_delta"] = @json.Json::object(
+      jmap([
+        ("a", power_json(v[12], v[13])),
+        ("b", power_json(v[14], v[15])),
+        ("c", power_json(v[16], v[17])),
+      ]),
+    )
     out.push(@json.Json::object(obj))
   }
   Ok(out)
@@ -493,6 +551,16 @@ fn jmap(kv : Array[(String, @json.Json)]) -> Map[String, @json.Json] {
 }
 
 ///|
+
+///|
+/// 逐相并联导纳：键用 g/b（S = G + jB），与负荷的 p/q 区分开。
+fn admittance_json(g : Double, b : Double) -> @json.Json {
+  @json.Json::object(
+    jmap([("g", @json.Json::number(g)), ("b", @json.Json::number(b))]),
+  )
+}
+
+///|
 fn power_json(p : Double, q : Double) -> @json.Json {
   @json.Json::object(
     jmap([("p", @json.Json::number(p)), ("q", @json.Json::number(q))]),
@@ -529,4 +597,110 @@ fn impedance_json(
       jmap([("r", @json.Json::number(r)), ("x", @json.Json::number(x))]),
     ),
   )
+}
+
+// ---------- 导出 ----------
+
+///|
+fn bool_cell(b : Bool) -> String {
+  if b {
+    "true"
+  } else {
+    "false"
+  }
+}
+
+///|
+/// 导出网络为分节式 CSV，与 `dist_net_from_csv` 互逆。
+///
+/// 节点节写满 19 列：星形负荷 p/q、三相对地并联导纳 g/b、三角支路 p/q。
+/// 数值一律用 `Double::to_string()` 的最短往返表示，回读逐字段相等，不引入容差。
+///
+/// 两处口径写在明处，不做隐藏折算：
+/// - 变压器支路的 14 个阻抗列写的是 `tx.z`（求解器实际使用的漏阻抗），因为 CSV
+///   格式里只有一组阻抗列；`tx` 支路的 `DistEdge.z` 本身是全零占位，不携带信息。
+/// - 根电压在 CSV 里只有 a 相模长与角度，回读按平衡三相重建。这是 CSV 输入格式
+///   自有的语义（`[meta]` 三个字段），不是本轮新增的损失；不平衡根电压请走 JSON。
+pub fn dist_net_to_csv(net : DistNet) -> String {
+  let mut out = ""
+  out = out + "[meta]\n"
+  out = out + meta_header().join(",") + "\n"
+  let va = net.v_root().a()
+  out = out +
+    net.root_id().to_string() +
+    "," +
+    @model.cx_abs(va).to_string() +
+    "," +
+    @model.cx_arg(va).to_string() +
+    "\n"
+
+  out = out + "[nodes]\n"
+  out = out + node_header().join(",") + "\n"
+  for i in 0..<net.node_count() {
+    let node = net.node_at(i)
+    let s = node.s()
+    let y = node.shunt_admittance()
+    let d = node.delta_branch_power()
+    let cells : Array[String] = [
+      node.id().to_string(),
+      s.a().re().to_string(),
+      s.b().re().to_string(),
+      s.c().re().to_string(),
+      s.a().im().to_string(),
+      s.b().im().to_string(),
+      s.c().im().to_string(),
+      y.a().re().to_string(),
+      y.b().re().to_string(),
+      y.c().re().to_string(),
+      y.a().im().to_string(),
+      y.b().im().to_string(),
+      y.c().im().to_string(),
+      d.a().re().to_string(),
+      d.a().im().to_string(),
+      d.b().re().to_string(),
+      d.b().im().to_string(),
+      d.c().re().to_string(),
+      d.c().im().to_string(),
+    ]
+    out = out + cells.join(",") + "\n"
+  }
+
+  out = out + "[edges]\n"
+  out = out + edge_header().join(",") + "\n"
+  for k in 0..<net.edge_count() {
+    let edge = net.edge_at(k)
+    let tx = edge.tx()
+    let z = if tx.enabled() { tx.z() } else { edge.z() }
+    let cells : Array[String] = [
+      edge.from_id().to_string(),
+      edge.to_id().to_string(),
+      z.aa.re().to_string(),
+      z.aa.im().to_string(),
+      z.bb.re().to_string(),
+      z.bb.im().to_string(),
+      z.cc.re().to_string(),
+      z.cc.im().to_string(),
+      z.ab.re().to_string(),
+      z.ab.im().to_string(),
+      z.ac.re().to_string(),
+      z.ac.im().to_string(),
+      z.bc.re().to_string(),
+      z.bc.im().to_string(),
+      if tx.enabled() {
+        tx.ratio().to_string()
+      } else {
+        ""
+      },
+      if tx.enabled() {
+        tx.phase_shift_deg().to_string()
+      } else {
+        ""
+      },
+      bool_cell(edge.sw().a()),
+      bool_cell(edge.sw().b()),
+      bool_cell(edge.sw().c()),
+    ]
+    out = out + cells.join(",") + "\n"
+  }
+  out
 }

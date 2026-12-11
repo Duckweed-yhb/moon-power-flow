@@ -1,0 +1,80 @@
+! IEEE 13 xfm1 变体 —— 唯一改动是逐绕组 %R 不相等：%Rs=[0.55, 0.85]。
+!
+! 与 IEEE13-series-xfm1.dss 的差别只有铭牌那一行的 %Rs：串联总 %R 由 1.1 变
+! 1.4（XHL 仍 2.0）。拓扑、线路、负荷、两组并联电容与两个电压区基准完全一致。
+!
+! 存在的理由：官方 xfm1 两个绕组恰好都是 0.55%，只比对等值铭牌无法区分
+! 「逐绕组求和」与「只取一个绕组」。本文件让两个绕组不同，配合同名 MoonBit
+! 剖面 case_ieee13_xfm1_asym_profile() 把「求和」口径变成可证伪的断言。
+!
+! 已实测（docs/VERIFICATION.md §3.1.3）：OpenDSS 侧 %Rs=[0.55,0.55]、[1.1,0.0]、
+! [0.0,1.1] 三种写法逐位相同；逐绕组 kVA 不同（kVAs=[500,250]）也不改变结果。
+! 所以本文件验证的是串联总量，不是拆分位置。
+Clear
+New Circuit.IEEE13Xfm1Asym phases=3 bus1=RG60 basekv=4.16 pu=1.0 angle=30 MVAsc3=1000000000 MVAsc1=1000000000
+
+New LineCode.mtx601 nphases=3 units=mi
+~ rmatrix=(0.3465 | 0.1560 0.3375 | 0.1580 0.1535 0.3414)
+~ xmatrix=(1.0179 | 0.5017 1.0478 | 0.4236 0.3849 1.0348)
+~ cmatrix=(0 | 0 0 | 0 0 0)
+New LineCode.mtx602 nphases=3 units=mi
+~ rmatrix=(0.7526 | 0.1580 0.7475 | 0.1560 0.1535 0.7436)
+~ xmatrix=(1.1814 | 0.4236 1.1983 | 0.5017 0.3849 1.2112)
+~ cmatrix=(0 | 0 0 | 0 0 0)
+New LineCode.mtx603 nphases=2 units=mi
+~ rmatrix=(1.3238 | 0.2066 1.3294) xmatrix=(1.3569 | 0.4591 1.3471)
+~ cmatrix=(0 | 0 0)
+New LineCode.mtx604 nphases=2 units=mi
+~ rmatrix=(1.3238 | 0.2066 1.3294) xmatrix=(1.3569 | 0.4591 1.3471)
+~ cmatrix=(0 | 0 0)
+New LineCode.mtx605 nphases=1 units=mi r1=1.3292 x1=1.3475 r0=1.3292 x0=1.3475 c1=0 c0=0
+New LineCode.mtx606 nphases=3 units=mi
+~ rmatrix=(0.791721 | 0.318476 0.781649 | 0.28345 0.318476 0.791721)
+~ xmatrix=(0.438352 | 0.0276838 0.396697 | -0.0184204 0.0276838 0.438352)
+~ cmatrix=(0 | 0 0 | 0 0 0)
+New LineCode.mtx607 nphases=1 units=mi r1=1.3425 x1=0.5124 r0=1.3425 x0=0.5124 c1=0 c0=0
+
+New Line.650632 phases=3 bus1=RG60.1.2.3 bus2=632.1.2.3 linecode=mtx601 length=2000 units=ft
+New Line.632670 phases=3 bus1=632.1.2.3 bus2=670.1.2.3 linecode=mtx601 length=667 units=ft
+New Line.670671 phases=3 bus1=670.1.2.3 bus2=671.1.2.3 linecode=mtx601 length=1333 units=ft
+New Line.671680 phases=3 bus1=671.1.2.3 bus2=680.1.2.3 linecode=mtx601 length=1000 units=ft
+New Line.632633 phases=3 bus1=632.1.2.3 bus2=633.1.2.3 linecode=mtx602 length=500 units=ft
+New Line.632645 phases=2 bus1=632.3.2 bus2=645.3.2 linecode=mtx603 length=500 units=ft
+New Line.645646 phases=2 bus1=645.3.2 bus2=646.3.2 linecode=mtx603 length=300 units=ft
+New Line.671692 phases=3 bus1=671.1.2.3 bus2=692.1.2.3 rmatrix=(0.0001 | 0 0.0001 | 0 0 0.0001) xmatrix=(0 | 0 0 | 0 0 0) length=1 units=none
+New Line.692675 phases=3 bus1=692.1.2.3 bus2=675.1.2.3 linecode=mtx606 length=500 units=ft
+New Line.671684 phases=2 bus1=671.1.3 bus2=684.1.3 linecode=mtx604 length=300 units=ft
+New Line.684611 phases=1 bus1=684.3 bus2=611.3 linecode=mtx605 length=300 units=ft
+New Line.684652 phases=1 bus1=684.1 bus2=652.1 linecode=mtx607 length=800 units=ft
+
+! xfm1：逐绕组 %R 不相等（0.55 / 0.85），串联总 %R=1.4；XHL=2.0。
+New Transformer.xfm1 phases=3 windings=2
+~ buses=[633, 634] conns=[wye, wye] kVs=[4.16, 0.48] kVAs=[500, 500]
+~ XHL=2.0 %Rs=[0.55, 0.85] taps=[1, 1]
+
+New Load.670a bus1=670.1 phases=1 conn=wye model=1 kv=2.4 kw=17 kvar=10
+New Load.670b bus1=670.2 phases=1 conn=wye model=1 kv=2.4 kw=66 kvar=38
+New Load.670c bus1=670.3 phases=1 conn=wye model=1 kv=2.4 kw=117 kvar=68
+New Load.645b bus1=645.2 phases=1 conn=wye model=1 kv=2.4 kw=170 kvar=125
+New Load.671 bus1=671.1.2.3 phases=3 conn=wye model=1 kv=4.16 kw=1155 kvar=660
+New Load.692 bus1=692.1.2.3 phases=3 conn=wye model=1 kv=4.16 kw=170 kvar=151
+New Load.675a bus1=675.1 phases=1 conn=wye model=1 kv=2.4 kw=485 kvar=190
+New Load.675b bus1=675.2 phases=1 conn=wye model=1 kv=2.4 kw=68 kvar=60
+New Load.675c bus1=675.3 phases=1 conn=wye model=1 kv=2.4 kw=290 kvar=212
+New Load.611c bus1=611.3 phases=1 conn=wye model=1 kv=2.4 kw=170 kvar=80
+New Load.652a bus1=652.1 phases=1 conn=wye model=1 kv=2.4 kw=128 kvar=86
+
+! 634 低压侧三相星形负荷，kV=0.277 为相电压，与官方台账一致。
+New Load.634a bus1=634.1 phases=1 conn=wye model=1 kv=0.277 kw=160 kvar=110
+New Load.634b bus1=634.2 phases=1 conn=wye model=1 kv=0.277 kw=120 kvar=90
+New Load.634c bus1=634.3 phases=1 conn=wye model=1 kv=0.277 kw=120 kvar=90
+
+! cap1：675 三相并联电容 600 kvar @4.16 kV，星形固定投切（默认 state=fixed）。
+New Capacitor.cap1 bus1=675.1.2.3 phases=3 conn=wye kv=4.16 kvar=[600]
+! cap2：611.3 单相 c 相并联电容 100 kvar @2.4 kV，星形固定投切。
+New Capacitor.cap2 bus1=611.3 phases=1 conn=wye kv=2.4 kvar=[100]
+
+BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
+Set VoltageBases=[4.16, 0.48]
+CalcVoltageBases
+Solve mode=snapshot controlmode=off
