@@ -76,6 +76,16 @@ fn row_number(
 fn edge_header() -> Array[String] {
   [
     "from", "to", "ra", "xa", "rb", "xb", "rc", "xc", "rab", "xab", "rac", "xac",
+    "rbc", "xbc", "tx_ratio", "shift_deg", "sw_a", "sw_b", "sw_c", "tx_ratio_b",
+    "tx_ratio_c",
+  ]
+}
+
+///|
+/// 旧版 19 列支路头（只有单个 `tx_ratio`）。读入端继续接受，逐相变比按标量处理。
+fn legacy_edge_header() -> Array[String] {
+  [
+    "from", "to", "ra", "xa", "rb", "xb", "rc", "xc", "rab", "xab", "rac", "xac",
     "rbc", "xbc", "tx_ratio", "shift_deg", "sw_a", "sw_b", "sw_c",
   ]
 }
@@ -382,15 +392,28 @@ fn parse_node_rows(
 fn parse_edge_rows(
   rows : Array[Array[String]],
 ) -> Result[Array[@json.Json], String] {
-  match check_header(rows, edge_header(), "edges") {
-    Ok(_) => ()
-    Err(e) => return Err(e)
+  if rows.length() == 0 {
+    return Err("csv: missing [edges] section")
+  }
+  let header = rows[0]
+  let cols = if header_matches(header, edge_header()) {
+    edge_header()
+  } else if header_matches(header, legacy_edge_header()) {
+    legacy_edge_header()
+  } else {
+    return Err(
+      "csv: [edges] header must be the 21-column form (" +
+      edge_header().join(",") +
+      ") or the legacy 19-column form (" +
+      legacy_edge_header().join(",") +
+      ")",
+    )
   }
   let out : Array[@json.Json] = []
   for r in 1..<rows.length() {
     let cells = rows[r]
     let label = "edges[" + r.to_string() + "]"
-    match check_row_width(cells, edge_header().length(), "edges", r) {
+    match check_row_width(cells, cols.length(), "edges", r) {
       Ok(_) => ()
       Err(e) => return Err(e)
     }
@@ -420,6 +443,23 @@ fn parse_edge_rows(
       Ok(x) => x
       Err(e) => return Err(e)
     }
+    // 逐相变比（分相独立调压）：两列都存在且非空才启用；旧 19 列头没有这两列。
+    let ratio_b = if 19 < cells.length() {
+      match cell_optional_number(cells, 19, label + ".tx_ratio_b") {
+        Ok(x) => x
+        Err(e) => return Err(e)
+      }
+    } else {
+      None
+    }
+    let ratio_c = if 20 < cells.length() {
+      match cell_optional_number(cells, 20, label + ".tx_ratio_c") {
+        Ok(x) => x
+        Err(e) => return Err(e)
+      }
+    } else {
+      None
+    }
     let shift = match cell_optional_number(cells, 15, label + ".shift_deg") {
       Ok(x) => x
       Err(e) => return Err(e)
@@ -448,6 +488,16 @@ fn parse_edge_rows(
         match shift {
           Some(deg) => tx_obj["shift_deg"] = @json.Json::number(deg)
           None => ()
+        }
+        // 逐相变比写成 3 元数组；只有 b/c 也给了才写，否则保持标量口径。
+        match (ratio_b, ratio_c) {
+          (Some(rb), Some(rc)) =>
+            tx_obj["ratio_phase"] = @json.Json::array([
+              @json.Json::number(ratio),
+              @json.Json::number(rb),
+              @json.Json::number(rc),
+            ])
+          _ => ()
         }
         tx_obj["z"] = z
         obj["tx"] = @json.Json::object(tx_obj)
@@ -687,7 +737,9 @@ pub fn dist_net_to_csv(net : DistNet) -> String {
       z.bc.re().to_string(),
       z.bc.im().to_string(),
       if tx.enabled() {
-        tx.ratio().to_string()
+        // 逐相变比时，单个 tx_ratio 列写 a 相值（CSV 只有一列），b/c 另占两列；
+        // 读回后三相实际生效值由 ratio_phase 决定，标量列只作回退值。
+        tx.ratio_of(0).to_string()
       } else {
         ""
       },
@@ -699,6 +751,15 @@ pub fn dist_net_to_csv(net : DistNet) -> String {
       bool_cell(edge.sw().a()),
       bool_cell(edge.sw().b()),
       bool_cell(edge.sw().c()),
+      // 逐相变比：只有设了逐相值才写 b/c 两列，否则留空走标量口径。
+      match tx.phase_ratio() {
+        None => ""
+        Some(r) => r.b().re().to_string()
+      },
+      match tx.phase_ratio() {
+        None => ""
+        Some(r) => r.c().re().to_string()
+      },
     ]
     out = out + cells.join(",") + "\n"
   }

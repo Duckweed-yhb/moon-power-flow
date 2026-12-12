@@ -299,6 +299,9 @@ pub fn DistNode::delta_branch_power(self : DistNode) -> Phasor {
 /// 口径（标幺值，与全库一致）：
 /// - `ratio` 为副边 / 原边的非额定变比 k，空载时 `V_sec ≈ k · V_pri`；
 ///   k=1 表示额定变比、无变比偏移；
+/// - `phase_ratio` 非 `None` 时逐相覆盖 `ratio`：三台单相调节器各挂一相，
+///   每相 tap 可以不同（IEEE 13 的 reg1/2/3 就是这样）。`None` 表示三相共用
+///   `ratio`，旧行为不变；
 /// - `z` 为归算到副边（下游侧）的漏阻抗 3x3 矩阵；
 /// - `shift_deg` 为组别相移（度，正序 +θ、负序 −θ），0 表示不建模相移；
 /// - 不建励磁支路。
@@ -307,13 +310,20 @@ pub struct TxSpec {
   z : Z3
   enabled : Bool
   shift_deg : Double
+  phase_ratio : Phasor?
 }
 
 ///|
 /// 非变压器支路的占位参数：变比 1、相移 0、阻抗不参与计算。
 pub fn TxSpec::disabled() -> TxSpec {
   let zero = @model.cx(0.0, 0.0)
-  { ratio: 1.0, z: z3_diag(zero, zero, zero), enabled: false, shift_deg: 0.0, }
+  {
+    ratio: 1.0,
+    z: z3_diag(zero, zero, zero),
+    enabled: false,
+    shift_deg: 0.0,
+    phase_ratio: None,
+  }
 }
 
 ///|
@@ -332,7 +342,7 @@ pub fn TxSpec::new(ratio : Double, z : Z3) -> Result[TxSpec, String] {
   if all_zero {
     return Err("transformer leakage impedance must not be all zero")
   }
-  Ok({ ratio, z, enabled: true, shift_deg: 0.0, })
+  Ok({ ratio, z, enabled: true, shift_deg: 0.0, phase_ratio: None, })
 }
 
 ///|
@@ -348,7 +358,53 @@ pub fn TxSpec::with_phase_shift(self : TxSpec, deg : Double) -> TxSpec {
   if deg != deg || deg.abs() > 1.0e308 {
     return self
   }
-  { ratio: self.ratio, z: self.z, enabled: self.enabled, shift_deg: deg, }
+  {
+    ratio: self.ratio,
+    z: self.z,
+    enabled: self.enabled,
+    shift_deg: deg,
+    phase_ratio: self.phase_ratio,
+  }
+}
+
+///|
+/// 逐相变比（三台单相调节器各挂一相）。三个分量都必须是正的有限数，否则
+/// 原值返回（读档容错口径，与 `with_phase_shift` 一致）。
+pub fn TxSpec::with_phase_ratios(self : TxSpec, r : Phasor) -> TxSpec {
+  let ok = fn(z : @model.Cx) -> Bool {
+    let v = z.re()
+    v == v && v > 0.0 && v <= 1.0e308 && z.im() == 0.0
+  }
+  if !(ok(r.a()) && ok(r.b()) && ok(r.c())) {
+    return self
+  }
+  {
+    ratio: self.ratio,
+    z: self.z,
+    enabled: self.enabled,
+    shift_deg: self.shift_deg,
+    phase_ratio: Some(r),
+  }
+}
+
+///|
+/// 逐相变比；`None` 表示三相共用标量 `ratio`。
+pub fn TxSpec::phase_ratio(self : TxSpec) -> Phasor? {
+  self.phase_ratio
+}
+
+///|
+/// 某一相（0=a、1=b、2=c）实际生效的变比：有逐相值时用它，否则用标量。
+pub fn TxSpec::ratio_of(self : TxSpec, phase : Int32) -> Double {
+  match self.phase_ratio {
+    None => self.ratio
+    Some(r) =>
+      match phase {
+        0 => r.a().re()
+        1 => r.b().re()
+        _ => r.c().re()
+      }
+  }
 }
 
 ///|
@@ -440,8 +496,22 @@ pub fn DistEdge::with_ratio(self : DistEdge, ratio : Double) -> DistEdge {
     z: self.tx.z(),
     enabled: true,
     shift_deg: self.tx.phase_shift_deg(),
+    phase_ratio: self.tx.phase_ratio(),
   }
   { from_id: self.from_id, to_id: self.to_id, z: self.z, tx, sw: self.sw, }
+}
+
+///|
+/// 复制支路并替换为逐相变比（分相独立调压时用；同时清掉标量 `ratio` 的主导地位，
+/// 但保留它作为三相回退值）。
+pub fn DistEdge::with_phase_ratios(self : DistEdge, r : Phasor) -> DistEdge {
+  {
+    from_id: self.from_id,
+    to_id: self.to_id,
+    z: self.z,
+    tx: self.tx.with_phase_ratios(r),
+    sw: self.sw,
+  }
 }
 
 ///|

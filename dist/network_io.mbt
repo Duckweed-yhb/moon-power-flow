@@ -42,6 +42,16 @@ pub fn dist_net_to_json(net : DistNet) -> String {
       tx_obj["ratio"] = @json.Json::number(tx.ratio())
       tx_obj["shift_deg"] = @json.Json::number(tx.phase_shift_deg())
       tx_obj["z"] = z3_to_json(tx.z())
+      // 逐相变比（分相独立调压）：只在三不相同（或显式设定）时写，旧档不增噪。
+      match tx.phase_ratio() {
+        None => ()
+        Some(r) =>
+          tx_obj["ratio_phase"] = @json.Json::array([
+            @json.Json::number(r.a().re()),
+            @json.Json::number(r.b().re()),
+            @json.Json::number(r.c().re()),
+          ])
+      }
       obj["tx"] = @json.Json::object(tx_obj)
     } else {
       obj["tx"] = @json.Json::null()
@@ -758,11 +768,55 @@ fn parse_tx(j : @json.Json?, label : String) -> Result[TxSpec, String] {
           if deg.is_nan() || deg.is_inf() {
             return Err(label + ".shift_deg must be a finite number")
           }
-          Ok(tx.with_phase_shift(deg))
+          apply_phase_ratio(tx.with_phase_shift(deg), o, label)
         }
         _ => Err(label + ".shift_deg must be a number")
       }
+    None => apply_phase_ratio(tx, o, label)
+  }
+}
+
+///|
+/// 读可选的逐相变比 `ratio_phase: [a, b, c]`。缺键保留标量口径。
+fn apply_phase_ratio(
+  tx : TxSpec,
+  o : Map[String, @json.Json],
+  label : String,
+) -> Result[TxSpec, String] {
+  match o.get("ratio_phase") {
     None => Ok(tx)
+    Some(v) =>
+      match v {
+        @json.Json::Array(a) => {
+          if a.length() != 3 {
+            return Err(label + ".ratio_phase must have exactly 3 entries")
+          }
+          let vals : Array[Double] = []
+          for i in 0..<3 {
+            match a[i] {
+              @json.Json::Number(x, ..) => {
+                if x.is_nan() || x.is_inf() || x <= 0.0 {
+                  return Err(
+                    label + ".ratio_phase must be positive finite numbers",
+                  )
+                }
+                vals.push(x)
+              }
+              _ => return Err(label + ".ratio_phase entries must be numbers")
+            }
+          }
+          Ok(
+            tx.with_phase_ratios(
+              phasor(
+                @model.cx(vals[0], 0.0),
+                @model.cx(vals[1], 0.0),
+                @model.cx(vals[2], 0.0),
+              ),
+            ),
+          )
+        }
+        _ => Err(label + ".ratio_phase must be an array")
+      }
   }
 }
 

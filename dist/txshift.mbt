@@ -49,7 +49,13 @@ pub fn sequence_rotate(x : Phasor, deg : Double) -> Phasor {
 /// 与 `tx_primary_current` 配对使用，二者都作用在同一个旋转算子上，
 /// 所以 `V_pri·conj(I_pri) = V_sec·conj(I_sec)`。
 pub fn tx_secondary_voltage(tx : TxSpec, v_pri : Phasor) -> Phasor {
-  sequence_rotate(v_pri, tx.phase_shift_deg()).scale(tx.ratio())
+  let rotated = sequence_rotate(v_pri, tx.phase_shift_deg())
+  match tx.phase_ratio() {
+    None => rotated.scale(tx.ratio())
+    // 逐相变比：三台单相调节器各挂一相，每相自己的 k。与标量路径同源，
+    // 只是把「三相同一个 k」换成「每相一个 k」。
+    Some(r) => phasor_mul(rotated, r)
+  }
 }
 
 ///|
@@ -59,5 +65,9 @@ pub fn tx_secondary_voltage(tx : TxSpec, v_pri : Phasor) -> Phasor {
 /// `V_sec·conj(I_sec) = k·e^{jθ}V_pri·conj(k·e^{-jθ}I_pri) = V_pri·conj(I_pri)`，
 /// 负序同理。两边同向旋转会让复功率差一个相角，根注入对不上「负荷 + 损耗」。
 pub fn tx_primary_current(tx : TxSpec, i_sec : Phasor) -> Phasor {
-  sequence_rotate(i_sec, -tx.phase_shift_deg()).scale(tx.ratio())
+  let rotated = sequence_rotate(i_sec, -tx.phase_shift_deg())
+  match tx.phase_ratio() {
+    None => rotated.scale(tx.ratio())
+    Some(r) => phasor_mul(rotated, r)
+  }
 }

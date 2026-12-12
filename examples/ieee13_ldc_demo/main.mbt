@@ -1,34 +1,38 @@
 ///|
-/// LDC 闭环调压前后对照（IEEE 13 固定档位调压器剖面）。
+/// LDC 分相闭环调压前后对照（IEEE 13 固定档位调压器剖面）。
 ///
-/// 这不是外部对照：两侧都是本库自己解，做的是**受控前后比较**——同一拓扑、
-/// 同一负荷，只让 LDC 闭环改分接头，看节点电压怎么动。
+/// 三台单相调节器各挂一相，档位**分别**演进（`run_ldc_phases`），量测基准全部来自
+/// `ieee13_primary_zone()`（4.16 kV / 5000 kVA），PT/CT 折算不再由本示例自带常数。
 ///
-/// 两组参数各跑一次，说明「分接头动作本身」与「补偿量」是两件事：
-///   `ledger`  台账参数 R=3 X=9 Ω（`IEEE13-official.dss` 第 44–46 行）
-///   `no-comp` 同一组 PT/CT 与目标/死区，但补偿阻抗取 0（纯电压闭环）
+/// 这不是外部对照：前后两侧都是本库自己解，做的是受控前后比较——同一拓扑、同一
+/// 负荷，只让闭环改分接头，看节点电压怎么动。与 OpenDSS RegControl 的同口径比较由
+/// `scripts/check_ieee13_regcontrol_opendss.py` 承担。
+///
+/// 两组参数各跑一次，把「补偿量」与「分接头动作」分开看：
+///   `ledger`  台账参数 R=3 X=9 V（`IEEE13-official.dss` 第 44–46 行）
+///   `no-comp` 同一组 PT/CT 与目标/死区，补偿压降取 0（纯电压闭环）
 ///
 /// 输出（供人读，也供脚本抓）：
-///   `ldc <tag> step=<> final_tap=<> reached_band=<> sweeps=<> moves=<> stopped=<>`
-///   `trace <tag> <tap> <补偿点电压 二次侧 V>`
+///   `ldc <tag> taps=<a>,<b>,<c> in_band=<a|b|c> sweeps=<n> moves=<n>`
+///   `trace <tag> <step> <taps> <|Vcomp| a,b,c>`
 ///   `v <tag> <bus> <|Va|> <|Vb|> <|Vc|>`       该组停位后的电压
-///   `delta <tag> <bus> <dVa> <dVb> <dVc>`     停位后减调档前（p.u.）
-///   `delta_kv <tag> <bus> <dVa> <dVb> <dVc>`  同上，按 4.16/√3 kV 读成 kV LN
+///   `delta <tag> <bus> <dVa> <dVb> <dVc>`      停位后减调档前（p.u.）
+///   `delta_kv <tag> <bus> <dVa> <dVb> <dVc>`   同上，按 4.16/√3 kV 读成 kV LN
 ///
-/// 每档变比增量 `step` 由调用方给出：台账 `RegControl` 行没有列步进（OpenDSS
-/// 默认 32 档 ±10%），这里取 0.00625（5/8% 一档）并在输出里写明，不当成官方参数。
+/// 每档变比增量 `step` 由调用方给出：台账 `RegControl` 行没有列步进，这里取
+/// 0.00625（5/8% 一档，OpenDSS `NumTaps=32` 默认），输出里写明，不当成官方参数。
 fn main {
   let step = 0.00625
   let net = @dist.case_ieee13_reg_profile(1.0)
   let topo = @dist.build_topology(net).unwrap()
-  let before = @dist.sweep(net, topo, 1.0e-12, 200).unwrap()
+  let base = @dist.sweep(net, topo, 1.0e-12, 200).unwrap()
   let names = [
     "650", "rg60", "632", "670", "671", "680", "633", "645", "646", "692", "675",
     "684", "611", "652",
   ]
   let zone = @dist.ieee13_primary_zone()
   let kv_ln = zone.phase_voltage_kv()
-  for i, voltage in before.voltages() {
+  for i, voltage in base.voltages() {
     println(
       "base " +
       names[i] +
@@ -51,38 +55,51 @@ fn main {
   ]
   for pair in cases {
     let tag = pair.0
-    let compensator = pair.1
-    // 调节器二次侧额定相电压 2.4 kV，每相容量基准 1666.7 kVA（5 MVA 三相）。
+    let comp = pair.1
+    let comps : Array[@dist.LdcCompensator] = [comp, comp, comp]
     let run = match
-      @dist.run_ldc(
-        net, topo, compensator, 1, step, 2400.0, 1666.6666666666665, 1.0e-12, 200,
-        16,
-      ) {
+      @dist.run_ldc_phases(net, topo, comps, 1, step, zone, 1.0e-12, 200, 16) {
       Ok(r) => r
       Err(e) => {
         println("ldc " + tag + " failed: " + e.describe())
         continue
       }
     }
+    let (ta, tb, tc) = run.taps()
+    let (va, vb, vc) = run.v_comp()
+    let band = run.in_band()
     println(
       "ldc " +
       tag +
-      " step=" +
-      step.to_string() +
-      " final_tap=" +
-      run.compensator().tap().to_string() +
-      " reached_band=" +
-      run.reached_band().to_string() +
+      " taps=" +
+      ta.to_string() +
+      "," +
+      tb.to_string() +
+      "," +
+      tc.to_string() +
+      " in_band=" +
+      flag(band[0]) +
+      "|" +
+      flag(band[1]) +
+      "|" +
+      flag(band[2]) +
       " sweeps=" +
       run.sweep_count().to_string() +
       " moves=" +
-      run.moves_count().to_string() +
-      " stopped=" +
-      run.stopped().describe(),
+      run.moves_count().to_string(),
     )
-    for m in run.moves() {
-      println("trace " + tag + " " + m.0.to_string() + " " + m.1.to_string())
-    }
+    println(
+      "trace " +
+      tag +
+      " step=" +
+      step.to_string() +
+      " v_comp=" +
+      va.to_string() +
+      "," +
+      vb.to_string() +
+      "," +
+      vc.to_string(),
+    )
     let after = run.result()
     for i in 0..<names.length() {
       println(
@@ -97,11 +114,11 @@ fn main {
         " " +
         @model.cx_abs(after.voltages()[i].c()).to_string(),
       )
-      let b = before.voltages()[i]
-      let a = after.voltages()[i]
-      let da = @model.cx_abs(a.a()) - @model.cx_abs(b.a())
-      let db = @model.cx_abs(a.b()) - @model.cx_abs(b.b())
-      let dc = @model.cx_abs(a.c()) - @model.cx_abs(b.c())
+      let before = base.voltages()[i]
+      let now = after.voltages()[i]
+      let da = @model.cx_abs(now.a()) - @model.cx_abs(before.a())
+      let db = @model.cx_abs(now.b()) - @model.cx_abs(before.b())
+      let dc = @model.cx_abs(now.c()) - @model.cx_abs(before.c())
       println(
         "delta " +
         tag +
@@ -127,5 +144,14 @@ fn main {
         (dc * kv_ln).to_string(),
       )
     }
+  }
+}
+
+///|
+fn flag(b : Bool) -> String {
+  if b {
+    "in"
+  } else {
+    "out"
   }
 }

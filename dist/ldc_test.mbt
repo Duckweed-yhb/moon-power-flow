@@ -137,19 +137,31 @@ test "tap movement is clamped to the limits" {
 }
 
 ///|
-/// PT/CT 基准折算：额定相电压 2400 V、每相基准 1666.7 kVA。
+/// 基准折算：电压从 `ZoneBase` 的相电压基准取（4.16 kV 线电压 → 2401.78 V LN），
+/// 电流取「相对 CT 一次额定的标尺值」：I_pu × I_base / CTPrim。
+/// 这里同时锁住「zone 形式 = 原始形式」——两条路径必须逐位相同，否则就有两套基准。
 test "pt and ct scaling follow the primary base" {
   let c = match @dist.LdcCompensator::ieee13_regulator(0) {
     Ok(x) => x
     Err(e) => fail(e)
   }
-  // 1.0 pu 一次相电压 2400 V → PT 二次 120 V
-  let pt_v = c.pt_voltage(@model.cx(1.0, 0.0), 2400.0)
-  assert_true(ldc_near(@model.cx_abs(pt_v), 120.0, 1.0e-9))
-  // 1.0 pu 一次电流 → I_base ≈ 694.46 A，CT 二次 ≈ 4.960 A
-  let ct_i = c.ct_current(@model.cx(1.0, 0.0), 1666.7, 2400.0)
-  let i_base = 1666.7 * 1000.0 / 2400.0 / 140.0
-  assert_true(ldc_near(@model.cx_abs(ct_i), i_base, 1.0e-9))
+  let zone = @dist.ieee13_primary_zone()
+  // 1.0 pu 相电压 → PT 二次 = (4.16/√3 kV)/20
+  let v_ln = zone.phase_voltage_kv() * 1000.0
+  let pt_v = c.pt_voltage_zone(@model.cx(1.0, 0.0), zone)
+  assert_true(ldc_near(@model.cx_abs(pt_v), v_ln / 20.0, 1.0e-9))
+  assert_true(ldc_near(@model.cx_abs(pt_v), 120.0889, 1.0e-3))
+  // zone 形式与原始形式同源
+  let raw = c.pt_voltage(@model.cx(1.0, 0.0), v_ln)
+  assert_true(ldc_near(@model.cx_abs(pt_v), @model.cx_abs(raw), 0.0))
+  // 1.0 pu 电流 → I_base / CTPrim = 693.9/700
+  let ct_i = c.ct_current_zone(@model.cx(1.0, 0.0), zone)
+  assert_true(
+    ldc_near(@model.cx_abs(ct_i), zone.current_base_a() / 700.0, 1.0e-12),
+  )
+  assert_true(ldc_near(@model.cx_abs(ct_i), 0.9913, 1.0e-4))
+  // 同一组基准下，CT 变比 140 仍可读，但不再参与补偿折算（R/X 是伏特）
+  assert_eq(c.ct_ratio(), 140.0)
 }
 
 ///|
@@ -163,7 +175,7 @@ test "compensation drop subtracts from the PT voltage" {
   let v_pu = @model.cx(1.020833333333, 0.0) // PT 二次 ≈ 122.5 V
   let i_pu = @model.cx(0.6, -0.2)
   let pt_v = c.pt_voltage(v_pu, 2400.0)
-  let ct_i = c.ct_current(i_pu, 1666.7, 2400.0)
+  let ct_i = c.ct_current_pu(i_pu, 694.44)
   let comp = c.compensated(pt_v, ct_i)
   // 有补偿阻抗时，补偿点模长低于 PT 侧模长
   assert_true(@model.cx_abs(comp) < @model.cx_abs(pt_v) - 1.0e-9)
@@ -192,7 +204,7 @@ test "compensation impedance flips the action direction" {
     Ok(x) => x
     Err(e) => fail(e)
   }
-  let off = zero.evaluate(v_pu, i_pu, 2400.0, 1666.7)
+  let off = zero.evaluate(v_pu, i_pu, 2400.0, 694.44)
   match off.2 {
     @dist.InBand => ()
     s => fail("zero compensation should be in band, got " + s.describe())
@@ -201,7 +213,7 @@ test "compensation impedance flips the action direction" {
     Ok(x) => x
     Err(e) => fail(e)
   }
-  let on = ldc.evaluate(v_pu, i_pu, 2400.0, 1666.7)
+  let on = ldc.evaluate(v_pu, i_pu, 2400.0, 694.44)
   assert_true(on.1 < 121.0)
   match on.2 {
     @dist.RaiseTap => ()
@@ -218,7 +230,7 @@ test "evaluate returns phasor magnitude and status" {
   }
   let v_pu = @model.cx(1.0, 0.0)
   let i_pu = @model.cx(0.0, 0.0)
-  let (v_comp, mag, status) = c.evaluate(v_pu, i_pu, 2400.0, 1666.7)
+  let (v_comp, mag, status) = c.evaluate(v_pu, i_pu, 2400.0, 694.44)
   assert_true(ldc_near(mag, 120.0, 1.0e-9))
   assert_true(ldc_near(v_comp.re(), 120.0, 1.0e-9))
   match status {

@@ -316,3 +316,63 @@ test "legacy seven column node header still parses" {
     assert_true(d.a().re() == 0.0 && d.a().im() == 0.0)
   }
 }
+
+///|
+/// 逐相变比的 JSON / CSV 往返：分相独立调压后，变压器三相可能停在不同的变比上，
+/// 导出再导入不能把它压回一个标量。两个通道都断言逐字段相等。
+test "per-phase transformer ratios survive json and csv round trips" {
+  let z = @model.cx(0.01, 0.02)
+  let z3 = @dist.z3_diag(z, z, z)
+  let tx = match @dist.TxSpec::new(1.0, z3) {
+    Ok(t) => t
+    Err(e) => fail(e)
+  }
+  let ratios = @dist.phasor(
+    @model.cx(1.02, 0.0),
+    @model.cx(1.04, 0.0),
+    @model.cx(1.01, 0.0),
+  )
+  let net = @dist.DistNet::make(
+    [
+      @dist.DistNode::make(1, @dist.Phasor::zero()),
+      @dist.DistNode::make(2, @dist.Phasor::uniform(@model.cx(0.1, 0.03))),
+    ],
+    [@dist.DistEdge::make_tx(1, 2, tx).with_phase_ratios(ratios)],
+    1,
+    @dist.Phasor::balanced(1.0, 0.0),
+  )
+
+  let json = @dist.dist_net_to_json(net)
+  assert_true(json.contains("ratio_phase"))
+  let from_json = match @dist.dist_net_from_json(json) {
+    Ok(n) => n
+    Err(e) => fail("json with ratio_phase must parse: " + e)
+  }
+  let csv = @dist.dist_net_to_csv(net)
+  assert_true(csv.contains("tx_ratio_b,tx_ratio_c"))
+  let from_csv = match @dist.dist_net_from_csv(csv) {
+    Ok(n) => n
+    Err(e) => fail("csv with tx_ratio_b/c must parse: " + e)
+  }
+  for back in [from_json, from_csv] {
+    match back.edge_at(0).tx().phase_ratio() {
+      Some(r) => {
+        assert_eq(r.a().re(), 1.02)
+        assert_eq(r.b().re(), 1.04)
+        assert_eq(r.c().re(), 1.01)
+      }
+      None => fail("per-phase ratios were dropped on the round trip")
+    }
+  }
+  // 标量口径的旧档/旧 CSV 仍然只有 ratio，没有逐相键。
+  let scalar = @dist.DistNet::make(
+    [
+      @dist.DistNode::make(1, @dist.Phasor::zero()),
+      @dist.DistNode::make(2, @dist.Phasor::uniform(@model.cx(0.1, 0.03))),
+    ],
+    [@dist.DistEdge::make_tx(1, 2, tx)],
+    1,
+    @dist.Phasor::balanced(1.0, 0.0),
+  )
+  assert_true(!@dist.dist_net_to_json(scalar).contains("ratio_phase"))
+}

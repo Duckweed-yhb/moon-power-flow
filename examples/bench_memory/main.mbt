@@ -12,8 +12,13 @@
 ///   退出，对应单次峰值 RSS 口径；`repeats > 1` 在同一进程内对同一网架重复求解
 ///   N 次，让短寿命的小网架进程活到宿主采样窗口内，此时宿主采到的是重复求解
 ///   后的稳态驻留 RSS，**不是单次峰值**，单列口径，见 §4.2 末档说明。
+/// - 存活窗口：第三个可选参数 `hold_ms`（默 0）。求解完成后在进程内自旋到指定
+///   毫秒数再退出，让宿主侧的紧循环采样能拿到样本。自旋期间**不分配**，所以
+///   采到的峰值仍然是单次求解期的峰值，不会把窗口长度混进内存数字。这是为了
+///   修「repeats=1 时 samples=0」那条未测项，不是新口径。
 ///
 /// 运行：`moon run examples/bench_memory --target native -- 1000`
+/// 单次峰值采样：`moon run examples/bench_memory --target native -- 1000 1 500`
 /// 稳态驻留采样：`moon run examples/bench_memory --target native -- 4 5000`
 fn build_chain(n : Int32) -> @dist.DistNet {
   let segments = (n - 1).to_double()
@@ -61,10 +66,24 @@ fn parse_repeats(args : Array[String]) -> Int32 {
 }
 
 ///|
+/// 存活窗口（毫秒）：第三个可选参数，缺省 0 即求解完立即退出。
+fn parse_hold_ms(args : Array[String]) -> Int32 {
+  if args.length() < 4 {
+    return 0
+  }
+  let parsed = @string.parse_int(args[3]) catch { _ => 0 }
+  if parsed < 0 {
+    return 0
+  }
+  parsed
+}
+
+///|
 fn main raise {
   let args = @env.args()
   let n = parse_node_count(args)
   let repeats = parse_repeats(args)
+  let hold_ms = parse_hold_ms(args)
   let net = build_chain(n)
   let t0 = @env.now()
   let mut last = match @dist.solve_validated(net, 1.0e-9, 2000) {
@@ -81,6 +100,12 @@ fn main raise {
   }
   let t1 = @env.now()
   let elapsed_ms = (t1 - t0).to_double()
+  // 存活窗口：自旋到 hold_ms（不分配，不改变峰值口径）。
+  if hold_ms > 0 {
+    while (@env.now() - t1).to_double() < hold_ms.to_double() {
+      ()
+    }
+  }
   println(
     n.to_string() +
     "\t" +

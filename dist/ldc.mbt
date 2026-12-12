@@ -11,9 +11,16 @@
 // OLTC 驱动骨架承担；把 LDC 判据接进真实 IEEE 13 剖面还缺物理基准声明与
 // 分相调节器电流映射，见 `docs/ROADMAP.md` 调压器条目。
 //
-// 口径：补偿器 R/X、目标电压 VReg、死区 Band 都在 PT/CT 二次侧（120 V / 5 A
-// 基准）录入；电压 / 电流折算所需的一次侧额定电压与相容量基准由调用方按实际
-// 剖面传入，本层不假定全网只有一组基准。
+// 口径：补偿器 R/X 是**二次侧伏特**（OpenDSS RegControl 里 R/X 的单位就是伏特，
+// 不是欧姆），目标电压 VReg 与死区 Band 也在 PT/CT 二次侧；电压折算的一次侧
+// 额定相电压与电流基准由 `ZoneBase` 提供（`pt_voltage_zone` / `ct_current_zone`），
+// 本层不再自带一套 kVA→A 的换算，避免两处基准各自漂移。
+//
+// 电流口径（2026-12-12 以 OpenDSS 实测校准后修正）：参与补偿的电流是
+// **相对 CT 一次额定值的标尺值**（I_pu_net × I_base / CTPrim），不是「二次侧安培」。
+// 旧口径把二次安培直接乘欧姆，对 reg1 的 592 A 会算出 40 V 压降，而 OpenDSS
+// 自己在该工况下停在 +9 档，补偿压降只有 8 V 量级（实测见 `docs/VERIFICATION.md`
+// §3.6）。量纲上也只有「伏特 × 标尺值」才成立。
 
 ///|
 /// 一次 LDC 判据的结果。`AtUpperLimit` / `AtLowerLimit` 表示方向上还想调，
@@ -196,18 +203,53 @@ pub fn LdcCompensator::pt_voltage(
 }
 
 ///|
-/// 一次侧相电流标幺值 → CT 二次侧电流相量（安培）。
-/// `s_phase_base_kva` 为每相容量基准（kVA），`v_nom_ln` 为一次侧额定相电压
-/// （伏特，LN）；一次侧基准电流 `I_base = S_base·1000 / V_nom`，再除以 CT 变比。
-pub fn LdcCompensator::ct_current(
+/// 一次侧相电流标幺值 → **相对 CT 一次额定值的标尺值**（无量纲）。
+/// `i_base_a` 是网络该电压区的相电流基准（A），CTPrim 是 CT 一次额定电流（A）：
+/// 一次侧电流 A = I_pu × i_base_a，除以 CTPrim 即 OpenDSS 补偿器用的标尺值。
+///
+/// 例：IEEE 13 reg1，I_base = 694.44 A、CTPrim = 700 A，I_pu = 0.853 → 0.846。
+pub fn LdcCompensator::ct_current_pu(
   self : LdcCompensator,
   i_pu : @model.Cx,
-  s_phase_base_kva : Double,
-  v_nom_ln : Double,
+  i_base_a : Double,
 ) -> @model.Cx {
-  let i_base_a = s_phase_base_kva * 1000.0 / v_nom_ln
-  let i_sec = i_base_a / self.ct_ratio()
-  @model.cx_scale(i_pu, i_sec)
+  @model.cx_scale(i_pu, i_base_a / self.ct_prim)
+}
+
+///|
+/// 一次侧相电压标幺值 → PT 二次侧相电压（伏特），基准全部来自 `zone`（线电压
+/// 与三相容量基准同源），不再由调用方另传两个数。
+pub fn LdcCompensator::pt_voltage_zone(
+  self : LdcCompensator,
+  v_pu : @model.Cx,
+  zone : ZoneBase,
+) -> @model.Cx {
+  self.pt_voltage(v_pu, zone.phase_voltage_kv() * 1000.0)
+}
+
+///|
+/// 一次侧相电流标幺值 → CT 标尺值，电流基准来自 `zone.current_base_a()`。
+pub fn LdcCompensator::ct_current_zone(
+  self : LdcCompensator,
+  i_pu : @model.Cx,
+  zone : ZoneBase,
+) -> @model.Cx {
+  self.ct_current_pu(i_pu, zone.current_base_a())
+}
+
+///|
+/// 按电压区基准折算的一拍：`V_comp = V_pt − I_pu·(R + jX)`，R/X 为伏特。
+pub fn LdcCompensator::evaluate_zone(
+  self : LdcCompensator,
+  v_pu : @model.Cx,
+  i_pu : @model.Cx,
+  zone : ZoneBase,
+) -> (@model.Cx, Double, LdcStatus) {
+  let pt_v = self.pt_voltage_zone(v_pu, zone)
+  let ct_i = self.ct_current_zone(i_pu, zone)
+  let v_comp = self.compensated(pt_v, ct_i)
+  let mag = @model.cx_abs(v_comp)
+  (v_comp, mag, self.status(mag))
 }
 
 ///|
@@ -258,17 +300,20 @@ pub fn LdcCompensator::lower_tap(self : LdcCompensator) -> LdcCompensator {
 }
 
 ///|
-/// 一拍完整折算：一次侧电压 / 电流标幺值 → 补偿点电压相量、模长与判据状态。
-/// 返回 `(V_comp 相量, |V_comp|, 状态)`。
+/// 一拍完整折算（原始形式）：一次侧电压 / 电流标幺值 → 补偿点电压相量、模长与
+/// 判据状态。`v_nom_ln` 为一次侧额定相电压（V，LN），`i_base_a` 为该区相电流
+/// 基准（A）。返回 `(V_comp 相量, |V_comp|, 状态)`。
+///
+/// 新代码优先用 `evaluate_zone`：基准从同一个 `ZoneBase` 取，不会两处漂移。
 pub fn LdcCompensator::evaluate(
   self : LdcCompensator,
   v_pu : @model.Cx,
   i_pu : @model.Cx,
   v_nom_ln : Double,
-  s_phase_base_kva : Double,
+  i_base_a : Double,
 ) -> (@model.Cx, Double, LdcStatus) {
   let pt_v = self.pt_voltage(v_pu, v_nom_ln)
-  let ct_i = self.ct_current(i_pu, s_phase_base_kva, v_nom_ln)
+  let ct_i = self.ct_current_pu(i_pu, i_base_a)
   let v_comp = self.compensated(pt_v, ct_i)
   let mag = @model.cx_abs(v_comp)
   (v_comp, mag, self.status(mag))

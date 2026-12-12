@@ -66,6 +66,10 @@ jobs:
       # （增量只有 1.8e-5 p.u.），增量才有一阶分辨力。
       - name: Compare IEEE 13 line charging (increment) with OpenDSS
         run: python3 scripts/check_ieee13_charging_opendss.py
+      # 第五组对照：OpenDSS 挂 RegControl 的停位 vs 本库分相闭环停位。
+      # 脚本会显式设 controlmode=static：台账里的 `controlmode=on` 在本构建被静默拒绝。
+      - name: Compare IEEE 13 LDC stop position with OpenDSS RegControl
+        run: python3 scripts/check_ieee13_regcontrol_opendss.py
       # pandapower 不是验收门禁，是「归因仍成立」的回归门禁：脚本输出固定带
       # KNOWN-DIFFERENCE，只有残差越出文档化上界（2e-2 p.u. / 0.6°）才退出 1。
       - name: Attribute the pandapower gap (known difference, not a pass)

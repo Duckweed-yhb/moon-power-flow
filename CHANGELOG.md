@@ -6,9 +6,21 @@
 
 ### 新增
 
-- CSV 网络导出 `dist_net_to_csv(net)`：`[nodes]` 节按 19 列写出星形负荷、三相对地
-  并联导纳与三角支路功率，支路节写 3x3 阻抗 / 变压器变比 / 逐相开关。与
-  `dist_net_from_csv` 互逆；旧 7 列表头继续可用，缺列按零读入。
+- 分相独立调压：`TxSpec` 增加可选逐相变比（`with_phase_ratios` / `ratio_of`），
+  `tx_secondary_voltage` / `tx_primary_current` 逐相生效，`DistEdge::with_phase_ratios`
+  供控制层使用；JSON 写 `tx.ratio_phase`，CSV 的 `[edges]` 增 `tx_ratio_b` /
+  `tx_ratio_c` 两列（21 列，旧 19 列继续可读），往返逐字段相等。
+- `run_ldc_phases`：三台单相调节器各挂一相、档位分别演进；`LdcRunPhases` 给出逐相
+  停位、逐相入带、逐相动作次数与逐轮轨迹。`run_ldc` 保留为「三相同一初始档位」的
+  特例。
+- `LdcCompensator::pt_voltage_zone` / `ct_current_zone` / `evaluate_zone`：PT/CT
+  折算基准改由 `ZoneBase` 单点提供；`run_ldc*` 的入参由两个裸数换成 `ZoneBase`。
+- `scripts/check_ieee13_regcontrol_opendss.py`：第五组对照（OpenDSS RegControl
+  停位 vs 本库分相闭环停位），纳入 CI examples job。
+- `examples/bench_memory` 新增 `hold_ms` 参数、`scripts/bench_memory_rss.ps1` 新增
+  `-HoldMs`：单次求解后自旋指定毫秒，让宿主采样拿到样本；单次峰值 RSS 从「未测」
+  变成实测（§4.2.1）。
+
 - `dist/provenance.mbt`：`Provenance` 记录基准数据来源、每个电压区基准（含派生的
   相电压 / 阻抗 / 电流基准）与每台变压器铭牌出处；`power_flow_result_to_json_traced`
   把 provenance 写进结果 JSON，`prov` 为空、来源为空或没有声明任何电压区基准时返回
@@ -24,6 +36,14 @@
 
 ### 变更
 
+- **CT 折算口径**：参与 LDC 补偿的电流改为「相对 CT 一次额定值的标尺值」，补偿阻抗
+  R/X 按**伏特**解释（与 OpenDSS RegControl 一致）。旧口径把二次安培直接乘欧姆，
+  对 reg1 的 592 A 算出 40 V 降，导致台账参数下 16 次动作顶到 +16 档也进不了带；
+  修正后同工况只需约 8 V，三相分别停在 +8 / +5 / +7 并全部入带（9 次求解）。
+- 台账 `cases/ieee13/IEEE13-official.dss` 的 `controlmode=on` 在本机 opendssdirect
+  0.9.4 下被静默拒绝（`Solution.ControlMode()` 回读 -1，调节器不动）；对照脚本显式
+  改 `static` 并在回读不为 0 时失败。`dump_ieee13_official.py` 的快照即在此状态下
+  取得，快照里三台 tap=0 不代表控制器判定过在带内。
 - `scripts/check_ieee13_pandapower.py` 口径对齐：线路正序 / 零序自阻抗改由 3x3 相
   阻抗矩阵推导（`z1 = (ΣZ_ii − ΣZ_ij)/3`、`z0 = (ΣZ_ii + 2ΣZ_ij)/3`），不再把相自
   阻抗当正序阻抗。残差从 `7.828e-2` 降到 `1.236e-2 p.u.`。仍超 OpenDSS 容差，脚本
@@ -31,13 +51,17 @@
   纳入 CI examples job。
 - 网络节点 CSV 表头由 7 列扩到 19 列（新增 `ga..bc` 与 `dab_p..dca_q`），旧表头
   继续接受。
-- 测试计数 215 → 226（四后端本机各 226/226）。
+- 测试计数 226 → 230（四后端本机各 230/230）。
 
 ### 文档
 
-- `docs/VERIFICATION.md` 新增 §3.1.3（线路对地电容与逐绕组漏阻抗差异）与 §3.5
-  （LDC 调压前后对照），重写 §3.2 / §6.2 的 pandapower 口径与归因；§6.1 撤销
-  「绕组间漏阻抗差异不建模」这条缺口，并把并联电容 / 三角负荷的 CSV 往返标记完成。
+- `docs/VERIFICATION.md` 新增 §3.1.3（线路对地电容与逐绕组漏阻抗差异），重写
+  §3.2 / §6.2 的 pandapower 口径与归因；§6.1 撤销「绕组间漏阻抗差异不建模」这条
+  缺口，并把并联电容 / 三角负荷的 CSV 往返标记完成。
+- `docs/VERIFICATION.md` §3.5 改为分相闭环实测，新增 §3.6（第五组对照）；§4.2.1
+  单次峰值 RSS 补实测表；§5 增加停位容差行；§6 / §6.1 更新未执行项与调压器行。
+- `docs/ROADMAP.md` 关闭调压器四项阻塞，单次峰值 RSS 转「已完成」，新增 tag 与
+  Release 对齐条目（五个 tag 只在本地，未执行原因写明）。
 - `cases/ieee13/README.md` 补两组变体剖面的边界与实测。
 
 ## [0.3.0] - 2026-12-09
