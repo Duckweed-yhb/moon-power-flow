@@ -70,6 +70,12 @@ jobs:
       # 脚本会显式设 controlmode=static：台账里的 `controlmode=on` 在本构建被静默拒绝。
       - name: Compare IEEE 13 LDC stop position with OpenDSS RegControl
         run: python3 scripts/check_ieee13_regcontrol_opendss.py
+      # 从停位反推 RegControl 的补偿标尺（CTRating 在本构建未暴露，不假装读到）
+      - name: Derive the RegControl compensation scale from the stop position
+        run: python3 scripts/derive_regcontrol_ct_scale.py
+      # IEEE 33 节点平衡算例：与 pandapower 的同一份解逐母线比对
+      - name: Compare IEEE 33-bus feeder with pandapower
+        run: python3 scripts/check_ieee33_pandapower.py
       # pandapower 不是验收门禁，是「归因仍成立」的回归门禁：脚本输出固定带
       # KNOWN-DIFFERENCE，只有残差越出文档化上界（2e-2 p.u. / 0.6°）才退出 1。
       - name: Attribute the pandapower gap (known difference, not a pass)

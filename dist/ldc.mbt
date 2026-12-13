@@ -47,6 +47,10 @@ pub fn LdcStatus::describe(self : LdcStatus) -> String {
 ///|
 /// LDC 线路压降补偿器：PT/CT 变比、二次侧补偿阻抗 R+jX、目标电压与死区、
 /// 档位上下限与当前档位。
+///
+/// 双向：`v_reg` / `band` 是**正向**（功率由电源流向负荷）的目标与死区；
+/// `v_reg_rev` / `band_rev` 是**反向**（功率倒送）的一组，缺省与正向相同。
+/// 方向由调用方从调节器支路的复功率符号判定（`power_flows_reverse`）。
 pub struct LdcCompensator {
   pt_ratio : Double
   ct_prim : Double
@@ -55,6 +59,8 @@ pub struct LdcCompensator {
   x_sec : Double
   v_reg : Double
   band : Double
+  v_reg_rev : Double
+  band_rev : Double
   tap : Int32
   tap_min : Int32
   tap_max : Int32
@@ -105,10 +111,48 @@ pub fn LdcCompensator::new(
     x_sec,
     v_reg,
     band,
+    v_reg_rev: v_reg,
+    band_rev: band,
     tap,
     tap_min,
     tap_max,
   })
+}
+
+///|
+/// 设置反向（功率倒送）时的目标电压与死区。两个数必须为正 / 非负有限数，
+/// 不满足返回结构化错误。
+pub fn LdcCompensator::with_reverse(
+  self : LdcCompensator,
+  v_reg_rev : Double,
+  band_rev : Double,
+) -> Result[LdcCompensator, String] {
+  if v_reg_rev != v_reg_rev || v_reg_rev <= 0.0 || v_reg_rev > 1.0e308 {
+    return Err("reverse target voltage must be a positive finite number")
+  }
+  if band_rev != band_rev || band_rev < 0.0 || band_rev > 1.0e308 {
+    return Err("reverse band must be a non-negative finite number")
+  }
+  Ok({ ..self, v_reg_rev, band_rev, })
+}
+
+///|
+/// 反向目标电压（二次侧伏特）。
+pub fn LdcCompensator::v_reg_reverse(self : LdcCompensator) -> Double {
+  self.v_reg_rev
+}
+
+///|
+/// 反向死区总宽（二次侧伏特）。
+pub fn LdcCompensator::band_reverse(self : LdcCompensator) -> Double {
+  self.band_rev
+}
+
+///|
+/// 由调节器支路的复功率判定功率是否倒送：`S = V·conj(I)` 的实部为负即反向。
+/// 电压 / 电流取同一个参考侧即可（两侧只差一个正变比，不改变符号）。
+pub fn power_flows_reverse(v : @model.Cx, i : @model.Cx) -> Bool {
+  @model.cx_mul(v, @model.cx_conj(i)).re() < 0.0
 }
 
 ///|
@@ -239,17 +283,31 @@ pub fn LdcCompensator::ct_current_zone(
 
 ///|
 /// 按电压区基准折算的一拍：`V_comp = V_pt − I_pu·(R + jX)`，R/X 为伏特。
+///
+/// `reverse` 为真时用反向目标 / 死区判据（功率倒送工况）。
+pub fn LdcCompensator::evaluate_zone_dir(
+  self : LdcCompensator,
+  v_pu : @model.Cx,
+  i_pu : @model.Cx,
+  zone : ZoneBase,
+  reverse : Bool,
+) -> (@model.Cx, Double, LdcStatus) {
+  let pt_v = self.pt_voltage_zone(v_pu, zone)
+  let ct_i = self.ct_current_zone(i_pu, zone)
+  let v_comp = self.compensated(pt_v, ct_i)
+  let mag = @model.cx_abs(v_comp)
+  (v_comp, mag, self.status_dir(mag, reverse))
+}
+
+///|
+/// 按电压区基准折算的一拍（正向口径）。
 pub fn LdcCompensator::evaluate_zone(
   self : LdcCompensator,
   v_pu : @model.Cx,
   i_pu : @model.Cx,
   zone : ZoneBase,
 ) -> (@model.Cx, Double, LdcStatus) {
-  let pt_v = self.pt_voltage_zone(v_pu, zone)
-  let ct_i = self.ct_current_zone(i_pu, zone)
-  let v_comp = self.compensated(pt_v, ct_i)
-  let mag = @model.cx_abs(v_comp)
-  (v_comp, mag, self.status(mag))
+  self.evaluate_zone_dir(v_pu, i_pu, zone, false)
 }
 
 ///|
@@ -265,24 +323,37 @@ pub fn LdcCompensator::compensated(
 }
 
 ///|
-/// 按补偿点电压模长判断动作方向。
-pub fn LdcCompensator::status(
+/// 按补偿点电压模长与方向判断动作方向：正向用 `v_reg`/`band`，反向用
+/// `v_reg_rev`/`band_rev`。限位判据两边一致。
+pub fn LdcCompensator::status_dir(
   self : LdcCompensator,
   v_comp_mag : Double,
+  reverse : Bool,
 ) -> LdcStatus {
-  if v_comp_mag < self.v_reg - self.half_band() {
+  let target = if reverse { self.v_reg_rev } else { self.v_reg }
+  let half = if reverse { self.band_rev / 2.0 } else { self.band / 2.0 }
+  if v_comp_mag < target - half {
     if self.tap >= self.tap_max {
       return AtUpperLimit
     }
     return RaiseTap
   }
-  if v_comp_mag > self.v_reg + self.half_band() {
+  if v_comp_mag > target + half {
     if self.tap <= self.tap_min {
       return AtLowerLimit
     }
     return LowerTap
   }
   InBand
+}
+
+///|
+/// 按补偿点电压模长判断动作方向（正向口径）。
+pub fn LdcCompensator::status(
+  self : LdcCompensator,
+  v_comp_mag : Double,
+) -> LdcStatus {
+  self.status_dir(v_comp_mag, false)
 }
 
 ///|

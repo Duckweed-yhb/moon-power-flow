@@ -238,3 +238,70 @@ test "evaluate returns phasor magnitude and status" {
     s => fail("120 V below 121 should raise, got " + s.describe())
   }
 }
+
+///|
+/// 双向判据：`status_dir` 按方向切换目标与死区，限位判据不变。
+test "status_dir switches target and band with the power direction" {
+  let c = match @dist.LdcCompensator::ieee13_regulator(0) {
+    Ok(x) => x
+    Err(e) => fail(e)
+  }
+  // 反向目标 118 ± 1
+  let d = match c.with_reverse(118.0, 2.0) {
+    Ok(x) => x
+    Err(e) => fail(e)
+  }
+  assert_eq(d.v_reg_reverse(), 118.0)
+  assert_eq(d.band_reverse(), 2.0)
+  // 122 V：正向在带内，反向高于上限 → 降档
+  match d.status_dir(122.0, false) {
+    @dist.InBand => ()
+    s => fail("forward 122 V should be in band, got " + s.describe())
+  }
+  match d.status_dir(122.0, true) {
+    @dist.LowerTap => ()
+    s => fail("reverse 122 V should lower, got " + s.describe())
+  }
+  // 117.5 V：反向带 [117, 119] 内 → 在带内；116.5 V 才低于下限 → 升档
+  match d.status_dir(117.5, true) {
+    @dist.InBand => ()
+    s => fail("reverse 117.5 V should be in band, got " + s.describe())
+  }
+  match d.status_dir(116.5, true) {
+    @dist.RaiseTap => ()
+    s => fail("reverse 116.5 V should raise, got " + s.describe())
+  }
+  // 反向下顶到上限仍然报 AtUpperLimit
+  let top = match @dist.LdcCompensator::ieee13_regulator(16) {
+    Ok(x) => x
+    Err(e) => fail(e)
+  }
+  let top_rev = match top.with_reverse(130.0, 2.0) {
+    Ok(x) => x
+    Err(e) => fail(e)
+  }
+  match top_rev.status_dir(120.0, true) {
+    @dist.AtUpperLimit => ()
+    s => fail("expected AtUpperLimit, got " + s.describe())
+  }
+}
+
+///|
+test "with_reverse rejects invalid targets and bands" {
+  let c = match @dist.LdcCompensator::ieee13_regulator(0) {
+    Ok(x) => x
+    Err(e) => fail(e)
+  }
+  match c.with_reverse(0.0, 2.0) {
+    Ok(_) => fail("zero reverse target must be rejected")
+    Err(e) => assert_true(e.contains("reverse target"))
+  }
+  match c.with_reverse(118.0, -1.0) {
+    Ok(_) => fail("negative reverse band must be rejected")
+    Err(e) => assert_true(e.contains("reverse band"))
+  }
+  // 方向判定：复功率实部为正 = 正向
+  let v = @model.cx(1.0, 0.0)
+  assert_true(@dist.power_flows_reverse(v, @model.cx(-0.5, 0.0)))
+  assert_true(!@dist.power_flows_reverse(v, @model.cx(0.5, 0.0)))
+}

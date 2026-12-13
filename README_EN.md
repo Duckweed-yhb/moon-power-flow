@@ -1,6 +1,6 @@
 # moon-power-flow
 
-> Local verification (2026-12-12): native, js, wasm-gc and wasm each pass 230/230 tests.
+> Local verification (2026-12-13): native, js, wasm-gc and wasm each pass 240/240 tests.
 
 [中文](./README.md) · English
 
@@ -106,7 +106,7 @@ The artifact sits next to the page and needs no CDN, so opening `docs/demo/index
 
 ## Verified (local runs, 2026-12-11)
 
-- Current working tree: native, js, wasm and wasm-gc each pass 230/230 (measured 2026-12-12). The js run needs the node directory on PATH; on this machine node lives under `C:/Users/yhb/scoop/apps/nodejs/current` and is not on the default PATH, so `moon test --target js` fails to spawn `node.exe` until that directory is prepended.
+- Current working tree: native, js, wasm and wasm-gc each pass 240/240 (measured 2026-12-13). The js run needs the node directory on PATH; on this machine node lives under `C:/Users/yhb/scoop/apps/nodejs/current` and is not on the default PATH, so `moon test --target js` fails to spawn `node.exe` until that directory is prepended.
 - OpenDSS comparisons run locally (2026-12-11, `opendssdirect.py` 0.9.4; environment and numbers in [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1) and are re-run in the CI ubuntu job. pandapower 3.5.6 runs inside an isolated venv; the comparison script now derives the positive-sequence impedance from the 3x3 phase matrix instead of using the phase self impedance, which cuts the residual from 7.828e-2 to 1.236e-2 pu. That is still over the OpenDSS tolerance, so the comparison is **downgraded to a documented known difference** (§3.2, §6.2) with its magnitude and per-bus sign structure recorded - not accepted as second-implementation evidence, and OpenDSS results are not used as a pandapower substitute. Local metrics, tolerance basis, scale behaviour and the list of items not run locally are recorded in [docs/VERIFICATION.md](./docs/VERIFICATION.md).
 - `scan_single_phase_outages` opens every branch phase independently and records convergence, voltage extrema/violations, active loss and iterations. Each scenario carries a `ContingencyStatus` (`Rejected` / `NonConverged` are solver failures; `Nominal` / `VoltageViolation` / `DeEnergized` are successful solves), plus affected nodes, de-energized phases, fully isolated nodes, unserved active demand (pu) and a severity score. `rank_phase_contingencies` sorts by severity descending with an edge/phase tie-break; `phase_contingencies_to_csv` and `phase_contingencies_to_json` export deterministic review artifacts. This is single-conductor contingency screening, not full three-phase branch outage, network reconfiguration, or protection coordination.
 

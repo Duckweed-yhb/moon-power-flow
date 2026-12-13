@@ -6,6 +6,16 @@
 
 ### 新增
 
+- 调压器动作延时、最小间隔与双向判据：`run_ldc_phases` 增 `delay_ticks` /
+  `min_interval_ticks`（同方向越界连续 `delay+1` 拍才动作；同一相两次动作至少间隔
+  `min_interval` 拍）；`LdcCompensator::with_reverse` / `status_dir` /
+  `power_flows_reverse` 支持功率倒送时改用反向目标与死区。`LdcRunPhases` 增 `reverse()`
+  逐相方向标记。
+- IEEE 33 节点（Baran & Wu）标准算例：`cases/ieee33/case33bw.json`（pandapower 3.5.6
+  `networks.case33bw()` 导出，带 provenance 与它自己的解）、`dist/case33.mbt`（由 fixture
+  按固定公式生成）、`examples/ieee33_demo`、`scripts/check_ieee33_pandapower.py`。
+- `scripts/derive_regcontrol_ct_scale.py`：CTRating 不可读时，由 OpenDSS 停位反推
+  补偿标尺，输出可复现的推导表。
 - 分相独立调压：`TxSpec` 增加可选逐相变比（`with_phase_ratios` / `ratio_of`），
   `tx_secondary_voltage` / `tx_primary_current` 逐相生效，`DistEdge::with_phase_ratios`
   供控制层使用；JSON 写 `tx.ratio_phase`，CSV 的 `[edges]` 增 `tx_ratio_b` /
@@ -36,6 +46,7 @@
 
 ### 变更
 
+- 测试计数 230 → 240：新增延时 / 最小间隔 / 双向判据 / 反送方向共五条、IEEE 33 自洽两条、CSV 21 列向后兼容一条（旧 19 列可读、新列往返逐字段相等）。
 - **CT 折算口径**：参与 LDC 补偿的电流改为「相对 CT 一次额定值的标尺值」，补偿阻抗
   R/X 按**伏特**解释（与 OpenDSS RegControl 一致）。旧口径把二次安培直接乘欧姆，
   对 reg1 的 592 A 算出 40 V 降，导致台账参数下 16 次动作顶到 +16 档也进不了带；
@@ -55,6 +66,11 @@
 
 ### 文档
 
+- `docs/VERIFICATION.md` 新增 §3.6.1（RegControl CT 口径由停位反推）与 §3.7（IEEE 33 节点
+  与 pandapower 逐母线比对）；§3.5 补加延时前后的停位与求解次数对照；§4.2.1 补运行时
+  底噪与分配量替代指标；§5 增加 IEEE 33 对照容差行；§6 更新分配量未测口径。
+- `docs/ROADMAP.md` 新增：调压器延时 / 间隔 / 双向、RegControl CT 口径反推、大算例
+  （IEEE 33 已完成 / IEEE 123 Planned）、三相不平衡潮流缺口盘点（Planned，四条验收）。
 - `docs/VERIFICATION.md` 新增 §3.1.3（线路对地电容与逐绕组漏阻抗差异），重写
   §3.2 / §6.2 的 pandapower 口径与归因；§6.1 撤销「绕组间漏阻抗差异不建模」这条
   缺口，并把并联电容 / 三角负荷的 CSV 往返标记完成。

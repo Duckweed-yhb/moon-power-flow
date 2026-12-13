@@ -49,16 +49,32 @@ fn main {
   let no_comp = @dist.LdcCompensator::new(
     20.0, 700.0, 5.0, 0.0, 0.0, 122.0, 2.0, 0, -16, 16,
   ).unwrap()
-  let cases : Array[(String, @dist.LdcCompensator)] = [
-    ("ledger", ledger),
-    ("no-comp", no_comp),
+  let cases : Array[(String, @dist.LdcCompensator, Int32, Int32)] = [
+    ("ledger", ledger, 0, 0),
+    // 同参数 + 动作延时 2 拍 + 最小间隔 2 拍：停位应与上一行一致，求解次数变多。
+    ("ledger-delay", ledger, 2, 2),
+    ("no-comp", no_comp, 0, 0),
   ]
-  for pair in cases {
-    let tag = pair.0
-    let comp = pair.1
+  for entry in cases {
+    let tag = entry.0
+    let comp = entry.1
+    let delay = entry.2
+    let min_iv = entry.3
     let comps : Array[@dist.LdcCompensator] = [comp, comp, comp]
     let run = match
-      @dist.run_ldc_phases(net, topo, comps, 1, step, zone, 1.0e-12, 200, 16) {
+      @dist.run_ldc_phases(
+        net,
+        topo,
+        comps,
+        1,
+        step,
+        zone,
+        1.0e-12,
+        200,
+        16,
+        delay_ticks=delay,
+        min_interval_ticks=min_iv,
+      ) {
       Ok(r) => r
       Err(e) => {
         println("ldc " + tag + " failed: " + e.describe())
@@ -86,7 +102,11 @@ fn main {
       " sweeps=" +
       run.sweep_count().to_string() +
       " moves=" +
-      run.moves_count().to_string(),
+      run.moves_count().to_string() +
+      " delay_ticks=" +
+      delay.to_string() +
+      " min_interval_ticks=" +
+      min_iv.to_string(),
     )
     println(
       "trace " +

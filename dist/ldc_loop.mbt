@@ -48,6 +48,7 @@ pub struct LdcRunPhases {
   in_band : Array[Bool]
   stopped : Array[LdcStatus]
   v_comp : Array[Double]
+  reverse : Array[Bool]
   sweeps : Int32
   moves : Int32
   moves_per_phase : Array[Int32]
@@ -87,6 +88,13 @@ pub fn LdcRunPhases::taps(self : LdcRunPhases) -> (Int32, Int32, Int32) {
 /// 三相补偿点电压模长（PT/CT 二次侧伏特）。
 pub fn LdcRunPhases::v_comp(self : LdcRunPhases) -> (Double, Double, Double) {
   (self.v_comp[0], self.v_comp[1], self.v_comp[2])
+}
+
+///|
+/// 逐相功率方向：`true` 表示该相调节器支路复功率为负（功率倒送），此时用
+/// 反向目标电压 / 死区判据。
+pub fn LdcRunPhases::reverse(self : LdcRunPhases) -> Array[Bool] {
+  self.reverse
 }
 
 ///|
@@ -298,9 +306,16 @@ fn ldc_solve_with_taps(
 /// - `sense_node_id`：调节器二次侧测量母线编号（三相共用同一个受控母线）；
 /// - `step`：每档变比增量，k_p = 1 + tap_p·step；
 /// - `zone`：该调节器所在电压区的基准（线电压 + 三相容量），PT/CT 折算全部由它派生；
-/// - `max_moves`：**每相**允许的动作次数上限；闭环最多求解 `max_moves + 1` 次。
+/// - `max_moves`：**每相**允许的动作次数上限；闭环最多求解 `max_moves + 1` 次；
+/// - `delay_ticks?`：动作延时，按「控制拍」计——同方向越界连续 `delay_ticks + 1` 拍
+///   才允许动作（0 即立即动作，旧行为）；
+/// - `min_interval_ticks?`：同一相两次动作之间至少间隔的控制拍数（0 即不限制）。
 ///
-/// 三相档位互不覆盖：某相入带或顶限位后停在原地，其它相继续调。
+/// 延时按拍计而不是秒：稳态回代没有时间轴。与 OpenDSS `Delay` / `TapDelay`（秒）的
+/// 换算需要采样周期 Δt：`ticks = ceil(seconds / Δt)`，写进结果文档，不在这里猜。
+///
+/// 三相档位互不覆盖：某相入带或顶限位后停在原地，其它相继续调。方向按调节器支路
+/// 复功率符号逐相判定，倒送时用 `v_reg_rev` / `band_rev`。
 pub fn run_ldc_phases(
   net : DistNet,
   topo : Topology,
@@ -311,7 +326,17 @@ pub fn run_ldc_phases(
   tol : Double,
   max_iter : Int32,
   max_moves : Int32,
+  delay_ticks? : Int32,
+  min_interval_ticks? : Int32,
 ) -> Result[LdcRunPhases, LdcLoopErr] {
+  let delay = delay_ticks.unwrap_or(0)
+  let min_iv = min_interval_ticks.unwrap_or(0)
+  if delay < 0 {
+    return Err(Control("delay_ticks must be non-negative"))
+  }
+  if min_iv < 0 {
+    return Err(Control("min_interval_ticks must be non-negative"))
+  }
   match ldc_triple(compensators) {
     Ok(_) => ()
     Err(e) => return Err(e)
@@ -336,13 +361,24 @@ pub fn run_ldc_phases(
     LdcStatus::InBand,
   ]
   let v_comp : Array[Double] = [0.0, 0.0, 0.0]
+  let reverse : Array[Bool] = [false, false, false]
+  // 延时 / 最小间隔的逐相状态：方向（+1 升、-1 降、0 无）、连续同向拍数、上次动作拍。
+  let pending_dir : Array[Int32] = [0, 0, 0]
+  let pending_ticks : Array[Int32] = [0, 0, 0]
+  let last_change : Array[Int32] = [-min_iv - 1, -min_iv - 1, -min_iv - 1]
   let trace_taps : Array[Array[Int32]] = []
   let trace_v : Array[Array[Double]] = []
   let mut latest : LdcSweep? = None
   let mut sweeps = 0
   let mut total_moves = 0
+  let mut tick = 0
+  // 拍数上限：留足延时与间隔的余量，超出即报错而不是死循环。
+  let max_ticks = (max_moves + 2) * (delay + min_iv + 2)
   let mut done = false
   while !done {
+    if tick >= max_ticks {
+      return Err(Control("control tick budget exhausted before settling"))
+    }
     // 防呆 2：改档后必须重建网络并重新求解，收敛成功才进下一步判据。
     let step_result = match
       ldc_solve_with_taps(net, topo, comps, pe, step, tol, max_iter) {
@@ -356,14 +392,20 @@ pub fn run_ldc_phases(
     let i = solved.branch_currents()[pe]
     let volt : Array[@model.Cx] = [v.a(), v.b(), v.c()]
     let cur : Array[@model.Cx] = [i.a(), i.b(), i.c()]
-    // 逐相判据：每相用自己的电压 / 电流折算，互不干扰。
+    // 逐相判据：每相用自己的电压 / 电流折算，互不干扰；方向按支路复功率符号判。
     let next : Array[LdcStatus] = [
       LdcStatus::InBand,
       LdcStatus::InBand,
       LdcStatus::InBand,
     ]
     for p in 0..<3 {
-      let (_, mag, status) = comps[p].evaluate_zone(volt[p], cur[p], zone)
+      reverse[p] = power_flows_reverse(volt[p], cur[p])
+      let (_, mag, status) = comps[p].evaluate_zone_dir(
+        volt[p],
+        cur[p],
+        zone,
+        reverse[p],
+      )
       v_comp[p] = mag
       next[p] = status
       in_band[p] = status is InBand
@@ -372,32 +414,45 @@ pub fn run_ldc_phases(
     // 轨迹记在动作**前**：与单档位版的 `moves.push((cur.tap(), mag))` 同口径。
     trace_taps.push([comps[0].tap(), comps[1].tap(), comps[2].tap()])
     trace_v.push([v_comp[0], v_comp[1], v_comp[2]])
-    // 是否需要动作：只有 RaiseTap / LowerTap 且该相还有额度才动。
-    let mut acted = false
+    // 动作判据：方向 + 连续拍数（延时）+ 与上次动作的间距（最小间隔）。
+    let mut wanted = false
     for p in 0..<3 {
-      match next[p] {
-        InBand => ()
-        AtUpperLimit => ()
-        AtLowerLimit => ()
-        RaiseTap =>
-          if per_phase_moves[p] < max_moves {
-            comps[p] = comps[p].raise_tap()
-            per_phase_moves[p] += 1
-            total_moves += 1
-            acted = true
+      let dir = match next[p] {
+        RaiseTap => 1
+        LowerTap => -1
+        _ => 0
+      }
+      if dir == 0 {
+        pending_dir[p] = 0
+        pending_ticks[p] = 0
+      } else if per_phase_moves[p] < max_moves {
+        // 还有额度才算「还想动」：额度用完的相不阻止循环收敛。
+        wanted = true
+        if pending_dir[p] == dir {
+          pending_ticks[p] += 1
+        } else {
+          pending_dir[p] = dir
+          pending_ticks[p] = 1
+        }
+        let dwell_ok = pending_ticks[p] > delay
+        let gap_ok = tick - last_change[p] >= min_iv
+        if dwell_ok && gap_ok {
+          comps[p] = if dir > 0 {
+            comps[p].raise_tap()
+          } else {
+            comps[p].lower_tap()
           }
-        LowerTap =>
-          if per_phase_moves[p] < max_moves {
-            comps[p] = comps[p].lower_tap()
-            per_phase_moves[p] += 1
-            total_moves += 1
-            acted = true
-          }
+          per_phase_moves[p] += 1
+          total_moves += 1
+          last_change[p] = tick
+          pending_ticks[p] = 0
+        }
       }
     }
-    if !acted {
+    if !wanted {
       done = true
     }
+    tick += 1
   }
   let last = match latest {
     Some(r) => r
@@ -410,6 +465,7 @@ pub fn run_ldc_phases(
     in_band,
     stopped,
     v_comp,
+    reverse,
     sweeps,
     moves: total_moves,
     moves_per_phase: per_phase_moves,
@@ -431,11 +487,23 @@ pub fn run_ldc(
   tol : Double,
   max_iter : Int32,
   max_moves : Int32,
+  delay_ticks? : Int32,
+  min_interval_ticks? : Int32,
 ) -> Result[LdcRun, LdcLoopErr] {
   let comps : Array[LdcCompensator] = [compensator, compensator, compensator]
   let run = match
     run_ldc_phases(
-      net, topo, comps, sense_node_id, step, zone, tol, max_iter, max_moves,
+      net,
+      topo,
+      comps,
+      sense_node_id,
+      step,
+      zone,
+      tol,
+      max_iter,
+      max_moves,
+      delay_ticks=delay_ticks.unwrap_or(0),
+      min_interval_ticks=min_interval_ticks.unwrap_or(0),
     ) {
     Ok(r) => r
     Err(e) => return Err(e)

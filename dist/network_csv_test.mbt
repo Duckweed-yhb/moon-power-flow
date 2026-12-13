@@ -376,3 +376,34 @@ test "per-phase transformer ratios survive json and csv round trips" {
   )
   assert_true(!@dist.dist_net_to_json(scalar).contains("ratio_phase"))
 }
+
+///|
+/// CSV 21 列的向后兼容：旧 19 列 `[edges]` 文件仍可读（逐相变比按标量处理），
+/// 新导出的表头是 21 列，两者往返都逐字段相等。
+test "csv edge header accepts legacy 19 columns and exports 21" {
+  // 旧 19 列表头（0.3.0 之前写的文件）
+  let legacy = [
+    "[meta]", "root_id,vroot_mag,vroot_angle", "1,1.0,0.0", "[nodes]", "id,pa,pb,pc,qa,qb,qc",
+    "1,0,0,0,0,0,0", "2,0.05,0.05,0.05,0.01,0.01,0.01", "[edges]", "from,to,ra,xa,rb,xb,rc,xc,rab,xab,rac,xac,rbc,xbc,tx_ratio,shift_deg,sw_a,sw_b,sw_c",
+    "1,2,0.01,0.02,0.01,0.02,0.01,0.02,0,0,0,0,0,0,1.02,0,true,true,true",
+  ].join("\n")
+  let net = match @dist.dist_net_from_csv(legacy) {
+    Ok(n) => n
+    Err(e) => fail("legacy 19-column edge header must still parse: " + e)
+  }
+  // 只有标量变比，没有逐相值
+  assert_eq(net.edge_at(0).tx().ratio(), 1.02)
+  assert_true(net.edge_at(0).tx().phase_ratio() is None)
+
+  // 新导出的表头是 21 列
+  let modern = @dist.dist_net_to_csv(net)
+  assert_true(modern.contains("sw_c,tx_ratio_b,tx_ratio_c"))
+  // 标量口径不写 b/c，留空
+  assert_true(modern.contains(",true,true,true,,\n"))
+  let back = match @dist.dist_net_from_csv(modern) {
+    Ok(n) => n
+    Err(e) => fail("21-column csv must parse back: " + e)
+  }
+  assert_eq(back.edge_at(0).tx().ratio(), net.edge_at(0).tx().ratio())
+  assert_true(back.edge_at(0).tx().phase_ratio() is None)
+}

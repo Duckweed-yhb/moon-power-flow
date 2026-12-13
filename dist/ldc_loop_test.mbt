@@ -458,3 +458,239 @@ test "ldc settles at a reproducible stop on the ieee13 regulator profile" {
     Err(e) => fail(e.describe())
   }
 }
+
+// ---------- 动作延时、最小间隔、双向判据 ----------
+
+///|
+/// 动作延时只推迟动作，不改变停位：delay_ticks=2 时头两拍只累计不动作，第三拍才动，
+/// 停位与 delay=0 完全一致，求解次数从 2 变成 4。
+test "delay postpones the first move but keeps the stop" {
+  let net = ldc_heavy_net()
+  let topo = topo_of(net)
+  let fast = match
+    @dist.run_ldc(
+      net,
+      topo,
+      plain_comp(0, 122.0, 2.0),
+      2,
+      0.02,
+      ldc_zone(),
+      1.0e-12,
+      100,
+      16,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  let slow = match
+    @dist.run_ldc(
+      net,
+      topo,
+      plain_comp(0, 122.0, 2.0),
+      2,
+      0.02,
+      ldc_zone(),
+      1.0e-12,
+      100,
+      16,
+      delay_ticks=2,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  // 停位一致、入带一致
+  assert_eq(slow.compensator().tap(), fast.compensator().tap())
+  assert_true(slow.reached_band())
+  // 延时把两次求解变成四次：tick0/tick1 只累计，tick2 动作，tick3 复核入带
+  assert_eq(fast.sweep_count(), 2)
+  assert_eq(slow.sweep_count(), 4)
+  assert_eq(slow.moves_count(), 1)
+}
+
+///|
+/// 最小动作间隔：同一相两次动作之间至少隔 min_interval_ticks 拍。这条用例需要连降
+/// 两档，min_interval_ticks=2 时第二档必须等到第 3 拍，求解次数 3 → 4、停位不变。
+test "min interval spaces consecutive moves but keeps the stop" {
+  let net = ldc_light_net()
+  let topo = topo_of(net)
+  let fast = match
+    @dist.run_ldc(
+      net,
+      topo,
+      plain_comp(0, 116.0, 2.0),
+      2,
+      0.02,
+      ldc_zone(),
+      1.0e-12,
+      100,
+      16,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  let spaced = match
+    @dist.run_ldc(
+      net,
+      topo,
+      plain_comp(0, 116.0, 2.0),
+      2,
+      0.02,
+      ldc_zone(),
+      1.0e-12,
+      100,
+      16,
+      min_interval_ticks=2,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_eq(spaced.compensator().tap(), fast.compensator().tap())
+  assert_eq(fast.compensator().tap(), -2)
+  assert_eq(fast.sweep_count(), 3)
+  assert_eq(spaced.sweep_count(), 4)
+  assert_eq(spaced.moves_count(), 2)
+  // 轨迹里两次动作分别发生在第 0 拍和第 2 拍：档位序列 0, -1, -1, -2
+  let taps : Array[Int32] = []
+  let trace = spaced.moves()
+  for m in trace {
+    taps.push(m.0)
+  }
+  assert_eq(taps, [0, -1, -1, -2])
+}
+
+///|
+/// 双向判据：调节器支路复功率为负（功率倒送）时用反向目标 / 死区。
+/// 同一张「下游有电源」的网，正向目标会降档，反向目标（126 V ± 1）判定在带内、
+/// 不动作。
+fn ldc_reverse_net() -> @dist.DistNet raise {
+  let zt = @model.cx(0.03, 0.05)
+  let z3 = @dist.z3_diag(zt, zt, zt)
+  let tx = match @dist.TxSpec::new(1.0, z3) {
+    Ok(t) => t
+    Err(e) => fail(e)
+  }
+  // 负负荷 = 下游电源：功率由 2 倒送到 1
+  let s = @model.cx(-1.0, -0.3)
+  @dist.DistNet::make(
+    [
+      @dist.DistNode::make(1, @dist.Phasor::zero()),
+      @dist.DistNode::make(2, @dist.Phasor::uniform(s)),
+    ],
+    [@dist.DistEdge::make_tx(1, 2, tx)],
+    1,
+    @dist.Phasor::balanced(1.0, 0.0),
+  )
+}
+
+///|
+test "reverse power flow switches to the reverse band" {
+  let net = ldc_reverse_net()
+  let topo = topo_of(net)
+  let zone = ldc_zone()
+  // 先量出这组反送工况下 PT 二次侧的补偿点电压（R=0 时 V_comp = V_pt），再用它搭
+  // 两组目标：正向目标比它高 4 V（必然升档），反向目标等于它（必然在带内）。
+  let probe = plain_comp(0, 122.0, 2.0)
+  let solved = match @dist.sweep(net, topo, 1.0e-12, 100) {
+    Ok(x) => x
+    Err(e) => fail(e.describe())
+  }
+  let v_pu = solved.voltages()[1].a()
+  let v_pt = @model.cx_abs(probe.pt_voltage_zone(v_pu, zone))
+  // 方向确实被判为倒送（支路复功率实部为负）
+  assert_true(@dist.power_flows_reverse(v_pu, solved.branch_currents()[0].a()))
+
+  // 正向目标 = 实测电压 + 4 V、死区 2 → 欠压升档
+  let forward = match
+    @dist.run_ldc(
+      net,
+      topo,
+      plain_comp(0, v_pt + 4.0, 2.0),
+      2,
+      0.02,
+      zone,
+      1.0e-12,
+      100,
+      4,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_true(forward.moves_count() > 0)
+  assert_true(forward.compensator().tap() > 0)
+
+  // 反向目标 = 实测电压、死区 2 → 在带内不动。若方向判断失效（仍按正向目标
+  // v_pt+4 判），这里会升档，所以「0 次动作」正是方向切换的判据。
+  let comp = match plain_comp(0, v_pt + 4.0, 2.0).with_reverse(v_pt, 2.0) {
+    Ok(c) => c
+    Err(e) => fail(e)
+  }
+  let reverse = match
+    @dist.run_ldc(net, topo, comp, 2, 0.02, zone, 1.0e-12, 100, 4) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_eq(reverse.moves_count(), 0)
+  assert_eq(reverse.compensator().tap(), 0)
+}
+
+///|
+test "per-phase reverse flag is reported" {
+  let net = ldc_reverse_net()
+  let topo = topo_of(net)
+  let comps : Array[@dist.LdcCompensator] = [
+    plain_comp(0, 122.0, 2.0),
+    plain_comp(0, 122.0, 2.0),
+    plain_comp(0, 122.0, 2.0),
+  ]
+  match
+    @dist.run_ldc_phases(net, topo, comps, 2, 0.02, ldc_zone(), 1.0e-12, 100, 4) {
+    Ok(run) => {
+      let rev = run.reverse()
+      assert_true(rev[0] && rev[1] && rev[2])
+    }
+    Err(e) => fail(e.describe())
+  }
+}
+
+///|
+test "negative delay or interval is rejected" {
+  let net = ldc_heavy_net()
+  let topo = topo_of(net)
+  let comps : Array[@dist.LdcCompensator] = [
+    plain_comp(0, 122.0, 2.0),
+    plain_comp(0, 122.0, 2.0),
+    plain_comp(0, 122.0, 2.0),
+  ]
+  match
+    @dist.run_ldc_phases(
+      net,
+      topo,
+      comps,
+      2,
+      0.02,
+      ldc_zone(),
+      1.0e-12,
+      100,
+      16,
+      delay_ticks=-1,
+    ) {
+    Ok(_) => fail("negative delay_ticks must be rejected")
+    Err(e) => assert_true(e.describe().contains("delay_ticks"))
+  }
+  match
+    @dist.run_ldc_phases(
+      net,
+      topo,
+      comps,
+      2,
+      0.02,
+      ldc_zone(),
+      1.0e-12,
+      100,
+      16,
+      min_interval_ticks=-1,
+    ) {
+    Ok(_) => fail("negative min_interval_ticks must be rejected")
+    Err(e) => assert_true(e.describe().contains("min_interval_ticks"))
+  }
+}
