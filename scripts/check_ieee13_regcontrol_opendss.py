@@ -27,9 +27,18 @@ What is compared, and what is not
   difference is why the MoonBit stop sits 1-2 taps lower: less load behind the
   regulator means less compensation is needed.
 
-Tolerances are therefore on the stop position, not on the feeder: 2 taps
-(1.25% of ratio) and 0.02 pu at the controlled bus. They are deliberately not
-tightened to whatever the current run happens to produce.
+Verdict: KNOWN-DIFFERENCE, not PASS
+-----------------------------------
+The two sides do not run the same downstream network, so a stop-tap difference
+measures that network difference, not the controller's accuracy. The numbers
+below (2 taps / 0.02 pu) are a REGRESSION bound: exceeding them fails the run,
+and staying inside only means the result has not drifted away from the written
+explanation. The bound was introduced in c0a5868 and just covers the measured
+2-tap difference, so it cannot serve as an acceptance threshold. The falsifiable
+substitute criterion is a same-feeder OpenDSS variant (xfm1 and the 634 load
+bypassed, delta loads flattened, i.e. the network the MoonBit side actually
+solves) with a 0-tap requirement; that DSS does not exist yet, so this stays a
+documented known difference. See docs/VERIFICATION.md section 3.6.
 """
 
 from __future__ import annotations
@@ -45,8 +54,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OFFICIAL = ROOT / "cases" / "ieee13" / "IEEE13-official.dss"
 DEMO = "examples/ieee13_ldc_demo"
 
-TAP_TOL = 2
-V_TOL_PU = 0.02
+REGRESSION_TAP_TAPS = 2
+REGRESSION_V_PU = 0.02
 SOURCE_ANGLE_DEG = 30.0
 
 
@@ -133,7 +142,7 @@ def main() -> int:
         dv = abs(mb_v[phase] - dss_v[phase])
         worst_tap = max(worst_tap, dtap)
         worst_v = max(worst_v, dv)
-        if dtap > TAP_TOL or dv > V_TOL_PU:
+        if dtap > REGRESSION_TAP_TAPS or dv > REGRESSION_V_PU:
             print(
                 f"phase {phase + 1}: tap MoonBit={mb_taps[phase]} vs OpenDSS="
                 f"{dss_taps[phase]} (|d|={dtap}), rg60 |V| MoonBit={mb_v[phase]:.6f} "
@@ -143,14 +152,19 @@ def main() -> int:
             return 1
 
     print(
-        f"RegControl cross-check: PASS (3 phases, max |dtap|={worst_tap} <= {TAP_TOL}, "
-        f"max |dV| at rg60={worst_v:.3e} pu <= {V_TOL_PU} pu; "
-        f"MoonBit settled in {mb_sweeps} sweeps)"
+        f"RegControl cross-check: KNOWN-DIFFERENCE (not a pass) - 3 phases, "
+        f"max |dtap|={worst_tap} (regression bound {REGRESSION_TAP_TAPS}), "
+        f"max |dV| at rg60={worst_v:.3e} pu (bound {REGRESSION_V_PU} pu); "
+        f"MoonBit settled in {mb_sweeps} sweeps"
     )
     print(
         "Note: downstream of rg60 the two models differ (xfm1 + 634 load bypassed "
         "and delta loads flattened on the MoonBit side), which is why the stop "
-        "differs by 1-2 taps rather than 0."
+        "differs by 1-2 taps rather than 0. Because of that difference tap equality "
+        "is not a well-posed test here, and the 2-tap bound (introduced in c0a5868) "
+        "just covers the measured difference; it is a regression bound, not an "
+        "acceptance threshold. Substitute criterion: a same-feeder DSS variant with "
+        "a 0-tap requirement (docs/VERIFICATION.md 3.6)."
     )
     return 0
 

@@ -24,6 +24,9 @@
 moon add Duckweed/moon-power-flow@0.4.0
 ```
 
+安装到的是**已发布**的 `0.4.0` 包；tag 之后只有一次文档提交（不改代码），所以下面所有实测数字
+既对应源码树 HEAD，也对应这一版。
+
 ## 快速开始
 
 运行三相馈线示例：
@@ -217,7 +220,7 @@ moon run examples/ieee13_ldc_demo --target native
 
 同一剖面（`case_ieee13_reg_profile(1.0)`）上三台单相调节器各挂一相，档位**分别**演进（`run_ldc_phases`），量测基准全部来自 `ieee13_primary_zone()`。台账参数（`VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9`，档位 ±16、步进 5/8%）下三相都入带：停位 **a=+8、b=+5、c=+7**，补偿点 121.80 / 121.04 / 121.29 V，9 次求解、20 次动作；`rg60` 抬升 0.0500 / 0.0313 / 0.0438 p.u.，末端 652 的 a 相抬升 `5.696e-2 p.u.`。把补偿压降置零（同一组 PT/CT 与目标 / 死区）则三相同时两步进带：停位 +2/+2/+2，`rg60` 升 1.25%，9 次动作变 6 次。
 
-**第五组对照（OpenDSS 挂 RegControl）**已做，见 `scripts/check_ieee13_regcontrol_opendss.py`：两侧同用台账参数，OpenDSS 停 a=+9、b=+6、c=+9，本库停 +8/+5/+7，最大差 2 档（1.25% 变比）、受控母线最大电压差 `1.239e-2 p.u.`。差 1–2 档有明确原因：本库这一侧旁路了 633→634 的 xfm1 与 634 的 500 kVA 负荷、三角负荷展平为星形，调节器背后的负荷更少，所需补偿也更少。另有一处必须先修的坑：台账 `IEEE13-official.dss` 最后一行 `controlmode=on` 在本机 opendssdirect 0.9.4 下被静默拒绝（`Solution.ControlMode()` 回读 -1），调节器根本不动；脚本显式改用 `static` 并在回读不为 0 时直接失败。口径、实测表与边界见 `docs/VERIFICATION.md` §3.5、§3.6。
+**第五组对照（OpenDSS 挂 RegControl）**已做，见 `scripts/check_ieee13_regcontrol_opendss.py`：两侧同用台账参数，OpenDSS 停 a=+9、b=+6、c=+9，本库停 +8/+5/+7，最大差 2 档（1.25% 变比）、受控母线最大电压差 `1.239e-2 p.u.`。差 1–2 档有明确原因：本库这一侧旁路了 633→634 的 xfm1 与 634 的 500 kVA 负荷、三角负荷展平为星形，调节器背后的负荷更少，所需补偿也更少。另有一处必须先修的坑：台账 `IEEE13-official.dss` 最后一行 `controlmode=on` 在本机 opendssdirect 0.9.4 下被静默拒绝（`Solution.ControlMode()` 回读 -1），调节器根本不动；脚本显式改用 `static` 并在回读不为 0 时直接失败。口径、实测表与边界见 `docs/VERIFICATION.md` §3.5、§3.6。该对照的判定是 `KNOWN-DIFFERENCE`、**不作通过性证据**：两侧下游不是同一张网（本库旁路 xfm1 与 634 负荷），`2 档 / 0.02 p.u.` 已降级为回归上界，理由与可证伪的替代判据（同馈线 DSS，要求 0 档）见 §3.6。
 
 **延时 / 最小间隔 / 双向判据**（2026-12-13）：`run_ldc_phases` 增 `delay_ticks` /
 `min_interval_ticks`（同方向越界连续 `delay+1` 拍才动作、同一相两次动作至少间隔），
