@@ -9,7 +9,8 @@
 - 第五组 RegControl 对照改判：`PASS（容差 2 档）` → `KNOWN-DIFFERENCE`，**不作通过性证据**。理由：两侧下游不是同一张网，档位相等在此不是良定义命题；`2 档 / 0.02 p.u.` 由 `c0a5868` 引入且刚好盖住实测差，不能当验收门限。脚本 `scripts/check_ieee13_regcontrol_opendss.py` 同步把阈值改名为回归上界、去掉 `PASS` 字样；可证伪的替代判据（同馈线 DSS、要求 0 档）写进 §3.6。
 - 分配量证据缺口定死为**永久证据缺口**：实测 `~/.moon/lib/core` 下 143 个 `.mbti` 无任何分配计数 API（`alloc_count` / `allocation` / `heap_size` / `gc_stats` 命中 0），本库不自建分配器伪造该指标；RSS 三项为替代证据（§6、§4.2.1、ROADMAP、README、CONTRIBUTION）。
 - 扩大 pandapower 同解样本：实测 `case9` / `case14` / `case118` 均为环网 + PV，超出单源辐射 PQ-only 模型（逐项数据见 §6）；CIGRE MV 模型已接入 `dist/cigre_mv.mbt`（15 母线 / 12 在运线路 / 2 台 110/20 kV 变压器 / 线路充电），但逐母线 \|V\| 残差 2.867e-4 p.u.、根因未定位，对照测试标 `#skip`、**未采纳**；§3.0 明写第一层仍为单算例。
-- 版本对齐：`v0.4.0` 指向发布提交 `f9e31a7`，本文档提交在其后 1 个提交（不改代码）；DELIVERY / README_EN / ROADMAP 的「数字对应哪一版」措辞随之校准。
+- 版本对齐：`v0.4.0` 指向发布提交 `f9e31a7`，本文档提交在其后（不改代码）；DELIVERY / README_EN / ROADMAP 的「数字对应哪一版」措辞随之校准。
+- 测试计数校准：源码树新增 1 条 CIGRE MV 自洽用例（1 条对照标 `#skip`），四后端由 240/240 变为 **241/241**；README / README_EN / DELIVERY / CONTRIBUTION / `docs/VERIFICATION.md` / ROADMAP 一并改为「源码树 241、`0.4.0` 发布时点 240」。
 
 ## [0.4.0] - 2026-12-14
 
