@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+### 新增
+
+- CIGRE MV 与 Kerber 两个同输入同解算例进入第一层：`dist/cigre_mv.mbt`（18 母线 / 17 支路，两台 110-20 kV、25 MVA 变压器、30° 相移、线路充电）与 `dist/kerber.mbt`（294 母线 / 293 支路，10-0.4 kV、0.63 MVA）。本机实测逐母线 |V| 最大差 `1.406e-8 p.u.`（CIGRE MV，@11）与 `8.943e-10 p.u.`（Kerber，@285），网损差 `9e-9 MW` / `6e-12 MW`。测试计数 241 → 244。
+
+### 修复
+
+- CIGRE MV 残差根因：初版只算 12 条两端闭合线路，漏了三条**单端带电**的常开联络线（6–7、11–4、14–8）。pandapower 默认 `neglect_open_switch_branches=False`，开断开关不删支路、而是在开断端造辅助母线，支路仍带电、对地电容仍入解。补上后残差 `2.867e-4` → `1.406e-8 p.u.`，对照测试由 `#skip` 转正式断言。
+
+### 文档
+
+- `docs/VERIFICATION.md` §3.0 第一层由「单算例」改为三算例表；新增 §3.8（CIGRE MV 定位过程与四个对照实验、Kerber 的同口径励磁处置）；§5 补两行容差依据；§6 关闭「扩大同解样本」与「CIGRE MV 未采纳」两项。
+- ROADMAP 对应行由「待补（证据缺口）」改为「已支持」；README / README_EN / DELIVERY / CONTRIBUTION / VERIFICATION / ROADMAP 六处测试计数同步为 244。
+- Kerber 的同口径动作写明：pandapower 侧把变压器励磁支路置零（原始 `pfe_kw=1.18`、`i0_percent=0.1873`），影响实测为网损 `4.314e-3 → 3.134e-3 MW`、逐母线电压最大变化 `1.06e-5 p.u.`。
+
 ### 文档
 
 - 第五组 RegControl 对照改判：`PASS（容差 2 档）` → `KNOWN-DIFFERENCE`，**不作通过性证据**。理由：两侧下游不是同一张网，档位相等在此不是良定义命题；`2 档 / 0.02 p.u.` 由 `c0a5868` 引入且刚好盖住实测差，不能当验收门限。脚本 `scripts/check_ieee13_regcontrol_opendss.py` 同步把阈值改名为回归上界、去掉 `PASS` 字样；可证伪的替代判据（同馈线 DSS、要求 0 档）写进 §3.6。

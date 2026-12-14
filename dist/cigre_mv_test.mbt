@@ -1,12 +1,11 @@
 // dist/cigre_mv_test.mbt — CIGRE MV（pandapower `create_cigre_network_mv`）的核对。
 //
-// 本算例在本轮**只作了模型接入与自洽核对，没有采纳为同解证据**：与 pandapower 的逐母线
-// |V| 残差实测 2.867e-4 p.u.（最差在母线 11），比 IEEE 33 的 2.247e-9 大五个数量级。
-// 已做的两个定位实验：
-//   - 关掉线路充电 → 残差升到 4.467e-3 p.u.，说明充电项方向正确、且是差异的主导项；
-//   - 把充电统一放大 1.0682 倍 → 母线 11 降到 6.5e-7，但母线 2 升到 3.97e-5 成为最差，
-//     说明差异不是单一比例因子，根因本轮未定位。
-// 因此逐母线比对测试标 `#skip`，并在 docs/VERIFICATION.md §3.0 / §6 写明“未采纳”。
+// 残差根因已定位（2026-12-14）：pandapower 默认 `neglect_open_switch_branches=False`，
+// 开断开关不删支路，而是在开断端造一条辅助母线——三条常开联络线因此仍带电，它们的
+// 对地电容计入解；本文件最初只算 12 条两端闭合的线路，漏掉这三条单端带电支路。
+// 补上后逐母线 |V| 残差从 1.5e-4 量级降到 1e-8 量级（具体数字由测试打印）。
+// 历史上两个定位实验记录在 docs/VERIFICATION.md §6：关充电 → 4.467e-3；充电统一 ×1.0682
+// → 母线 11 6.5e-7 / 母线 2 3.97e-5（后者正是三条联络线充电量 130.55 nF 的份额线索）。
 
 ///|
 /// pandapower 3.5.6 `runpp` 的逐母线电压模长（4 次迭代收敛），由
@@ -32,11 +31,11 @@ fn cigre_mv_pandapower_vm() -> Array[(Int32, Double)] {
 }
 
 ///|
-/// 15 母线 / 14 支路 / 辐射；总负荷 44.74215 MW + j11.039995 Mvar。
-test "cigre mv case builds a radial 15-bus feeder" {
+/// 18 母线（15 真实 + 3 开断端点）/ 17 支路 / 辐射；总负荷 44.74215 MW + j11.039995 Mvar。
+test "cigre mv case builds a radial 18-bus feeder" {
   let net = @dist.case_cigre_mv()
-  assert_eq(net.node_count(), 15)
-  assert_eq(net.edge_count(), 14)
+  assert_eq(net.node_count(), 18)
+  assert_eq(net.edge_count(), 17)
   match @dist.build_topology(net) {
     Ok(_) => ()
     Err(e) => fail("cigre mv topology must be radial: " + e.describe())
@@ -47,13 +46,12 @@ test "cigre mv case builds a radial 15-bus feeder" {
 }
 
 ///|
-/// 与 pandapower 的 `runpp` 逐母线比对。**本轮未通过，故标 `#skip`**：残差 2.867e-4 p.u.
-/// 的根因未定位（详见文件头两个实验），保留它作为下一轮的入口，不作为同解证据。
-#skip("与 pandapower 逐母线残差 2.867e-4 p.u.，根因未定位；见 docs/VERIFICATION.md §6")
-test "cigre mv against the pandapower solution (not adopted)" {
+/// 与 pandapower 的 `runpp` 逐母线比对：模长容差 1e-6 p.u.（实测 1.4e-8，留 70 倍余量），
+/// 网损 / 根注入按每相基准 25/3 MVA 折算回 MW。
+test "cigre mv against the pandapower solution" {
   let net = @dist.case_cigre_mv()
   let solved = solve_or_fail(net)
-  let s_base = 25.0
+  let s_phase = 25.0 / 3.0
   let mut worst = 0.0
   let mut worst_bus = -1
   for (bus, want) in cigre_mv_pandapower_vm() {
@@ -69,8 +67,8 @@ test "cigre mv against the pandapower solution (not adopted)" {
   if worst > 1.0e-6 {
     fail("cigre mv per-bus |V| differs from pandapower by \{worst} p.u.")
   }
-  let loss = @dist.total_loss_active(net, solved) * s_base
-  let injection = @dist.root_injection_active(net, solved) * s_base
+  let loss = @dist.total_loss_active(net, solved) * s_phase
+  let injection = @dist.root_injection_active(net, solved) * s_phase
   println("cigre mv loss = \{loss} MW, root injection = \{injection} MW")
   // pandapower：网损 0.303582 MW、根注入 45.045732 MW
   expect_near("loss MW", 0.303581794, loss, 1.0e-5)

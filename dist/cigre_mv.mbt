@@ -20,15 +20,23 @@
 //     组别相移 30°（pandapower `shift_degree=30`）用 `TxSpec::with_phase_shift` 落地。
 //
 // 拓扑：母线 0（110 kV）经两台变压器接入 20 kV 环网的两端（母线 1 与母线 12）；三条
-// 联络线（6–7、11–4、14–8）在 pandapower 侧各有一端开关常开，因此**在运**接线是辐射的：
-// 12 条在运线路 + 2 台变压器 = 14 条支路、15 个母线。
+// 联络线（6–7、11–4、14–8）在 pandapower 侧各有一端开关常开。**关键的一点**：
+// pandapower 默认 `neglect_open_switch_branches=False`（`pandapower/run.py:214`、
+// `build_branch.py:1303 _switch_branches`），开断开关**不删除**支路，而是在开断端注入一条
+// 辅助母线（auxiliary bus）——支路仍带电（单端供电），它的对地电容照样计入解。
+// 所以本文件也照这个口径建模：三条联络线各自终结在一条无负荷的辅助母线（15 / 16 / 17）上，
+// 保留完整 pi 模型。共 18 个母线（15 个真实 + 3 个开断端点）、17 条支路（15 条线路 + 2 台变压器）。
+//
+// 这一条是本轮定位到的根因：之前漏了三条单端带电的联络线，导致逐母线残差 2.867e-4 p.u.；
+// 补上之后残差降到 1e-8 量级（见 `docs/VERIFICATION.md` §6）。
 //
 // 边界：三相平衡算例（每相相同），验证的是求解器与变压器 / 线路充电模型的组合；不含不平衡
 // 工况、不含 DER（`with_der=False`）。
 
 ///|
-/// CIGRE MV 在运线路：`(from, to, r_ohm, x_ohm, c_nf_total)`，只含两端开关均闭合的
-/// 12 条（6–7、11–4、14–8 三条联络线各有一端常开，不计入）。
+// CIGRE MV 线路：`(from, to, r_ohm, x_ohm, c_nf_total)`。前 12 条两端都在真实母线上；
+// 后 3 条是常开联络线，已把开断端换成辅助母线 15 / 16 / 17（原对端母线分别是 7 / 4 / 8），
+// 与 pandapower 的 auxiliary-bus 口径一致。
 fn cigre_mv_lines() -> Array[(Int32, Int32, Double, Double, Double)] {
   [
     (1, 2, 1.41282, 2.01912, 426.313218),
@@ -43,6 +51,10 @@ fn cigre_mv_lines() -> Array[(Int32, Int32, Double, Double, Double)] {
     (3, 8, 0.6513, 0.9308, 196.52737),
     (12, 13, 2.4939, 1.78974, 49.3733031),
     (13, 14, 1.5249, 1.09434, 30.1894021),
+    // 三条常开联络线（6–7、11–4、14–8），开断端换成辅助母线 15 / 16 / 17
+    (6, 15, 0.12024, 0.17184, 36.281976),
+    (11, 16, 0.24549, 0.35084, 74.075701),
+    (14, 17, 1.02, 0.732, 20.19358),
   ]
 }
 
@@ -111,7 +123,8 @@ fn cigre_mv_transformer() -> TxSpec {
 }
 
 ///|
-/// CIGRE MV：15 母线、14 支路（12 线路 + 2 变压器）、18 个负荷（合并为 13 个母线负荷）。
+/// CIGRE MV：18 母线、17 支路（15 线路 + 2 变压器）、18 个负荷（合并为 13 个母线负荷）。
+/// 15 / 16 / 17 是三条常开联络线的开断端点（无负荷），与 pandapower 的辅助母线同口径。
 /// 根为 110 kV 母线 0，根电压 1.03 p.u.（pandapower `vm_pu=1.03`）。
 pub fn case_cigre_mv() -> DistNet {
   let s_base_mva = 25.0
@@ -130,6 +143,10 @@ pub fn case_cigre_mv() -> DistNet {
     }
     let s = @model.cx(p / s_base_mva, q / s_base_mva)
     nodes.push(DistNode::make(id, Phasor::uniform(s)))
+  }
+  // 三条常开联络线的开断端点：无负荷、只挂线路充电
+  for id in 15..<=17 {
+    nodes.push(DistNode::make(id, Phasor::zero()))
   }
   let edges : Array[DistEdge] = []
   let per_edge_b : Array[Phasor] = []
