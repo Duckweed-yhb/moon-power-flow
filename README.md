@@ -133,11 +133,14 @@ moon run examples/profile_demo --target native
 ## 可复现验证
 
 > OpenDSS 对照本机已执行（2026-12-08，`opendssdirect.py` 0.9.4，环境与数值见
-> [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1），CI ubuntu 环境同口径复跑；
-> pandapower 3.5.6 在隔离 venv 内可装可跑，对照脚本 `scripts/check_ieee13_pandapower.py`
-> 已把口径对齐（正序自阻抗由 3×3 相矩阵推导，而不是拿相自阻抗充当正序），残差从
-> `7.828e-2` 降到 `1.236e-2 p.u.`，仍超 OpenDSS 容差，因此**降级为已知差异**并写明
-> 归因与量级（§3.2、§6.2），不作为第二实现证据，也不用 OpenDSS 代偿。
+> [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1），CI ubuntu 环境同口径复跑。
+>
+> 与 pandapower 的对照分两层，**层口径只在
+> [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.0 定义一次**：
+> IEEE 33 案例为同输入同解对照，逐母线电压差 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`，
+> 即 1e-8 量级以内；IEEE 13 星形剖面则是有书面归因的已知差异
+> （`1.236e-2 p.u. / 0.548°`，`KNOWN-DIFFERENCE`，未调容差，不作为第二实现证据）。
+> 两组数字量级差约 5.5×10⁶ 倍，不能并排读成一句「与 pandapower 一致」。
 > 本机实测指标、容差依据、规模行为与「未执行项」清单见
 > [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
 
@@ -187,7 +190,7 @@ python scripts/check_ieee13_delta_opendss.py
 python scripts/check_ieee13_reg_opendss.py
 ```
 
-两组各比较 32 个带电相：星形 + 调压器最大模长误差 `4.050e-5 pu`、相角 `7.930e-4°`，三角 + 调压器 `3.046e-5 pu`、`6.320e-4°`（容差 3.0e-4 p.u. / 0.02°）。固定档位层之外，LDC 补偿折算与动作方向判据已落地 `dist/ldc.mbt`（PT/CT 变比、R+jX 补偿压降、V 口径目标/死区、档位限位），合成网闭环调档驱动落地 `dist/ldc_loop.mbt`（求解→判动作→改 tap→重解，含防抖、重收敛再判、限位即停）；闭环接入真实 IEEE 13 剖面、分相独立停位仍属未支持缺口。
+两组各比较 32 个带电相：星形 + 调压器最大模长误差 `4.050e-5 pu`、相角 `7.930e-4°`，三角 + 调压器 `3.046e-5 pu`、`6.320e-4°`（容差 3.0e-4 p.u. / 0.02°）。固定档位层之外，LDC 补偿折算与动作方向判据已落地 `dist/ldc.mbt`（PT/CT 变比、R+jX 补偿压降、V 口径目标/死区、档位限位），合成网闭环调档驱动落地 `dist/ldc_loop.mbt`（求解→判动作→改 tap→重解，含防抖、重收敛再判、限位即停）；闭环已接入真实 IEEE 13 剖面并给出分相独立停位（a=+8 / b=+5 / c=+7，9 次求解，见 §3.5），与 OpenDSS RegControl 停位 +9/+6/+9 的同口径比对见 §3.6。
 
 xfm1 跨基准变压器另有两组剖面（星形 + xfm1、三角 + xfm1），一条命令跑完：
 
@@ -197,7 +200,7 @@ python scripts/check_ieee13_xfm1_opendss.py
 
 在对应基线上追加 634 母线与 633→634 的 4.16/0.48 kV、500 kVA wye-wye 变压器及 634 三相星形负荷，共 14 母线 13 支路。两侧各自声明两个电压区（DSS 侧 `Set VoltageBases=[4.16, 0.48]`，MoonBit 侧 `ZoneBase`），共用 5000 kVA 三相容量基准，634 的 p.u. 电压天然落在 0.48 kV 基准上，不做任何再标定。k 与 z 由铭牌推导而非手算：`%Rs=[0.55,0.55]` 是**逐绕组**值、串联总 %R=1.1，`XHL=2.0`，故 `z_nom = 0.011+j0.020 pu`（500 kVA 自身基准），归算到网络基准乘 10 得 `0.11+j0.20 pu`；额定基准、额定档下 k=1。本机实测星形 35 个带电相最大模长 `4.734e-5 pu`、相角 `1.020e-3°`，三角 `3.395e-5 pu`、`7.148e-4°`（容差 3.0e-4 p.u. / 0.02°）。另有一道独立于 p.u. 的物理读数核对：把 634 电压读回 kV LN，MoonBit 用 `ZoneBase::phase_voltage_kv()`、OpenDSS 用 `Bus.kVBase()`，两侧都不写死 0.277 常数，最大误差 `6.719e-6` / `4.714e-6 kV`（容差 3.0e-5 kV）。口径与推导见 `docs/VERIFICATION.md` §3.1.2。
 
-完整官方馈线（三台调压器 + 控制器、两组并联电容、三角负荷、633→634 多基准变压器）另存为 OpenDSS 侧参考台账 `cases/ieee13/IEEE13-official.dss`，快照由 `scripts/dump_ieee13_official.py` 导出；四类元件在当前内核的缺口层级记录在 `docs/VERIFICATION.md` §6.1：并联电容已入解算；三角负荷在模型层与三角变体剖面均已启用并通过 OpenDSS 同口径对照；跨基准变压器已在 xfm1 剖面启用并对照通过；调压器固定档位支路与剖面已接入并对照通过，LDC 补偿折算 / 判据层与合成网闭环驱动已落地，真实剖面闭环接入与分相独立停位仍为模型层未支持，不用星形等效或固定变比冒充。边界说明：星形基线剖面仍把 671/646/692 记为等总功率星形等效，作为对照基准保留；三角变体剖面才是官方 delta 接法。
+完整官方馈线（三台调压器 + 控制器、两组并联电容、三角负荷、633→634 多基准变压器）另存为 OpenDSS 侧参考台账 `cases/ieee13/IEEE13-official.dss`，快照由 `scripts/dump_ieee13_official.py` 导出；四类元件在当前内核的缺口层级记录在 `docs/VERIFICATION.md` §6.1：并联电容已入解算；三角负荷在模型层与三角变体剖面均已启用并通过 OpenDSS 同口径对照；跨基准变压器已在 xfm1 剖面启用并对照通过；调压器固定档位支路与剖面已接入并对照通过，LDC 补偿折算 / 判据层、合成网闭环驱动与真实剖面的分相独立闭环均已落地（§3.5、§3.6），不用星形等效或固定变比冒充。边界说明：星形基线剖面仍把 671/646/692 记为等总功率星形等效，作为对照基准保留；三角变体剖面才是官方 delta 接法。
 
 同目录另有两组剖面与对照，把此前标注的两个模型缺口变成可复现的数字：
 
@@ -216,6 +219,17 @@ moon run examples/ieee13_ldc_demo --target native
 
 **第五组对照（OpenDSS 挂 RegControl）**已做，见 `scripts/check_ieee13_regcontrol_opendss.py`：两侧同用台账参数，OpenDSS 停 a=+9、b=+6、c=+9，本库停 +8/+5/+7，最大差 2 档（1.25% 变比）、受控母线最大电压差 `1.239e-2 p.u.`。差 1–2 档有明确原因：本库这一侧旁路了 633→634 的 xfm1 与 634 的 500 kVA 负荷、三角负荷展平为星形，调节器背后的负荷更少，所需补偿也更少。另有一处必须先修的坑：台账 `IEEE13-official.dss` 最后一行 `controlmode=on` 在本机 opendssdirect 0.9.4 下被静默拒绝（`Solution.ControlMode()` 回读 -1），调节器根本不动；脚本显式改用 `static` 并在回读不为 0 时直接失败。口径、实测表与边界见 `docs/VERIFICATION.md` §3.5、§3.6。
 
+**延时 / 最小间隔 / 双向判据**（2026-12-13）：`run_ldc_phases` 增 `delay_ticks` /
+`min_interval_ticks`（同方向越界连续 `delay+1` 拍才动作、同一相两次动作至少间隔），
+方向由调节器支路复功率符号逐相判定，倒送时用 `with_reverse(v_reg_rev, band_rev)`。
+同一组台账参数加延时 2 拍 / 间隔 2 拍后**停位不变**（+8/+5/+7 档），代价是求解次数
+**9 → 25**。这是**控制拍离散近似，不是逐拍精确复现** OpenDSS 的 `Delay=15 s` /
+`TapDelay=2 s` 时序；真秒级动态与分接头机械约束未建模（`docs/VERIFICATION.md` §3.5）。
+
+补一句口径边界：OpenDSS 的 `RegControls` 对象**不暴露** CT rating 字段，本库补偿压降里的
+标尺 k 由停位反推（区间 4.28–6.85，`scripts/derive_regcontrol_ct_scale.py`），属**推导**
+而非直读；推导步骤与可证伪边界见 `docs/VERIFICATION.md` §3.6.1。
+
 ### IEEE 33 节点平衡馈线
 
 ```sh
@@ -224,7 +238,7 @@ moon run examples/ieee33_demo --target native
 
 第一个规模上超过 13 节点的标准算例。数据由 pandapower 3.5.6 的 `networks.case33bw()` 导出到 `cases/ieee33/case33bw.json`（33 母线 / 32 在运支路 / 32 负荷，12.66 kV、10 MVA，文件里带 `source` 与 pandapower 自己的解），`dist/case33.mbt` 由该 fixture 按固定公式生成（`Z_base = 12.66²/10`，每相 `S_pu = (P+jQ)/10`），没有手抄数值。本机：11 次迭代收敛、最低电压 `0.913090479 p.u.`（母线 18）、网损 `0.202677 MW`、功率平衡残差 `-1.16e-12 MW`；与 pandapower 同一份解逐母线最大差 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`（`scripts/check_ieee33_pandapower.py`）。
 
-边界：这是**平衡**算例（三相按对称接入，脚本另断言三相模长一致），且网络数据只来自 pandapower 一处，所以它验证求解器而不是数据转录；没有第二个工具对照，定位是「与 pandapower 同解」，不是三方交叉。IEEE 123 仍是 Planned（需先补四线制中性线与零序，见 `docs/ROADMAP.md`）。
+边界：这是**平衡**算例（三相按对称接入，脚本另断言三相模长一致），且网络数据只来自 pandapower 一处，所以它验证求解器而不是数据转录；没有第二个工具对照，定位是「与 pandapower 同解」，不是三方交叉。这就是 `docs/VERIFICATION.md` §3.0 的**第一层**，不能把它与 §3.2 的 IEEE 13 残差（1.236e-2 p.u.）合并成一句「与 pandapower 一致」。IEEE 123 未接入，状态写作「待补（实现缺口）」——属后续里程碑、不是永久不做，因此也不计入「已支持范围」（需先补四线制中性线与零序，见 `docs/ROADMAP.md` 的「大算例·IEEE 123」）。
 
 ### 独立 Newton 参考
 
@@ -252,7 +266,7 @@ moon run examples/bench_wallclock --target native
 
 ### 内存 RSS 基准与 5000 节点单次记录
 
-`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64`（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值无进程内接口，记为未测，不做估算。两个口径分列不混列：`repeats=1` 为单次求解峰值 RSS，本轮各档进程短于采样窗口、`samples=0`，单次峰值记未测；`repeats=5000` 为进程内重复求解后的稳态驻留 RSS（不是单次峰值，见 §4.2.2），本轮 4 / 13 / 100 / 1000 节点稳态驻留 8.098 / 8.062 / 8.133 / 8.816（峰值）MiB。5000 节点为 2026-12-07 单次归档记录、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.2.2、§4.3。
+`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64`（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值与分配次数无进程内接口，记为未测——那是**证据缺口**而不是范围缺口（见 `docs/VERIFICATION.md` §6），不做估算，也不用 RSS 顶替。两个口径分列不混列：`repeats=1` 为单次求解峰值 RSS，在 `-HoldMs 500` 下 4 / 13 / 100 / 1000 / 5000 节点实测 6.621 / 6.637 / 6.645 / 6.824 / 11.754 MiB（样本 75~90；不加 `-HoldMs` 时进程短于采样窗口、`samples=0`，那才记未测），运行时底噪（`nodes=1`）7.234 MiB；`repeats=5000` 为进程内重复求解后的稳态驻留 RSS（不是单次峰值，见 §4.2.2），本轮 4 / 13 / 100 / 1000 节点稳态驻留 8.098 / 8.062 / 8.133 / 8.816（峰值）MiB。5000 节点为 2026-12-07 单次归档记录、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.2.2、§4.3。
 
 ## 浏览器演示
 
@@ -286,7 +300,7 @@ pwsh scripts/check-release.ps1
 - 只支持单电源辐射网，不支持环网、网络重构和多电源并列；
 - 不提供 Newton–Raphson 主求解器，也不支持 PV 节点和发电机无功限值；
 - 当前三相内核以三线制为主，中性点位移是后处理近似，不是完整四线制节点方程；
-- 变压器模型未覆盖励磁支路、饱和和完整零序网络；跨电压基准的变比变压器（xfm1 剖面）与逐绕组漏阻抗求和口径已支持并与 OpenDSS 对照通过，逐绕组拆分位置在 OpenDSS 侧本就不影响结果（实测见 `docs/VERIFICATION.md` §3.1.3）；调压器分相独立档位已支持（`run_ldc_phases` + 逐相变比，真实剖面停位 a=+8/b=+5/c=+7）并与 OpenDSS RegControl 停位同口径比对（最大差 2 档），**仍未建模**时间延时 / 最小动作间隔与双向（逆调压）判据；三角（线电压）负荷已按支路电流-线注入换算实现，模型层与 IEEE 13 三角变体剖面均已启用并通过 OpenDSS 同口径对照，星形基线剖面保留等功率星形等效作为对照基准；节点并联电容（三相对地导纳）与线路对地电容（pi 模型半充电并入两端母线导纳，`dist/charging.mbt`）均已支持，后者与 OpenDSS 做增量对照；网络 JSON 与网络 CSV 往返都保留 `y_shunt` / `s_delta`（缺口层级见 `docs/VERIFICATION.md` §6.1）；
+- 变压器模型未覆盖励磁支路、饱和和完整零序网络；跨电压基准的变比变压器（xfm1 剖面）与逐绕组漏阻抗求和口径已支持并与 OpenDSS 对照通过，逐绕组拆分位置在 OpenDSS 侧本就不影响结果（实测见 `docs/VERIFICATION.md` §3.1.3）；调压器分相独立档位已支持（`run_ldc_phases` + 逐相变比，真实剖面停位 a=+8/b=+5/c=+7）并与 OpenDSS RegControl 停位同口径比对（最大差 2 档）。时间延时 / 最小动作间隔与双向（逆调压）判据已按**控制拍**离散建模（`delay_ticks` / `min_interval_ticks` / `with_reverse`），但那是离散化近似、不是逐拍精确复现，真秒级时序与分接头机械约束仍未建模；三角（线电压）负荷已按支路电流-线注入换算实现，模型层与 IEEE 13 三角变体剖面均已启用并通过 OpenDSS 同口径对照，星形基线剖面保留等功率星形等效作为对照基准；节点并联电容（三相对地导纳）与线路对地电容（pi 模型半充电并入两端母线导纳，`dist/charging.mbt`）均已支持，后者与 OpenDSS 做增量对照；网络 JSON 与网络 CSV 往返都保留 `y_shunt` / `s_delta`（缺口层级见 `docs/VERIFICATION.md` §6.1）；
 - ZIP 为静态负荷模型，不含动态负荷、暂态和谐波；
 - 项目尚未替代 OpenDSS、pandapower 等成熟系统级工具。
 - 未经校验的拓扑直接交给 `solver/flow.mbt`、`ybus/ybus.mbt` 会以数组越界 abort；这属于调用方违约的前置条件，不是内核可恢复的错误路径。调用方应先通过 `build_topology` 校验，或直接使用 `solve_validated`。

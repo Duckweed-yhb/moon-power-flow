@@ -70,7 +70,8 @@
   与 pandapower 逐母线比对）；§3.5 补加延时前后的停位与求解次数对照；§4.2.1 补运行时
   底噪与分配量替代指标；§5 增加 IEEE 33 对照容差行；§6 更新分配量未测口径。
 - `docs/ROADMAP.md` 新增：调压器延时 / 间隔 / 双向、RegControl CT 口径反推、大算例
-  （IEEE 33 已完成 / IEEE 123 Planned）、三相不平衡潮流缺口盘点（Planned，四条验收）。
+  （IEEE 33 / IEEE 123 两行；后者当时记 Planned，本轮改为「待补（实现缺口）」并注明属后续
+  里程碑）、三相不平衡潮流缺口盘点（四条验收，待补：实现缺口）。
 - `docs/VERIFICATION.md` 新增 §3.1.3（线路对地电容与逐绕组漏阻抗差异），重写
   §3.2 / §6.2 的 pandapower 口径与归因；§6.1 撤销「绕组间漏阻抗差异不建模」这条
   缺口，并把并联电容 / 三角负荷的 CSV 往返标记完成。
@@ -79,6 +80,14 @@
 - `docs/ROADMAP.md` 关闭调压器四项阻塞，单次峰值 RSS 转「已完成」，新增 tag 与
   Release 对齐条目（五个 tag 只在本地，未执行原因写明）。
 - `cases/ieee13/README.md` 补两组变体剖面的边界与实测。
+- **矛盾对账（本轮无功能改动）**：把「与 pandapower 对照」拆成两层，并只在 `docs/VERIFICATION.md` §3.0 定义一次——IEEE 33 同输入同解（逐母线 `2.247e-9 p.u.`、网损 `9.486e-9 MW`），IEEE 13 星形剖面为已知差异（`1.236e-2 p.u. / 0.548°`，未调容差）；README / README_EN / DELIVERY / CONTRIBUTION / ROADMAP 改为引用该节，不再各自概述。
+- 修对撞原文①（调压器「未支持」vs 已实现 +8/+5/+7）：`README.md`「已知边界」、`README_EN.md` 未实现段、`CONTRIBUTION.md` 调压器边界、`docs/VERIFICATION.md` §6.1 调压器行与 §6、`README.md`「固定档位调压器」段、`README.md`「官方完整馈线」段、`cases/ieee13/README.md` 末段，以及 §3.3 的两条「未执行项」（其一仍写「第五组对照未执行」，与 §3.6 的 PASS 直接顶撞）与 §3.6 的「未做」行，共十一处仍写「时间延时 / 最小动作间隔与双向判据未建模」「闭环接入真实 IEEE 13 剖面、分相独立停位仍属未支持缺口」「控制律层（部分未支持）」「第五组对照未执行」，与 `1dc3853` 的实现（`delay_ticks` / `min_interval_ticks` / `with_reverse`、`run_ldc_phases` 停位 a=+8/b=+5/c=+7）及 §3.5 / §3.6 实测矛盾；十一处统一为「已支持（控制拍离散近似，非逐拍精确复现）」，并补 9 → 25 的求解代价说明。
+- 修对撞原文②（单次峰值 RSS「未测」vs 已实测）：`CONTRIBUTION.md` 第 4 条写「单次峰值 RSS（未测）」、`README.md`「内存 RSS 基准」段写「本轮各档进程短于采样窗口、`samples=0`，单次峰值记未测」，与 §4.2.1 的 6.621 / 6.637 / 6.645 / 6.824 / 11.754 MiB（`-HoldMs 500`）矛盾；两处改为实测数字，并把「未测」限定在分配器累计分配量与分配次数（证据缺口，不是范围缺口）。
+- CT rating 写成能力边界：`RegControls` 不暴露 CT rating 字段，k 由停位反推（区间 4.28–6.85），属推导而非直读（§6.1 行 + §3.6.1 + ROADMAP）；`README_EN.md` 的未实现清单把 CT rating 单列为证据缺口，与真秒级时序（实现缺口）分开；`README.md` 的 LDC 段补同一句口径边界。
+- 状态三态收口：ROADMAP 顶部加状态词表（已支持 / 待补（实现缺口）/ 待补（证据缺口）/ 永久不做）与终态声明，逐行改写状态列；IEEE 123 拆成独立行并注明「后续里程碑，不是永久不做」；分配量标「待补（证据缺口）」并说明它是证据缺口而非范围缺口。头部「能力只有三种状态」与表内四行（待补按缺口性质拆两栏）的矛盾一并改掉；`README.md` 的「IEEE 123 仍是 Planned」与 `README_EN.md` 的 `## Planned` 小节标题改为后续里程碑 / 非永久排除，并引用同一词表。
+- `PROVENANCE.md` 补 `cases/ieee33/case33bw.json` 条目：Baran & Wu 33 节点经 pandapower 3.5.6 `networks.case33bw()` 导出，记许可、`source` 字段与比对层级（§3.0 第一层）；此前该第三方数据文件不在来源清单里，属数据来源缺口。
+- 版本对齐：记录 `v0.3.0` tag 指向 `aa0efbf`、源码树领先 5 个提交，明确 README / README_EN / DELIVERY 的实测数字对应源码树而非 Mooncakes 包；修掉「pandapower 对照仍为 FAIL」这类过期措辞。
+- 测试计数：`docs/VERIFICATION.md` 头部与 §6 由 230/230（并残留一句 226/226 的自述）改为本机实测 240/240。
 
 ## [0.3.0] - 2026-12-09
 
