@@ -1,0 +1,173 @@
+# 范围定义（SCOPE）
+
+> 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
+> `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
+> `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
+> 最后校准：2026-12-14（`0.4.0` 之后）。本轮只写范围，**不改代码、不改算例输入、
+> 不改任何容差**。
+
+## 1. 三种状态，没有第四种
+
+| 状态 | 含义 | 计入可交付范围 |
+|---|---|---|
+| 已支持 | 有实现、有测试，**且有可指认的真实证据**（见 §2） | 是 |
+| 后续里程碑 | 没做，或做了但证据不足；有书面预算（§5） | 否 |
+| 永久非目标 | 明确排除在定位之外（§6） | 否 |
+
+「部分支持」「基本可用」「进行中」「阻塞」都不是状态。能力只取上表三值；一个条目
+不允许同时是「已支持」和「待补」。
+
+`KNOWN-DIFFERENCE` 与「永久证据缺口」是**证据判定**（这条对照/这个指标是什么结论），
+不是能力状态：它们出现在证据列与 §5，不改变条目在 §3/§5/§6 的归属。例如第五组
+RegControl 对照判 `KNOWN-DIFFERENCE`（不是通过），而调压器控制律本身仍是「已支持」——
+因为它的证据是另外两条（固定档位 OpenDSS 对照 + 真实剖面闭环实测）。
+
+## 2. 什么算「真实证据」
+
+一条能力要留在「已支持」，必须同时给得出三样：**实现文件、测试文件、真实证据**。
+证据只认下面三类：
+
+- **E1 第三方对照**：`scripts/check_*.py` 一类脚本 + 本机实测的最大误差数字，
+  数字记录在 `docs/VERIFICATION.md` §3.x。
+- **E2 可复现实测**：仓库内的示例/基准程序 + 记录在案的实测数字（§3.5 闭环停位、
+  §3.8 三算例、§4 性能）。
+- **E3 精确断言**：测试里写死的解析闭式解或逐字段相等断言。**只适用于纯计算与编解码**
+  （序分量、VUF、越限计数、单位换算、JSON/CSV 编解码），因为这类能力的规格就是定义本身；
+  **不适用于求解器、设备模型与控制器**——那三类必须拿出 E1 或 E2。
+
+指不全的条目一律降到「后续里程碑」并写判据（§5）。本轮据此降级了三条：OLTC 控制器、
+ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 条目）。
+
+## 3. 已支持
+
+| # | 能力 | 实现 | 测试 | 证据（类型 + 数字 + 位置） |
+|---|---|---|---|---|
+| 1 | 三相不平衡前推回代求解（3×3 相间互阻抗、逐相状态、缺相传播） | `dist/sweep.mbt`、`dist/model.mbt`、`dist/topology.mbt` | `dist/dist_test.mbt`、`dist/fixtures_test.mbt`、`dist/closed_form_test.mbt`、`dist/boundary_test.mbt` | E1：IEEE 13 星形剖面 OpenDSS 对照，32 相模长 `4.028e-5 p.u.`、相角 `7.921e-4°`（`scripts/check_ieee13_opendss.py`、`check_ieee13_angles_opendss.py`，§3.1） |
+| 2 | 三角（线电压）负荷 | `dist/delta.mbt` | `dist/delta_test.mbt` | E1：IEEE 13 三角变体，32 相 `3.027e-5 p.u.` / `6.277e-4°`（`check_ieee13_delta_opendss.py`，§3.1.1） |
+| 3 | 节点并联电容（三相对地导纳） | `dist/model.mbt`、`dist/sweep.mbt` | `dist/shunt_test.mbt` | E1：IEEE 13 剖面含 cap1/cap2 的整组对照，模长 `4.028e-5 p.u.`（§3.1） |
+| 4 | 线路对地电容（pi 半充电并入两端母线） | `dist/charging.mbt` | `dist/charging_test.mbt` | E1：「开启减关闭」增量对照，两侧增量差 `3.695e-9 p.u.`（`check_ieee13_charging_opendss.py`，§3.1.3） |
+| 5 | 变压器变比 / 相移 / 跨电压基准（`ZoneBase`、`TxNameplate`、逐绕组 %R 求和） | `dist/txbase.mbt`、`dist/txshift.mbt`、`dist/model.mbt` | `dist/txbase_test.mbt`、`dist/txshift_test.mbt`、`dist/tx_test.mbt` | E1：xfm1 两组 35 相 `4.734e-5` / `3.395e-5 p.u.`，逐绕组不等变体 `4.745e-5 p.u.`，634 物理读数 `6.719e-6` / `4.714e-6` / `6.802e-6 kV`（`check_ieee13_xfm1_opendss.py`，§3.1.2、§3.1.3） |
+| 6 | 固定档位调压器支路（星形 / 三角两组剖面） | `dist/cases.mbt`、`dist/model.mbt` | `dist/regulator_test.mbt` | E1：32 相模长 `4.050e-5` / `3.046e-5 p.u.`，相角 `7.930e-4°` / `6.320e-4°`（`check_ieee13_reg_opendss.py`，§3.1） |
+| 7 | 调压器 LDC 控制律（PT/CT 折算、R+jX 补偿、分相独立闭环、控制拍延时 / 最小间隔 / 双向） | `dist/ldc.mbt`、`dist/ldc_loop.mbt` | `dist/ldc_test.mbt`、`dist/ldc_loop_test.mbt` | E2：真实 IEEE 13 剖面停位 a=+8/b=+5/c=+7、9 次求解；加延时 2 拍 / 间隔 2 拍停位不变、求解 9 → 25（`examples/ieee13_ldc_demo`，§3.5）。第五组 OpenDSS RegControl 对照为 `KNOWN-DIFFERENCE`（+9/+6/+9，最大差 2 档 / `1.239e-2 p.u.`），**不作通过性证据**（§3.6） |
+| 8 | 网络模型与结果 JSON/CSV 编解码（含 `y_shunt` / `s_delta` / 逐相变比 / provenance） | `dist/network_io.mbt`、`dist/network_csv.mbt`、`dist/result_csv.mbt`、`dist/provenance.mbt` | `dist/network_io_test.mbt`、`dist/network_csv_test.mbt`、`dist/result_csv_test.mbt`、`dist/provenance_test.mbt` | E2 + E3：xfm1 剖面 JSON 往返偏差由 `5.4e-3 ~ 1.5e-2 p.u.` 修到 `4.4e-16 p.u.`；CSV 往返逐字段相等（`==`），结果 CSV 与 JSON 在 1e-12 容差内一致（§6.1） |
+| 9 | 对称分量 / VUF / 越限与风险汇总指标 | `dist/unbalance.mbt`、`dist/limits.mbt` | `dist/unbalance_test.mbt`、`dist/limits_test.mbt` | E3：解析定义与手算期望写死在测试里（纯计算，§2 例外条款） |
+| 10 | 批量负荷曲线 / 节点级快照 / 风险摘要 | `dist/profile.mbt` | `dist/profile_test.mbt` | E3：步进结果、越限时长换算与 CSV 表头在测试内固定期望 |
+| 11 | 逐支路逐相 N-1 开相筛查 | `dist/contingency.mbt` | `dist/contingency_test.mbt`、`dist/contingency_failure_test.mbt` | E3：测试构造成功 / 未收敛 / 拒绝 / 失电四类场景并断言分级与排序（规格即定义） |
+| 12 | 规模与内存基准（不是性能承诺） | `examples/scale_demo`、`examples/bench_memory`、`examples/bench_wallclock` | —（基准程序本身） | E2：4→5000 节点迭代数恒为 5；单次峰值 RSS `6.621 / 6.637 / 6.645 / 6.824 / 11.754 MiB`，底噪 `7.234 MiB`（§4.1–§4.2） |
+| 13 | 三算例同输入同解对照（IEEE 33 / CIGRE MV / Kerber） | `dist/case33.mbt`、`dist/cigre_mv.mbt`、`dist/kerber.mbt` | `dist/case33_test.mbt`、`dist/cigre_mv_test.mbt`、`dist/kerber_test.mbt` | E1：逐母线最大差 `2.247e-9` / `1.406e-8` / `8.943e-10 p.u.`，口径见 §4 |
+
+## 4. 三算例同解的唯一口径表
+
+「1e-8 量级同解」这个说法只在**这张表**里成立；其它文件引用本表，不再复述数字。
+三个算例都是**平衡**工况（每相相同），两侧同数据、同方程，差异只剩求解器与收敛精度；
+数据都出自 pandapower 一处，因此验证的是求解器，不是数据转录的独立性，也不构成三方交叉。
+
+| 项 | IEEE 33 | CIGRE MV | Kerber |
+|---|---|---|---|
+| 上游 | pandapower 3.5.6 `networks.case33bw()` | `create_cigre_network_mv(with_der=False)` | `create_kerber_vorstadtnetz_kabel_1()` |
+| 基准 | 12.66 kV / 10 MVA | 110 kV 与 20 kV / 25 MVA | 10 kV 与 0.4 kV / 0.63 MVA |
+| 母线 / 支路 | 33 / 32 | 18 / 17（**15 个真实母线 + 3 个开断辅助母线**） | 294 / 293 |
+| 收敛判据 | 1e-12 p.u. | 1e-12 p.u. | 1e-12 p.u. |
+| 迭代次数 | 11 | **未记录**（测试只打印残差；本轮不改代码） | **未记录**（同上） |
+| 对照容差（逐母线模长） | `5e-6 p.u.`（既有登记，`docs/VERIFICATION.md` §5） | `1e-6 p.u.` | `1e-6 p.u.` |
+| 对照容差（网损 / 根注入） | `1e-5 MW` | `1e-5 MW` | `1e-6 MW` |
+| 实测最大残差（逐母线模长） | `2.247e-9 p.u.` | `1.406e-8 p.u.` | `8.943e-10 p.u.` |
+| 实测网损差 | `9.486e-9 MW` | `9e-9 MW` | `6e-12 MW` |
+| 证据位置 | `dist/case33_test.mbt`；`scripts/check_ieee33_pandapower.py`；`cases/ieee33/case33bw.json`；§3.7 | `dist/cigre_mv_test.mbt`；§3.8.1 | `dist/kerber_test.mbt`；§3.8.2 |
+
+两点必须一起读：
+
+- 三个容差不统一（IEEE 33 为 `5e-6`，后两个为 `1e-6`），本轮**不改阈值**，只把三个值并列；
+  实测都远在容差之内（最差 `1.406e-8 p.u.`，对 `1e-6` 仍有 70 倍余量）。
+- 迭代次数一栏只填得出 IEEE 33 的 11；另两个的测试没有打印迭代数，本轮不改代码取不到，
+  如实留空并在此注明，不用估算填。
+
+与 IEEE 13 的关系：那是**第二层**（两侧表达能力不同），残差 `1.236e-2 p.u. / 0.548°`，
+判 `KNOWN-DIFFERENCE`、不是通过，也不是本表的一部分（§3.2、§6.2）。
+
+## 5. 后续里程碑（含书面预算）
+
+每条给出：缺什么模块、卡在哪、验收判据、本轮为什么不做。
+
+**M1 IEEE 123（四线制中性线 + 零序通路）**
+- 要补的模块：`dist/neutral.mbt` 由「一阶后处理近似」改为四线制节点方程（中性线阻抗逐段、
+  中性点作为独立未知量）；`dist/sweep.mbt` 支持 (3+1) 导线回代；新增 `dist/sequence.mbt`
+  的零序通路与接地方式建模；`cases/` 下补 IEEE 123 的四线制剖面对照脚本。
+- 卡在哪：本库当前是单源辐射三线制 + 恒功率负荷；四线制要同时改未知量维度、接地方式与
+  量测口径，并把现有 8 组 OpenDSS 对照全部重跑确认无回归。
+- 验收判据：与 OpenDSS 四线制算例（`IEEE123Nodeckt.dss` 一类）对照——①逐中性线电流
+  与 DSS 一致（容差另定，先按相电流的 `3e-4 p.u.` 量级试）；②对称分量分解后零序电流
+  与 DSS 一致；③三相不平衡工况下 VUF 一致；④不接受用 33 节点或星形等效代替。
+- 本轮不做：它需要动求解器核心，会把 8 组刚全绿的 OpenDSS 对照全部重测，而本轮的目标是
+  范围出处唯一化，不是扩能力。
+
+**M2 调压器真秒级时序与分接头机械约束**
+- 缺：`Delay=15 s` / `TapDelay=2 s` 的真实时间轴、分接头动作次数与机械寿命约束。
+- 卡在哪：稳态回代没有时间轴，「拍」是本库自引入的离散步长；换秒级要先定采样周期与事件
+  调度，属于求解器外层的仿真框架。
+- 验收判据：给定时长与 Δt 的时序场景下，与 OpenDSS 的调节器动作序列（动作时刻 + 档位）
+  逐次一致；容差先按「同一拍内动作」定义。
+- 本轮不做：同上，且现有控制拍实现已能表达延时/间隔/双向机制（§3.5）。
+
+**M3 RegControl 的 CT rating 直读**
+- 缺：OpenDSS `RegControls` 不暴露 CT rating 字段（本机 opendssdirect 0.9.4 实测），
+  目前只能由停位反推 k（区间 4.28–6.85，`scripts/derive_regcontrol_ct_scale.py`）。
+- 卡在哪：上游库能力缺失，不是本库能补的。
+- 验收判据：若某版 opendssdirect 暴露该字段，用直读值重做 §3.6 对照，并与反推区间比对。
+- 本轮不做：缺上游能力。
+
+**M4 pandapower 第二层升格为可采纳证据**
+- 缺：pandapower 侧标量序分量线路无法表达 3×3 相阻抗、无分相 shunt、无开相开关。
+- 卡在哪：上游表达能力；当前残差 `1.236e-2 p.u. / 0.548°` 已书面归因。
+- 验收判据：残差进入 OpenDSS 既有口径（`3.0e-4 p.u. / 0.02°`）以内，且不靠放宽容差。
+- 本轮不做：同上。
+
+**M5 OLTC 控制器的外部对照（本轮由「已支持」降级）**
+- 缺：`dist/oltc.mbt` 的档位控制器（死区、限位、最大动作次数）只有解析单测，
+  没有任何第三方对照或实测目录。
+- 卡在哪：需要一个挂了 OLTC 控制器的 OpenDSS 算例做同口径对照。
+- 验收判据：受控母线电压与最终档位与 OpenDSS 一致（档位差 0，电压 `0.02 p.u.` 以内）。
+- 本轮不做：不新增对照。
+
+**M6 ZIP 静态负荷的外部对照（本轮由「已支持」降级）**
+- 缺：恒阻抗 / 恒电流分量只有解析单测；OpenDSS 侧的 IEEE 13 负荷（model2/model5）
+  在既有对照里被统一展平为恒功率，ZIP 没有被外部验证过。
+- 卡在哪：要先把 IEEE 13 的 model2/model5 按官方参数接入剖面，才能两侧同口径比。
+- 验收判据：两侧同为 ZIP（同指数、同比例）时逐相电压 `3.0e-4 p.u.` 以内。
+- 本轮不做：那会改动 `cases/` 的算例输入，而本轮一个输入都不许动。
+
+**M7 中性点位移近似（本轮并入 M1）**
+- 现状：`dist/neutral.mbt` 是「中性线阻抗 + 电流」的一阶后处理近似，只有解析单测。
+- 归并理由：它的正确替换就是四线制节点方程（M1），单独留一条会与 M1 权重叠。
+
+**M8 第五组对照的同馈线变体（替代判据）**
+- 缺：一个与 MoonBit 侧**同一张网**的 OpenDSS 变体（同样旁路 xfm1 与 634 负荷、三角负荷
+  展平为星形），用来把「控制器对控制器」的停位差压到 0 档。
+- 卡在哪：要新建并核对变体 DSS，两侧都要重跑；现有对照两侧下游不是同一张网，
+  「档位相等」不是良定义命题。
+- 验收判据：停位差 **0 档**、受控母线 `|dV| ≤ 3.0e-4 p.u.`；现在的 `2 档 / 0.02 p.u.`
+  已降级为回归上界（越过即失败，落在界内不等于通过）。
+- 本轮不做：不新增对照。
+
+## 6. 永久非目标
+
+- **环网 / 弱环网 / 多电源并列 / 网络重构**：定位是辐射配电网。
+- **PV 节点与发电机无功限值、OPF**：本库不做发电侧优化。
+- **Newton-Raphson 主求解器与连续潮流（电压崩溃裕度）**：前推回代是本库的求解路径。
+- **动态、暂态、谐波**：静态潮流内核。
+- **分配器累计分配量与分配次数**：MoonBit 运行时未暴露分配计数接口（143 个 `.mbti`
+  检索命中 0），本库**不引入自建分配器**来伪造该指标——这是**永久证据缺口**，
+  替代证据是 RSS 三项（`6.621–11.754 MiB`、底噪 `7.234 MiB`、5000 节点净增量 `+4.520 MiB`）。
+- **与外部工具的墙钟 / 内存横向排名**：基准网架是仓内合成馈线，外部侧没有同拓扑、
+  同命令、同采样的 harness，口径不可比。
+- **取代 OpenDSS / pandapower 等系统级工具**：本库是库，不是工具链替代品。
+
+## 7. 引用规则
+
+1. 能力状态只在 §3 / §5 / §6 定义。其它文件写「见 `docs/SCOPE.md`」，不再列清单。
+2. 三算例的数字只在 §4 出现；README、README_EN、DELIVERY、ROADMAP 的**对外表述**
+   只引用不复述。`docs/VERIFICATION.md` §3.7 / §3.8 / §5 保留推导与容差依据——那是本表的
+   **来源**而不是副本；但 §3.0 的层口径与文件头的摘要句只写指针。
+3. 改状态（升级 / 降级）是一次显式动作：改本文件、同步 `docs/ROADMAP.md` 的对应行，
+   并在 CHANGELOG 里记一句；不允许在两处各写一半。
+4. 本文件不记录发布事项（版本、tag、Release），那部分在 `docs/ROADMAP.md` 末尾两行。

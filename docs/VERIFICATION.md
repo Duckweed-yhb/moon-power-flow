@@ -6,9 +6,9 @@
 > 已做**：本库分相闭环停 a=+8/b=+5/c=+7，OpenDSS 停 +9/+6/+9，见 §3.6；CT 标尺
 > 不可直读、改由停位反推，见 §3.6.1。
 >
-> 与 pandapower 有两组量级完全不同的数字，**口径只在 §3.0 定义一次**：IEEE 33 是
-> 同输入同解（1e-8 量级以内，§3.7），IEEE 13 是有书面归因的已知差异
-> （1.236e-2 p.u. / 0.548°，§3.2、§6.2），未调容差。
+> 与 pandapower 有两类对照，**层口径只在 §3.0 定义一次，三个同解算例的数字只在
+> `docs/SCOPE.md` §4 的三算例表里出现一次**：第一层同输入同解（三算例），IEEE 13
+> 是有书面归因的已知差异（数字见 §3.2、§6.2），未调容差。
 >
 > 单次求解峰值 RSS 已拿到真实数字（§4.2.1），分配器累计分配峰值属**永久证据缺口**
 > （运行时没有分配计数接口，本库不自建分配器伪造），不是范围缺口，见 §6 与 ROADMAP 状态词表。
@@ -77,43 +77,33 @@
 - `tx_oltc_open` 的 b 相在基准工况断开，`load_demand_active` 仍计入三相需求，
   平衡恒等式必须用 `served_load_demand_active`（排除断开相）核对。
 
-### 3.0 与 pandapower 的两种对照口径（全仓唯一出处）
+### 3.0 与 pandapower 的层口径（唯一出处见 `docs/SCOPE.md`）
 
-本库与 pandapower 有两组数字，相差约 5.5×10⁶ 倍，分开看各自成立，并排看就容易
-被读成「这项能力到底支不支持」。口径只在本节定义一次，README、README_EN、ROADMAP、
-CONTRIBUTION、DELIVERY 一律引用本节，不再各自复述：
+本库与 pandapower 有两类对照，量级差五个数量级，分开看各自成立，并排读就容易被读成
+「这项能力到底支不支持」：
 
-| 层 | 算例 | 两侧是否同一组方程 | 本机实测差 | 结论 |
-|---|---|---|---|---|
-| 第一层：同输入同解 | IEEE 33（`cases/ieee33/case33bw.json`，pandapower 3.5.6 `networks.case33bw()` 导出） | 是——母线 / 负荷 / 阻抗取自同一份 fixture，只剩求解器与收敛精度之差 | 逐母线电压 `2.247e-9 p.u.`、网损 `9.486e-9 MW`、根注入 `5.709e-8 MW` | 与 pandapower 同解（§3.7） |
-| 第二层：表达能力不同 | IEEE 13 星形剖面（`scripts/check_ieee13_pandapower.py`） | 否——pandapower 侧线路只有标量序分量 R/X、无分相 shunt、无开相开关 | `1.236e-2 p.u. / 0.548°`（对齐序阻抗口径前 `7.828e-2 / 3.841°`） | `KNOWN-DIFFERENCE`，不是通过（§3.2、§6.2） |
+- **第一层：同输入同解**——两侧数据、方程相同，差异只剩求解器与收敛精度。现有三个算例
+  （IEEE 33 / CIGRE MV / Kerber）；**基准、容差、迭代、实测残差与证据位置只在
+  `docs/SCOPE.md` §4 的「三算例同解唯一口径表」出现一次**，本节与其它文件只引用不复述。
+- **第二层：表达能力不同**——IEEE 13 星形剖面；pandapower 侧线路只有标量序分量 R/X、
+  无分相 shunt、无开相开关，判 `KNOWN-DIFFERENCE`、不是通过（归因与数字见 §3.2、§6.2）。
 
-判读规则（三条，缺一条这两组数字就不能并排引用）：
+判读规则两条：
 
-1. 「与 pandapower 一致」只在第一层成立，且必须带算例名（IEEE 33）与数字（1e-8
-   量级以内）；第二层不论容差怎么放宽都不是「一致」，是「有书面归因的已知差异」。
-2. 第二层没有为做绿而放宽容差：判定仍用 OpenDSS 口径 `3.0e-4 p.u. / 0.02°`，32 个
-   带电相里 29 相超差；脚本以归因上界 `2e-2 p.u. / 0.6°` 作回归门禁，输出固定带
-   `KNOWN-DIFFERENCE`（§5）。放宽到 2e-2 p.u. 时它可以当「量级正确」的旁证，但那
-   不是验收结论。
-3. 第一层验证的是**求解器**，不是数据转录的独立性——两侧数据出自同一处（§3.7
-   「边界」）；第二层验证的是「在表达能力缺口下量级与符号结构仍可解释」（§3.2 归因
-   三项）。两条都不构成第三方交叉验证。
+1. 「与 pandapower 一致」只对第一层成立，且必须带算例名；第二层不论容差怎么放宽都不是
+   「一致」，是「有书面归因的已知差异」。
+2. 第一层验证的是**求解器**，不是数据转录的独立性——两侧数据出自同一处；第二层验证的是
+   「在表达能力缺口下量级与符号结构仍可解释」。两条都不构成第三方交叉验证。
 
-一句话版本（全仓引用这一句，不要改写数字）：**IEEE 33 案例为同输入同解对照，电压
-与网损差在 1e-8 量级以内；其余算例与 pandapower 存在 1.236e-2 p.u. / 0.548° 量级
-差异，已标 KNOW-DIFFERENCE 并给出归因（§3.2、§6.2），未调容差。**
+第二层没有为做绿而放宽容差：判定仍用 OpenDSS 口径 `3.0e-4 p.u. / 0.02°`，32 个带电相里
+29 相超差；脚本以归因上界 `2e-2 p.u. / 0.6°` 作回归门禁，输出固定带 `KNOWN-DIFFERENCE`（§5）。
+放宽到 2e-2 p.u. 时它可以当「量级正确」的旁证，但那不是验收结论。
 
-**第一层现有三个同输入同解算例**（同一份 fixture、同一组方程，差异只剩求解器与收敛精度）：
-
-| 算例 | 母线 / 支路 | 逐母线 \|V\| 最大差 | 网损差 | 位置 |
-|---|---:|---|---:|---|
-| IEEE 33（平衡单馈线） | 33 / 32 | `2.247e-9 p.u.` | `9.486e-9 MW` | §3.7 |
-| CIGRE MV（双变压器、两个电压区、线路充电） | 18 / 17（15 个真实母线 + 3 个开断辅助母线） | `1.406e-8 p.u.` | `9e-9 MW` | §3.8 |
-| Kerber 郊区电缆网（294 母线） | 294 / 293 | `8.943e-10 p.u.` | `6e-12 MW` | §3.8 |
-
-三个算例覆盖平衡单馈线、多电压区带充电、大规模电缆网三种形态，就不再是「一例孤证」。
+第一层现有三个算例（IEEE 33 / CIGRE MV / Kerber），覆盖平衡单馈线、多电压区带充电与
+大规模电缆网三种形态；它们的基准、容差、迭代、实测残差与证据位置只在
+`docs/SCOPE.md` §4 的「三算例同解唯一口径表」出现一次，本节不复述数字。
 pandapower 自带的 `case9` / `case14` / `case118` 是环网 + PV 母线，不进这一层（§6 有逐项实测）。
+各算例的推导与边界在本文件 §3.7（IEEE 33）、§3.8.1（CIGRE MV）、§3.8.2（Kerber）。
 
 ### 3.1 本机 OpenDSS 对照结果（2026-12-08 复跑，native）
 
@@ -551,7 +541,7 @@ OpenDSS 停位对照是两件事。
 | OpenDSS RegControl（controlmode=static） | +9, +6, +9 | 1.056033, 1.037386, 1.056050 | — |
 | 本库 LDC 分相闭环 | +8, +5, +7 | 1.049909, 1.031190, 1.043662 | 9 次 |
 
-结论：**`KNOWN-DIFFERENCE`，不作为通过性证据**（归入待补：证据缺口）。实测最大档位差
+结论：**`KNOWN-DIFFERENCE`，不作为通过性证据**（替代判据见 `docs/SCOPE.md` §5 的 M8）。实测最大档位差
 2 档（1.25% 变比）、受控母线最大电压差 `1.239e-2 p.u.`；数值照旧记录，改的只是判定。
 
 为什么不再判 PASS——三句，逐句可核：
@@ -568,7 +558,7 @@ OpenDSS 停位对照是两件事。
    证明调节器支路建模；§3.4 / §3.5 的单测锁住闭环方向、入带即停与分相独立。降级的是
    「控制器对控制器的停位等价」这一条，不是稳压器能力本身，也不是 §6.1 那行的状态。
 
-可证伪的替代判据（待补：证据缺口）：把 OpenDSS 侧改成与 MoonBit 侧**同一张网**（同样
+可证伪的替代判据（`docs/SCOPE.md` §5 的 M8）：把 OpenDSS 侧改成与 MoonBit 侧**同一张网**（同样
 旁路 xfm1 与 634 负荷、三角负荷展平），在该变体 DSS 上要求停位差 **0 档**、
 `|dV| ≤ 3.0e-4 p.u.`；该 DSS 建出来之前，本条只作已知差异记录。脚本里的 2 档 /
 0.02 p.u. 同时降级为**回归上界**：越过即失败，落在界内只说明对照没有脱离上面的书面
@@ -930,7 +920,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | IEEE 13 pandapower 对照（第二层，层口径见 §3.0） | 判定仍按 OpenDSS 口径 abs 3.0e-4 p.u. 模长、0.02° 相角，32 个带电相 | 容差不为准入而放宽；对齐后本机残差 1.236e-2 p.u. / 0.548°（未对齐时 7.828e-2 p.u. / 3.841°），**仍超差，因此降级为已知差异**（§3.2、§6.2），不作为第二实现证据 |
 | pandapower 归因上界（脚本退出码依据） | abs 2.0e-2 p.u. 模长、0.6° 相角 | 不是验收容差，是「归因仍成立」的上界：残差落在区间内返回 0 并打印 `KNOWN-DIFFERENCE`，越界返回 1。取值在本轮实测 1.236e-2 / 0.548° 之上留约 60% 余量，只用来挡「对照结果脱离书面解释」的回归 |
 | LDC 补偿器内部单测 | 解析手算口径，无外部对照容差 | 补偿电压折算、PT/CT 缩放与动作方向由闭式定义与边界值锁定，不与外部求解器比对；见 `dist/ldc_test.mbt`、§3.3 |
-| LDC 分相闭环停位（vs OpenDSS RegControl） | abs 2 档（=1.25% 变比）、受控母线 abs 0.02 p.u.，3 相——**回归上界，不是验收容差** | 两侧下游不是同一张网（本库旁路 xfm1 与 634 负荷、三角负荷展平为星形），「档位相等」在此不是良定义命题；阈值由 `c0a5868` 引入且刚好盖住实测差，不能当验收门限。本机 2 档 / 1.239e-2 p.u.，判定 `KNOWN-DIFFERENCE`（待补：证据缺口）；越过上界即失败，落在界内只说明未脱离书面解释，见 §3.6 |
+| LDC 分相闭环停位（vs OpenDSS RegControl） | abs 2 档（=1.25% 变比）、受控母线 abs 0.02 p.u.，3 相——**回归上界，不是验收容差** | 两侧下游不是同一张网（本库旁路 xfm1 与 634 负荷、三角负荷展平为星形），「档位相等」在此不是良定义命题；阈值由 `c0a5868` 引入且刚好盖住实测差，不能当验收门限。本机 2 档 / 1.239e-2 p.u.，判定 `KNOWN-DIFFERENCE`（替代判据见 SCOPE §5 M8）；越过上界即失败，落在界内只说明未脱离书面解释，见 §3.6 |
 | IEEE 33 节点 vs pandapower（第一层，层口径见 §3.0） | 逐母线 abs 5e-6 p.u.；网损 / 根注入 abs 1e-5 MW | 两侧同数据同方程（fixture 由 pandapower 导出），差异只剩求解器与收敛精度；本机最大 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`，见 `scripts/check_ieee33_pandapower.py`、§3.7 |
 | CIGRE MV vs pandapower（第一层） | 逐母线 abs 1e-6 p.u.；网损 / 根注入 abs 1e-5 MW | 同上；两侧同方程的关键是把三条单端带电联络线（开断开关 + 辅助母线）建进本库。实测最大 `1.406e-8 p.u.`（70 倍余量）、网损差 `9e-9 MW`，见 `dist/cigre_mv_test.mbt`、§3.8.1 |
 | Kerber 郊区电缆网 vs pandapower（第一层） | 逐母线 abs 1e-6 p.u.；网损 / 根注入 abs 1e-6 MW | 同上；pandapower 侧把变压器励磁支路置零（本库只建模串联漏阻抗），两侧解得同一组方程。实测最大 `8.943e-10 p.u.`、网损差 `6e-12 MW`，见 `dist/kerber_test.mbt`、§3.8.2 |
@@ -939,10 +929,11 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 
 ## 6. 未执行项与原因（不得据此推断通过）
 
-本节区分两种「没做完」，术语与 ROADMAP 的状态词表一致：**实现缺口**是代码里真的
-没这个能力（如四线制中性线方程、IEEE 123）；**证据缺口**是能力已实现、但本机拿不到
-可观测的验证材料（如分配器累计分配量、CT rating 直读）。证据缺口不扣减已支持范围，
-但也不能写成「已支持并有证据」；两种缺口都不计入能力的「已支持」。
+本节的两种缺口**不是能力状态**：能力状态只有 `docs/SCOPE.md` §1 的三个词（已支持 /
+后续里程碑 / 永久非目标）。这里的「实现缺口」对应 SCOPE §5 的后续里程碑（如四线制中性线
+方程、IEEE 123），「证据缺口」是能力已实现但本机拿不到可观测材料的**证据判定**——
+其中分配器累计分配量已被定死为永久证据缺口（SCOPE §6），其余（如 CT rating 直读）
+对应 SCOPE §5 的里程碑。两种缺口都不扣减已支持范围，但也不能写成「已支持并有证据」。
 
 - **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组、IEEE 13 xfm1 三个变体、线路对地电容增量、OpenDSS RegControl 停位）：本机已执行。** 2026-12-12 在本机
   Python 3.13.5 上跑通：OpenDSS 侧用 user site-packages 的 `opendssdirect.py`
@@ -1016,12 +1007,12 @@ kVA 基准都不改变 OpenDSS 结果（§3.1.3），本库的求和口径与之
 变体验证；③网络 CSV 往返已带 `y_shunt` / `s_delta`，且结果 JSON 可带 provenance
 （`source` + 电压区基准 + 铭牌出处）。
 
-| 元件 | 官方真实参数 | 模型层现状 | 缺口层级与待补能力 | 状态 |
+| 元件 | 官方真实参数 | 模型层现状 | 缺口层级与后续工作（SCOPE §5） | 状态 |
 |---|---|---|---|---|
-| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/ldc.mbt` 为 LDC 补偿折算 + 判据层：PT/CT 变比缩放、二次侧 R+jX 补偿压降 `V_comp=V_pt−I_ct·(R+jX)`、V 口径目标/死区、档位限位与升/降/保持/限位判据，`dist/ldc_test.mbt` 八条单测；`dist/ldc_loop.mbt` 为闭环调档驱动：求解→读二次侧电压与支路电流→LDC 判据→改 tap→重解，含防抖、重收敛再判、限位即停三个防呆，`dist/ldc_loop_test.mbt` 七条单测在合成馈线上锁定方向与终态；`dist/oltc.mbt` 仍是三相共用整数档位、直读母线电压模长判带 | **控制律层（已支持，按控制拍离散）**：已做 LDC 补偿量测折算、方向判据、分相独立闭环（每相 tap 独立，`run_ldc_phases`）、真实剖面前后对照（§3.5）、OpenDSS RegControl 停位对照（§3.6），以及控制拍层面的动作延时 / 最小动作间隔 / 双向（逆调压）判据（`delay_ticks` / `min_interval_ticks` / `with_reverse`，§3.5）。**口径边界**：OpenDSS 的 `RegControls` 对象不暴露 CT rating 字段，本库通过 `scripts/derive_regcontrol_ct_scale.py` 从可观测量反推 k 系数（区间 4.28–6.85），属推导而非直读；延时是控制拍离散近似，不是逐拍精确复现。剩余缺口：真秒级时序与分接头机械约束（实现缺口）。 | 已支持（固定档位 + LDC 折算 / 判据 + 分相独立闭环 + 第五组对照 + 控制拍延时 / 间隔 / 双向）；CT rating 直读与真秒级时序属待补（证据缺口 / 实现缺口） |
+| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/ldc.mbt` 为 LDC 补偿折算 + 判据层：PT/CT 变比缩放、二次侧 R+jX 补偿压降 `V_comp=V_pt−I_ct·(R+jX)`、V 口径目标/死区、档位限位与升/降/保持/限位判据，`dist/ldc_test.mbt` 八条单测；`dist/ldc_loop.mbt` 为闭环调档驱动：求解→读二次侧电压与支路电流→LDC 判据→改 tap→重解，含防抖、重收敛再判、限位即停三个防呆，`dist/ldc_loop_test.mbt` 七条单测在合成馈线上锁定方向与终态；`dist/oltc.mbt` 仍是三相共用整数档位、直读母线电压模长判带 | **控制律层（已支持，按控制拍离散）**：已做 LDC 补偿量测折算、方向判据、分相独立闭环（每相 tap 独立，`run_ldc_phases`）、真实剖面前后对照（§3.5）、OpenDSS RegControl 停位对照（§3.6），以及控制拍层面的动作延时 / 最小动作间隔 / 双向（逆调压）判据（`delay_ticks` / `min_interval_ticks` / `with_reverse`，§3.5）。**口径边界**：OpenDSS 的 `RegControls` 对象不暴露 CT rating 字段，本库通过 `scripts/derive_regcontrol_ct_scale.py` 从可观测量反推 k 系数（区间 4.28–6.85），属推导而非直读；延时是控制拍离散近似，不是逐拍精确复现。剩余缺口：真秒级时序与分接头机械约束（实现缺口）。 | 已支持（固定档位 + LDC 折算 / 判据 + 分相独立闭环 + 第五组对照 + 控制拍延时 / 间隔 / 双向）；CT rating 直读与真秒级时序属后续里程碑（SCOPE §5 M3 / M2） |
 | 并联电容 cap1 / cap2 | cap1 母线 675，3 相，600 kvar，4.16 kV；cap2 母线 611.3，单相，100 kvar，2.4 kV | `DistNode` 已增三相对地并联导纳字段 `y_shunt`（`make_with_shunt` / `shunt_admittance`）；回代每轮迭代加入并联电流 `I_shunt = Y_shunt·V`，断开相经 supplied 开关置零；IEEE 13 剖面 cap1 三相 j0.120、cap2 c 相 j0.060（5 MVA 三相基准、每相 1666.7 kVA，额定电压等于基准电压）；单测覆盖仅电容抬升方向与量级、在/不在差值对齐闭式解、0 kvar 与负电纳不崩 | 并联电容已入解算。2026-12-09 补齐 JSON 序列化：`dist_net_to_json` 非零时写 `shunt`（每相 `{g,b}`），`dist_net_from_json` 缺键按全零读入，旧档语义不变。**剩余子缺口**：无（线路对地电容已于 2026-12-11 在 `dist/charging.mbt` 落地并增量对照通过；CSV 列格式已增 `ga..bc` 六列，往返零损失） | 已支持（并联电容 + 线路对地电容 + JSON/CSV 往返） |
-| 三角负荷 671 / 646 / 692 | 671 delta 3 相 4.16 kV 1155/660 model1；646 delta 646.2.3 两相 4.16 kV 230/132 model2；692 delta 692.3.1 两相 4.16 kV 170/151 model5 | `DistNode` 新增三角支路复功率字段 `s_delta`（`make_with_delta` / `make_with_shunt_delta` / `delta_branch_power`），三分量依次为 S_ab / S_bc / S_ca；`dist/delta.mbt` 按 `I_xy = conj(S_xy)/conj(V_xy)` 求支路电流，再按 `I_a = I_ab − I_ca` 等差流换算为线注入，回代每轮与星形负荷、并联导纳同方向汇总，断开相经 supplied 置零；单测用根母线平衡相量手算解析期望，覆盖平衡、不平衡、两相（b-c / c-a）、零支路功率与零线电压防 NaN；IEEE 13 三角变体剖面 `case_ieee13_delta_profile()` 按官方接法接入 671 三相、646 b-c、692 c-a，对照脚本 `scripts/check_ieee13_delta_opendss.py` 同口径跑通（§3.1.1） | 三角支路方程与变体剖面启用已完成。2026-12-09 补齐 JSON 序列化：`dist_net_to_json` 非零时写 `load_delta`（每相 `{p,q}`），读入缺键按全零。**剩余子缺口**：星形基线剖面仍把 671/646/692 记为等总功率星形等效（保留为对照基准）；646 model2、692 model5 的电压敏感负荷特性未建模，两侧统一按恒功率（model=1）展平；CSV 列格式已于 2026-12-11 增 `dab_p..dca_q` 六列，往返零损失 | 已支持（模型层 + 变体剖面 + OpenDSS 同口径对照 + JSON/CSV 往返）；子缺口：646 model2 / 692 model5 电压敏感负荷 = 待补（实现缺口） |
-| 变压器 xfm1（633→634 多基准变比） | 3 相 wye-wye，633→634，4.16/0.48 kV，500 kVA，XHL=2.0，%Rs=[0.55,0.55]（逐绕组，串联总 %R=1.1），taps=[1,1]；634 星形负荷 160/110、120/90、120/90（0.277 kV LN） | 折算公式层 `dist/txbase.mbt`：额定线电压比、非额定电压增益 k=(V_B1/V_B2)·(V2_nom/V1_nom)/tap、漏阻抗基准归算 Z_pu,new=Z_pu,old·(V_nom2/V_B2)²·(S_B/S_tx)。2026-12-09 新增声明层 `ZoneBase`（线电压 / 三相容量基准，派生相电压、电流基准、阻抗基准与 p.u.→kV/A 读回）、`TxNameplate`（`from_windings` 按 OpenDSS 逐绕组口径求和总 %R）、`TxSpec::from_nameplate(np, primary, secondary)`（推导 k 与归算 z，两侧容量基准不同直接拒绝）。跨基准剖面 `case_ieee13_xfm1_profile()` / `case_ieee13_xfm1_delta_profile()` 追加 634 与 633→634 支路，k=1、z=0.11+j0.20 p.u.；`dist/txbase_test.mbt` 十四条单测覆盖铭牌求和、基准派生量、额定 / 非额定档位、非额定副边基准、容量基准不一致拒绝、非法输入、剖面端到端与 JSON 往返 跨基准声明层、剖面与 OpenDSS 对照已完成（§3.1.2，两变体各 35 相 PASS，另有 634 物理读数核对；§3.1.3 另加不等值铭牌变体）。**已完成（2026-12-11）**：`dist/provenance.mbt` 的 `Provenance` + `power_flow_result_to_json_traced` 把 `source`、每个电压区基准与派生量、每台变压器铭牌与出处写进结果 JSON，缺 provenance 时返回 Err；绕组间漏阻抗差异经实测确认不存在（只由串联总量决定，§3.1.3）。**剩余子缺口**：网络 JSON 本身仍是纯 p.u. 口径（只存 ratio/z/shift_deg），铭牌 provenance 随计算结果而不是随网络文件走；上游 `sub` 变压器与 Δ/Y 组别仍旁路 | 已支持（折算公式 + 声明层 + 跨基准剖面 + OpenDSS 同口径对照 × 3 + provenance）；子缺口：上游 `sub` 与 Δ/Y 组别相移、网络 JSON 存铭牌 provenance = 待补（实现缺口） |
+| 三角负荷 671 / 646 / 692 | 671 delta 3 相 4.16 kV 1155/660 model1；646 delta 646.2.3 两相 4.16 kV 230/132 model2；692 delta 692.3.1 两相 4.16 kV 170/151 model5 | `DistNode` 新增三角支路复功率字段 `s_delta`（`make_with_delta` / `make_with_shunt_delta` / `delta_branch_power`），三分量依次为 S_ab / S_bc / S_ca；`dist/delta.mbt` 按 `I_xy = conj(S_xy)/conj(V_xy)` 求支路电流，再按 `I_a = I_ab − I_ca` 等差流换算为线注入，回代每轮与星形负荷、并联导纳同方向汇总，断开相经 supplied 置零；单测用根母线平衡相量手算解析期望，覆盖平衡、不平衡、两相（b-c / c-a）、零支路功率与零线电压防 NaN；IEEE 13 三角变体剖面 `case_ieee13_delta_profile()` 按官方接法接入 671 三相、646 b-c、692 c-a，对照脚本 `scripts/check_ieee13_delta_opendss.py` 同口径跑通（§3.1.1） | 三角支路方程与变体剖面启用已完成。2026-12-09 补齐 JSON 序列化：`dist_net_to_json` 非零时写 `load_delta`（每相 `{p,q}`），读入缺键按全零。**剩余子缺口**：星形基线剖面仍把 671/646/692 记为等总功率星形等效（保留为对照基准）；646 model2、692 model5 的电压敏感负荷特性未建模，两侧统一按恒功率（model=1）展平；CSV 列格式已于 2026-12-11 增 `dab_p..dca_q` 六列，往返零损失 | 已支持（模型层 + 变体剖面 + OpenDSS 同口径对照 + JSON/CSV 往返）；子缺口：646 model2 / 692 model5 电压敏感负荷 = 后续里程碑（SCOPE §5 M6） |
+| 变压器 xfm1（633→634 多基准变比） | 3 相 wye-wye，633→634，4.16/0.48 kV，500 kVA，XHL=2.0，%Rs=[0.55,0.55]（逐绕组，串联总 %R=1.1），taps=[1,1]；634 星形负荷 160/110、120/90、120/90（0.277 kV LN） | 折算公式层 `dist/txbase.mbt`：额定线电压比、非额定电压增益 k=(V_B1/V_B2)·(V2_nom/V1_nom)/tap、漏阻抗基准归算 Z_pu,new=Z_pu,old·(V_nom2/V_B2)²·(S_B/S_tx)。2026-12-09 新增声明层 `ZoneBase`（线电压 / 三相容量基准，派生相电压、电流基准、阻抗基准与 p.u.→kV/A 读回）、`TxNameplate`（`from_windings` 按 OpenDSS 逐绕组口径求和总 %R）、`TxSpec::from_nameplate(np, primary, secondary)`（推导 k 与归算 z，两侧容量基准不同直接拒绝）。跨基准剖面 `case_ieee13_xfm1_profile()` / `case_ieee13_xfm1_delta_profile()` 追加 634 与 633→634 支路，k=1、z=0.11+j0.20 p.u.；`dist/txbase_test.mbt` 十四条单测覆盖铭牌求和、基准派生量、额定 / 非额定档位、非额定副边基准、容量基准不一致拒绝、非法输入、剖面端到端与 JSON 往返 跨基准声明层、剖面与 OpenDSS 对照已完成（§3.1.2，两变体各 35 相 PASS，另有 634 物理读数核对；§3.1.3 另加不等值铭牌变体）。**已完成（2026-12-11）**：`dist/provenance.mbt` 的 `Provenance` + `power_flow_result_to_json_traced` 把 `source`、每个电压区基准与派生量、每台变压器铭牌与出处写进结果 JSON，缺 provenance 时返回 Err；绕组间漏阻抗差异经实测确认不存在（只由串联总量决定，§3.1.3）。**剩余子缺口**：网络 JSON 本身仍是纯 p.u. 口径（只存 ratio/z/shift_deg），铭牌 provenance 随计算结果而不是随网络文件走；上游 `sub` 变压器与 Δ/Y 组别仍旁路 | 已支持（折算公式 + 声明层 + 跨基准剖面 + OpenDSS 同口径对照 × 3 + provenance）；子缺口：上游 `sub` 与 Δ/Y 组别相移、网络 JSON 存铭牌 provenance = 后续里程碑 |
 
 补充：上游 `sub` 变压器（Δ 115 kV → Y 4.16 kV，5000 kVA，XHL=0.008，%R=0.0005）
 在简化剖面以理想电压源旁路；其 Δ/Y 组别相移与上游基准同样未建模，不在本轮四类

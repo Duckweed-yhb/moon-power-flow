@@ -6,17 +6,12 @@
 
 项目同时提供独立数值参考、IEEE 标准馈线对照和 5000 节点规模实验，重点回答两个问题：计算结果是否可信，以及模型边界是否清楚。
 
-## 能力概览
+## 能力与范围
 
-| 类别 | 已实现能力 |
-|---|---|
-| 网络 | 单电源、辐射拓扑、逐相节点与支路状态 |
-| 线路 | 3×3 复阻抗、相间耦合、支路损耗与功率平衡 |
-| 设备 | 变压器变比与相移、OLTC、远端电压感知 |
-| 负荷 | 三相不平衡恒功率负荷、ZIP 静态负荷、缺相 |
-| 指标 | 对称分量、VUF、电压越限、收敛轨迹、中性点位移近似 |
-| 验证 | OpenDSSDirect、独立 Newton 参考、四后端测试、规模实验 |
-| 安全分析 | 逐支路、逐相 N-1 开相扫描，输出电压越限、网损、迭代次数与 CSV |
+能力的完整清单（已支持 / 后续里程碑 / 永久非目标）、每一条的实现 / 测试 / 证据指针，
+以及三个同解算例的唯一口径表，**只在 [`docs/SCOPE.md`](./docs/SCOPE.md) 定义一次**。
+一句话定性：本库是单源辐射、三线制、静态的三相不平衡潮流内核，对外提供前推回代求解、
+变压器与线路模型、调压器控制律、网络/结果编解码与批量分析。本节不复述清单。
 
 ## 安装
 
@@ -137,15 +132,10 @@ moon run examples/profile_demo --target native
 > OpenDSS 对照本机已执行（2026-12-08，`opendssdirect.py` 0.9.4，环境与数值见
 > [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.1），CI ubuntu 环境同口径复跑。
 >
-> 与 pandapower 的对照分两层，**层口径只在
-> [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.0 定义一次**：
-> IEEE 33 案例为同输入同解对照，逐母线电压差 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`，
-> 即 1e-8 量级以内；IEEE 13 星形剖面则是有书面归因的已知差异
-> （`1.236e-2 p.u. / 0.548°`，`KNOWN-DIFFERENCE`，未调容差，不作为第二实现证据）。
-> 两组数字量级差约 5.5×10⁶ 倍，不能并排读成一句「与 pandapower 一致」。
-> 第一层现有**三个**算例：IEEE 33（`2.247e-9 p.u.`）、CIGRE MV（`1.406e-8 p.u.`，两台
-> 110-20 kV 变压器 + 线路充电）、Kerber 郊区电缆网（`8.943e-10 p.u.`，294 母线）；
-> 清单、容差与归因见 §3.0 与 §3.8。
+> 与 pandapower 的对照分两层（第一层同输入同解、第二层表达能力不同），层口径与
+> **三个同解算例（IEEE 33 / CIGRE MV / Kerber）的唯一口径表**见
+> [docs/SCOPE.md](./docs/SCOPE.md) §4；本节不复述数字，第二层的归因与判读规则见
+> [docs/VERIFICATION.md](./docs/VERIFICATION.md) §3.0、§3.2。
 > 本机实测指标、容差依据、规模行为与「未执行项」清单见
 > [docs/VERIFICATION.md](./docs/VERIFICATION.md)。
 
@@ -241,9 +231,9 @@ moon run examples/ieee13_ldc_demo --target native
 moon run examples/ieee33_demo --target native
 ```
 
-第一个规模上超过 13 节点的标准算例。数据由 pandapower 3.5.6 的 `networks.case33bw()` 导出到 `cases/ieee33/case33bw.json`（33 母线 / 32 在运支路 / 32 负荷，12.66 kV、10 MVA，文件里带 `source` 与 pandapower 自己的解），`dist/case33.mbt` 由该 fixture 按固定公式生成（`Z_base = 12.66²/10`，每相 `S_pu = (P+jQ)/10`），没有手抄数值。本机：11 次迭代收敛、最低电压 `0.913090479 p.u.`（母线 18）、网损 `0.202677 MW`、功率平衡残差 `-1.16e-12 MW`；与 pandapower 同一份解逐母线最大差 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`（`scripts/check_ieee33_pandapower.py`）。
+第一个规模上超过 13 节点的标准算例。数据由 pandapower 3.5.6 的 `networks.case33bw()` 导出到 `cases/ieee33/case33bw.json`（33 母线 / 32 在运支路 / 32 负荷，12.66 kV、10 MVA，文件里带 `source` 与 pandapower 自己的解），`dist/case33.mbt` 由该 fixture 按固定公式生成（`Z_base = 12.66²/10`，每相 `S_pu = (P+jQ)/10`），没有手抄数值。本机：11 次迭代收敛、最低电压 `0.913090479 p.u.`（母线 18）、网损 `0.202677 MW`、功率平衡残差 `-1.16e-12 MW`；与 pandapower 同一份解的逐母线最大差与网损差见 `docs/SCOPE.md` §4 的三算例表（本节不复述），对照脚本 `scripts/check_ieee33_pandapower.py`。
 
-边界：这是**平衡**算例（三相按对称接入，脚本另断言三相模长一致），且网络数据只来自 pandapower 一处，所以它验证求解器而不是数据转录；没有第二个工具对照，定位是「与 pandapower 同解」，不是三方交叉。这就是 `docs/VERIFICATION.md` §3.0 的**第一层**，不能把它与 §3.2 的 IEEE 13 残差（1.236e-2 p.u.）合并成一句「与 pandapower 一致」。IEEE 123 未接入，状态写作「待补（实现缺口）」——属后续里程碑、不是永久不做，因此也不计入「已支持范围」（需先补四线制中性线与零序，见 `docs/ROADMAP.md` 的「大算例·IEEE 123」）。
+边界：这是**平衡**算例（三相按对称接入，脚本另断言三相模长一致），且网络数据只来自 pandapower 一处，所以它验证求解器而不是数据转录；没有第二个工具对照，定位是「与 pandapower 同解」，不是三方交叉。它是 `docs/SCOPE.md` §4 那张三算例同解表里的一行（数字以该表为准，本节不复述），不能把它与 IEEE 13 的第二层残差合并成一句「与 pandapower 一致」。IEEE 123 未接入，属**后续里程碑**（不是永久非目标），模块清单与验收判据见 `docs/SCOPE.md` §5 的 M1。
 
 ### 独立 Newton 参考
 
@@ -271,7 +261,7 @@ moon run examples/bench_wallclock --target native
 
 ### 内存 RSS 基准与 5000 节点单次记录
 
-`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64`（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值与分配次数无进程内接口，记为未测——那是**证据缺口**而不是范围缺口（见 `docs/VERIFICATION.md` §6），不做估算，也不用 RSS 顶替。两个口径分列不混列：`repeats=1` 为单次求解峰值 RSS，在 `-HoldMs 500` 下 4 / 13 / 100 / 1000 / 5000 节点实测 6.621 / 6.637 / 6.645 / 6.824 / 11.754 MiB（样本 75~90；不加 `-HoldMs` 时进程短于采样窗口、`samples=0`，那才记未测），运行时底噪（`nodes=1`）7.234 MiB；`repeats=5000` 为进程内重复求解后的稳态驻留 RSS（不是单次峰值，见 §4.2.2），本轮 4 / 13 / 100 / 1000 节点稳态驻留 8.098 / 8.062 / 8.133 / 8.816（峰值）MiB。5000 节点为 2026-12-07 单次归档记录、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.2.2、§4.3。
+`examples/bench_memory` 按命令行节点数构建同一链式馈线、求解后退出。内存由宿主侧脚本 `scripts/bench_memory_rss.ps1` 紧循环采样进程 `WorkingSet64`（含运行时与 GC 驻留页，native AOT 无 JIT）；分配器累计分配峰值与分配次数属**永久证据缺口**（运行时无分配计数接口，`docs/SCOPE.md` §6 列为永久非目标），不做估算，也不用 RSS 顶替。两个口径分列不混列：`repeats=1` 为单次求解峰值 RSS，在 `-HoldMs 500` 下 4 / 13 / 100 / 1000 / 5000 节点实测 6.621 / 6.637 / 6.645 / 6.824 / 11.754 MiB（样本 75~90；不加 `-HoldMs` 时进程短于采样窗口、`samples=0`，那才记未测），运行时底噪（`nodes=1`）7.234 MiB；`repeats=5000` 为进程内重复求解后的稳态驻留 RSS（不是单次峰值，见 §4.2.2），本轮 4 / 13 / 100 / 1000 节点稳态驻留 8.098 / 8.062 / 8.133 / 8.816（峰值）MiB。5000 节点为 2026-12-07 单次归档记录、未做统计：迭代 5、max|dV| 8.132e-12 p.u.、单次 68 ms、峰值 RSS 约 11.79 MiB。方法口径与实测表见 `docs/VERIFICATION.md` §4.2、§4.2.1、§4.2.2、§4.3。
 
 ## 浏览器演示
 
@@ -302,13 +292,14 @@ pwsh scripts/check-release.ps1
 
 ## 已知边界
 
-- 只支持单电源辐射网，不支持环网、网络重构和多电源并列；
-- 不提供 Newton–Raphson 主求解器，也不支持 PV 节点和发电机无功限值；
-- 当前三相内核以三线制为主，中性点位移是后处理近似，不是完整四线制节点方程；
-- 变压器模型未覆盖励磁支路、饱和和完整零序网络；跨电压基准的变比变压器（xfm1 剖面）与逐绕组漏阻抗求和口径已支持并与 OpenDSS 对照通过，逐绕组拆分位置在 OpenDSS 侧本就不影响结果（实测见 `docs/VERIFICATION.md` §3.1.3）；调压器分相独立档位已支持（`run_ldc_phases` + 逐相变比，真实剖面停位 a=+8/b=+5/c=+7）并与 OpenDSS RegControl 停位同口径比对（最大差 2 档）。时间延时 / 最小动作间隔与双向（逆调压）判据已按**控制拍**离散建模（`delay_ticks` / `min_interval_ticks` / `with_reverse`），但那是离散化近似、不是逐拍精确复现，真秒级时序与分接头机械约束仍未建模；三角（线电压）负荷已按支路电流-线注入换算实现，模型层与 IEEE 13 三角变体剖面均已启用并通过 OpenDSS 同口径对照，星形基线剖面保留等功率星形等效作为对照基准；节点并联电容（三相对地导纳）与线路对地电容（pi 模型半充电并入两端母线导纳，`dist/charging.mbt`）均已支持，后者与 OpenDSS 做增量对照；网络 JSON 与网络 CSV 往返都保留 `y_shunt` / `s_delta`（缺口层级见 `docs/VERIFICATION.md` §6.1）；
-- ZIP 为静态负荷模型，不含动态负荷、暂态和谐波；
-- 项目尚未替代 OpenDSS、pandapower 等成熟系统级工具。
-- 未经校验的拓扑直接交给 `solver/flow.mbt`、`ybus/ybus.mbt` 会以数组越界 abort；这属于调用方违约的前置条件，不是内核可恢复的错误路径。调用方应先通过 `build_topology` 校验，或直接使用 `solve_validated`。
+范围（哪些能力已支持、哪些是后续里程碑、哪些是永久非目标，每条的证据与预算）
+**只在 [`docs/SCOPE.md`](./docs/SCOPE.md) 定义一次**；本节不再复述能力清单。
+定性地说：这不是四线制模型，不覆盖环网、PV 节点、动态与谐波，也不取代 OpenDSS /
+pandapower 这类系统级工具。
+
+- 未经校验的拓扑直接交给 `solver/flow.mbt`、`ybus/ybus.mbt` 会以数组越界 abort；这属于
+  调用方违约的前置条件，不是内核可恢复的错误路径。调用方应先通过 `build_topology` 校验，
+  或直接使用 `solve_validated`。
 
 ## 开源与来源
 
