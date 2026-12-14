@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### 新增
 
 - 调压器动作延时、最小间隔与双向判据：`run_ldc_phases` 增 `delay_ticks` /

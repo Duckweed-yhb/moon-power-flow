@@ -3,11 +3,10 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-power-flow@0.3.0
+moon add Duckweed/moon-power-flow@0.4.0
 ```
 
-安装到的是**已发布**的 `0.3.0` 包；本文下面的实测数字对应源码树 HEAD（`v0.3.0` 之后
-另有 5 个提交，不在包里），两者差异见 `docs/ROADMAP.md` 的「发布版本与源码分叉」。
+安装到的是**已发布**的 `0.4.0` 包，与源码树 HEAD 一致；本文下面的实测数字即对应这一版。
 
 ## 从源码复现
 
