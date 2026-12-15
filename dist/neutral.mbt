@@ -110,3 +110,247 @@ pub fn phase_to_neutral(
   }
   out
 }
+
+// ---------------------------------------------------------------------------
+// 四线制内核（M1 第 1 段）。
+//
+// 上面三个函数是三线制结果的一阶后处理：中性电流取「支路三相电流之和取反」，
+// 乘中性阻抗后从根往下累加，**不改求解器**。它回答「会不会漂、漂多少」，但
+// 恒功率负荷下中性点位移会反过来改变相电流，所以那只是一阶近似。
+//
+// 下面的四线制内核把中性线当作第 4 根导体、中性点电压当独立未知量，与三相一起
+// 参加前推回代（`sweep4`，见 `dist/sweep.mbt`）：
+//   - 每条支路一个对称的 4x4 复阻抗矩阵 `Z4`（导体顺序 a, b, c, n）；
+//   - 母线负荷按「相对中性点」的相电压取电流：I_p = conj(S_p / (V_p − V_n))；
+//   - 中性线电流在母线处由 KCL 定：I_n = −(I_a + I_b + I_c)（三角负荷三相和为 0，
+//     不贡献中性电流，与 Δ 接法一致）；
+//   - 根中性点按 `Grounding` 处理：直接接地 V_n = 0；经阻抗接地 V_n = −Zg·I_n。
+//
+// 三个旧函数保留原样，旧调用方不受影响。
+
+///|
+/// 四导体（a, b, c, n）的电压或电流。
+pub struct Quad {
+  a : @model.Cx
+  b : @model.Cx
+  c : @model.Cx
+  n : @model.Cx
+}
+
+///|
+pub fn Quad::zero() -> Quad {
+  let z = @model.cx(0.0, 0.0)
+  { a: z, b: z, c: z, n: z, }
+}
+
+///|
+pub fn Quad::a(self : Quad) -> @model.Cx {
+  self.a
+}
+
+///|
+pub fn Quad::b(self : Quad) -> @model.Cx {
+  self.b
+}
+
+///|
+pub fn Quad::c(self : Quad) -> @model.Cx {
+  self.c
+}
+
+///|
+pub fn Quad::n(self : Quad) -> @model.Cx {
+  self.n
+}
+
+///|
+pub fn Quad::add(self : Quad, o : Quad) -> Quad {
+  {
+    a: @model.cx_add(self.a, o.a),
+    b: @model.cx_add(self.b, o.b),
+    c: @model.cx_add(self.c, o.c),
+    n: @model.cx_add(self.n, o.n),
+  }
+}
+
+///|
+pub fn Quad::sub(self : Quad, o : Quad) -> Quad {
+  {
+    a: @model.cx_sub(self.a, o.a),
+    b: @model.cx_sub(self.b, o.b),
+    c: @model.cx_sub(self.c, o.c),
+    n: @model.cx_sub(self.n, o.n),
+  }
+}
+
+///|
+/// 四个导体分量的最大模长（收敛判据用）。
+pub fn Quad::max_abs(self : Quad) -> Double {
+  let mut m = @model.cx_abs(self.a)
+  let b = @model.cx_abs(self.b)
+  let c = @model.cx_abs(self.c)
+  let n = @model.cx_abs(self.n)
+  if b > m {
+    m = b
+  }
+  if c > m {
+    m = c
+  }
+  if n > m {
+    m = n
+  }
+  m
+}
+
+///|
+/// 对称 4x4 复阻抗矩阵（导体顺序 a, b, c, n）：10 个上三角元素。
+/// `ab/ac/bc` 是相间互阻抗，`an/bn/cn` 是相—中性互阻抗，`nn` 是中性线自阻抗。
+pub struct Z4 {
+  aa : @model.Cx
+  bb : @model.Cx
+  cc : @model.Cx
+  nn : @model.Cx
+  ab : @model.Cx
+  ac : @model.Cx
+  bc : @model.Cx
+  an : @model.Cx
+  bn : @model.Cx
+  cn : @model.Cx
+}
+
+///|
+/// 完整构造：给定三相自阻抗、中性线自阻抗、三个相间互阻抗与三个相—中性互阻抗。
+pub fn z4_full(
+  aa : @model.Cx,
+  bb : @model.Cx,
+  cc : @model.Cx,
+  nn : @model.Cx,
+  ab : @model.Cx,
+  ac : @model.Cx,
+  bc : @model.Cx,
+  an : @model.Cx,
+  bn : @model.Cx,
+  cn : @model.Cx,
+) -> Z4 {
+  { aa, bb, cc, nn, ab, ac, bc, an, bn, cn, }
+}
+
+///|
+/// 由三相 3x3 矩阵 + 中性线自阻抗构造 4x4：相与中性之间没有互阻抗。
+/// 「三线制线路补一根中性线」用这个；要有相—中性互阻抗就用 `z4_full`。
+pub fn z4_from_z3(z3 : Z3, z_nn : @model.Cx) -> Z4 {
+  let zero = @model.cx(0.0, 0.0)
+  {
+    aa: z3.aa,
+    bb: z3.bb,
+    cc: z3.cc,
+    nn: z_nn,
+    ab: z3.ab,
+    ac: z3.ac,
+    bc: z3.bc,
+    an: zero,
+    bn: zero,
+    cn: zero,
+  }
+}
+
+///|
+/// 4x4 复阻抗矩阵乘四导体电流：返回四个导体的电压降。
+pub fn Z4::mul(self : Z4, i : Quad) -> Quad {
+  let va = @model.cx_add(
+    @model.cx_add(
+      @model.cx_add(@model.cx_mul(self.aa, i.a), @model.cx_mul(self.ab, i.b)),
+      @model.cx_mul(self.ac, i.c),
+    ),
+    @model.cx_mul(self.an, i.n),
+  )
+  let vb = @model.cx_add(
+    @model.cx_add(
+      @model.cx_add(@model.cx_mul(self.ab, i.a), @model.cx_mul(self.bb, i.b)),
+      @model.cx_mul(self.bc, i.c),
+    ),
+    @model.cx_mul(self.bn, i.n),
+  )
+  let vc = @model.cx_add(
+    @model.cx_add(
+      @model.cx_add(@model.cx_mul(self.ac, i.a), @model.cx_mul(self.bc, i.b)),
+      @model.cx_mul(self.cc, i.c),
+    ),
+    @model.cx_mul(self.cn, i.n),
+  )
+  let vn = @model.cx_add(
+    @model.cx_add(
+      @model.cx_add(@model.cx_mul(self.an, i.a), @model.cx_mul(self.bn, i.b)),
+      @model.cx_mul(self.cn, i.c),
+    ),
+    @model.cx_mul(self.nn, i.n),
+  )
+  { a: va, b: vb, c: vc, n: vn, }
+}
+
+///|
+/// 四线制网络：三相部分（母线负荷 / 并联导纳 / 三角负荷 / 根电压）+ 逐支路 4x4 +
+/// 根中性点接地方式。中性线电压是独立未知量，由 `sweep4` 求解。
+pub struct FwNet {
+  base : DistNet
+  z4 : Array[Z4]
+  grounding : Grounding
+}
+
+///|
+/// 构造并校验四线制网络。本轮只接受「纯线路」网络：变压器支路、开断支路与
+/// 不接地（Isolated）根中性点都会返回 `Err`，而不是给一个看着像解的数。
+pub fn FwNet::from_dist(
+  net : DistNet,
+  z4 : Array[Z4],
+  grounding : Grounding,
+) -> Result[FwNet, String] {
+  if z4.length() != net.edge_count() {
+    return Err(
+      "four-wire: expected one Z4 per branch (" +
+      net.edge_count().to_string() +
+      "), got " +
+      z4.length().to_string(),
+    )
+  }
+  match grounding {
+    Isolated =>
+      return Err(
+        "four-wire: isolated neutral is not supported in this phase (use Solid or Impedance)",
+      )
+    _ => ()
+  }
+  for k in 0..<net.edge_count() {
+    let e = net.edge_at(k)
+    if e.tx().enabled() {
+      return Err(
+        "four-wire: transformer branch at edge " +
+        k.to_string() +
+        " is not supported in this phase",
+      )
+    }
+    if !(e.sw().a() && e.sw().b() && e.sw().c()) {
+      return Err(
+        "four-wire: open-phase branch at edge " +
+        k.to_string() +
+        " is not supported in this phase",
+      )
+    }
+  }
+  Ok({ base: net, z4, grounding, })
+}
+
+///|
+pub fn FwNet::base(self : FwNet) -> DistNet {
+  self.base
+}
+
+///|
+pub fn FwNet::z4_at(self : FwNet, k : Int32) -> Z4 {
+  self.z4[k]
+}
+
+///|
+pub fn FwNet::grounding(self : FwNet) -> Grounding {
+  self.grounding
+}

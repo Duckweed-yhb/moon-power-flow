@@ -278,3 +278,202 @@ fn sweep_with_zip(
   }
   Err(SweepErr::NotConverged(max_iter, last_dv))
 }
+
+///|
+/// 四线制求解结果：(3+1) 导线前推回代，中性点电压是独立未知量。
+pub struct Sweep4Ok {
+  iter : Int32
+  voltages : Array[Quad]
+  branch_currents : Array[Quad]
+  max_dv : Double
+  trace : Array[Double]
+}
+
+///|
+pub fn Sweep4Ok::iter(self : Sweep4Ok) -> Int32 {
+  self.iter
+}
+
+///|
+/// 逐母线四导体电压（a/b/c 相对地，n 为中性点相对地）。
+pub fn Sweep4Ok::voltages(self : Sweep4Ok) -> Array[Quad] {
+  self.voltages
+}
+
+///|
+/// 逐支路四导体电流（方向为父→子）。
+pub fn Sweep4Ok::branch_currents(self : Sweep4Ok) -> Array[Quad] {
+  self.branch_currents
+}
+
+///|
+pub fn Sweep4Ok::max_dv(self : Sweep4Ok) -> Double {
+  self.max_dv
+}
+
+///|
+pub fn Sweep4Ok::trace(self : Sweep4Ok) -> Array[Double] {
+  self.trace
+}
+
+///|
+/// 逐母线中性点电压（相对地）。
+pub fn Sweep4Ok::neutral_voltages(self : Sweep4Ok) -> Array[@model.Cx] {
+  let out : Array[@model.Cx] = []
+  for q in self.voltages {
+    out.push(q.n())
+  }
+  out
+}
+
+///|
+/// 相对地的相电压（a/b/c）。
+pub fn Sweep4Ok::phase_to_ground(self : Sweep4Ok) -> Array[Phasor] {
+  let out : Array[Phasor] = []
+  for q in self.voltages {
+    out.push(phasor(q.a(), q.b(), q.c()))
+  }
+  out
+}
+
+///|
+/// 相对中性点的相电压（a/b/c），即负荷真正看到的电压。
+pub fn Sweep4Ok::phase_to_neutral(self : Sweep4Ok) -> Array[Phasor] {
+  let out : Array[Phasor] = []
+  for q in self.voltages {
+    let vn = q.n()
+    out.push(
+      phasor(
+        @model.cx_sub(q.a(), vn),
+        @model.cx_sub(q.b(), vn),
+        @model.cx_sub(q.c(), vn),
+      ),
+    )
+  }
+  out
+}
+
+///|
+/// 四线制前推回代（恒功率负荷，(3+1) 导线）。
+///
+/// 与三相 `sweep` 的差别只有三处：
+/// 1. 母线负荷电流按**相对中性点**的相电压取：`I_p = conj(S_p / (V_p − V_n))`；
+/// 2. 中性线电流在母线处由 KCL 定：`I_n = −(I_a + I_b + I_c)`，并沿中性导体回代；
+/// 3. 前推用 4x4 矩阵：`ΔV = Z4 · J`，四个导体一起更新。
+///
+/// 边界：根中性点按 `Grounding` 取 `Solid`（V_n = 0）或 `Impedance`（V_n = −Zg·I_n）；
+/// 变压器支路、开断支路、`Isolated` 在 `FwNet::from_dist` 就被拒绝，不会走到这里。
+/// 串联导纳按「相—中性」接入（`Y·(V_p − V_n)`），三角负荷只看线电压、与三相版一致。
+pub fn sweep4(
+  fw : FwNet,
+  tol : Double,
+  max_iter : Int32,
+) -> Result[Sweep4Ok, SweepErr] {
+  if max_iter <= 0 {
+    return Err(SweepErr::InvalidConfig)
+  }
+  if !(tol > 0.0) || tol > 1.0e308 {
+    return Err(SweepErr::InvalidConfig)
+  }
+  let net = fw.base()
+  let slack = net.v_root().max_abs()
+  if slack.is_nan() || slack.is_inf() {
+    return Err(SweepErr::NonFinite(0))
+  }
+  let root = match net.find_index(net.root_id()) {
+    Some(k) => k
+    None => return Err(SweepErr::Topology(RootNotFound))
+  }
+  let topo = match build_topology(net) {
+    Ok(t) => t
+    Err(e) => return Err(SweepErr::Topology(e))
+  }
+  let zg = match fw.grounding().impedance() {
+    Some(z) => z
+    None => return Err(SweepErr::InvalidConfig)
+  }
+  let n = net.node_count()
+  let m = net.edge_count()
+  let v_root = net.v_root()
+  let zero = @model.cx(0.0, 0.0)
+  // 平坦启动：三相取根电压，中性点取 0。
+  let v : Array[Quad] = []
+  for _ in 0..<n {
+    v.push({ a: v_root.a(), b: v_root.b(), c: v_root.c(), n: zero, })
+  }
+  let i_branch : Array[Quad] = []
+  for _ in 0..<m {
+    i_branch.push(Quad::zero())
+  }
+  let order = topo.order()
+  let rev = topo.reverse_order()
+  let parent = topo.parent()
+  let parent_edge = topo.parent_edge()
+  let children = topo.children()
+  let mut iter = 0
+  let mut last_dv = 1.0
+  let trace : Array[Double] = []
+  while iter < max_iter {
+    iter += 1
+    // 1. 回代：叶子到根
+    for u in rev {
+      if u != root {
+        let vq = v[u]
+        let vn = vq.n()
+        let v_pn = phasor(
+          @model.cx_sub(vq.a(), vn),
+          @model.cx_sub(vq.b(), vn),
+          @model.cx_sub(vq.c(), vn),
+        )
+        let node = net.node_at(u)
+        let i_load = load_current(node.s(), v_pn, None)
+        let i_shunt = phasor_mul(node.shunt_admittance(), v_pn)
+        // 三角负荷只看线电压（与中性点无关），复用三相版的差流换算。
+        let i_delta = delta_line_current(
+          node.delta_branch_power(),
+          phasor(vq.a(), vq.b(), vq.c()),
+          Switch::closed(),
+        )
+        let tot = i_load.add(i_shunt).add(i_delta)
+        let i_n = @model.cx_neg(
+          @model.cx_add(@model.cx_add(tot.a(), tot.b()), tot.c()),
+        )
+        let mut q : Quad = { a: tot.a(), b: tot.b(), c: tot.c(), n: i_n, }
+        for ch in children[u] {
+          q = q.add(i_branch[parent_edge[ch]])
+        }
+        i_branch[parent_edge[u]] = q
+      }
+    }
+    // 根中性点边界：V_n0 = −Zg · I_n（I_n 为从网络返回根的电流之和）
+    let mut i_n_root = zero
+    for ch in children[root] {
+      i_n_root = @model.cx_add(i_n_root, i_branch[parent_edge[ch]].n())
+    }
+    let v_n0 = @model.cx_neg(@model.cx_mul(zg, i_n_root))
+    v[root] = { a: v_root.a(), b: v_root.b(), c: v_root.c(), n: v_n0, }
+    // 2. 前推：根到叶子，同时统计收敛偏差（四个导体取最大）
+    let mut max_dv = 0.0
+    for u in order {
+      if u != root {
+        let pe = parent_edge[u]
+        let drop = fw.z4_at(pe).mul(i_branch[pe])
+        let v_new = v[parent[u]].sub(drop)
+        let dv = v_new.sub(v[u]).max_abs()
+        if dv.is_nan() || dv.is_inf() {
+          return Err(SweepErr::NonFinite(iter))
+        }
+        if dv > max_dv {
+          max_dv = dv
+        }
+        v[u] = v_new
+      }
+    }
+    last_dv = max_dv
+    trace.push(max_dv)
+    if max_dv < tol {
+      return Ok({ iter, voltages: v, branch_currents: i_branch, max_dv, trace, })
+    }
+  }
+  Err(SweepErr::NotConverged(max_iter, last_dv))
+}
