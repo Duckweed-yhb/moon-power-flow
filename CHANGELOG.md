@@ -7,8 +7,15 @@
 ### 新增（四线制内核，第 1 段；对外状态未变）
 
 - 四线制内核（M1 第 1 段）：`dist/neutral.mbt` 增 `Z4`（对称 4×4 相—中性阻抗）、`Quad`（四导体电压/电流）与 `FwNet`；`dist/sweep.mbt` 增 `sweep4`，把中性点当作第 4 根导体、独立未知量参加前推回代（负荷按相对中性点电压取电流，中性线电流由 KCL 定，根中性点按 `Grounding` 的 Solid / Impedance 处理）；新增 `dist/sequence.mbt`：序→相逆变换、零序电流/电压、`Grounding` 与零序阻抗闭式 `Z0 = Zs + 2Zm + 3(Znn + Zg)`。原有 `neutral_voltages*` 与三相 `sweep` 不变。
-- 第 1 段验收：两母线单相四线制网络与闭式解析解逐项对上（1e-12 量级，含经阻抗接地变体）；中性线阻抗取 1e-12 p.u. 时退化回三相解，实测逐母线最大差 `6.48e-16` / `2.68e-15 p.u.`（< 1e-10）；四后端测试 244 → 249，全部通过；既有 9 条 OpenDSS / Newton 对照脚本重跑全部 exit 0，数值与改前一致（IEEE 4 `1.077e-4`、IEEE 13 `4.028e-5`、相角 `7.921e-4°`、三角 `3.027e-5`、充电增量 `3.695e-9`）。
-- **未做（属第 2 段）**：外部对照（E1）——OpenDSS 四线制算例的逐条中性线电流、官方 IEEE 123 的零序电流与 VUF。M1 在 `docs/SCOPE.md` §5 仍是「后续里程碑」，本轮不改对外状态、不发版。
+- 第 1 段验收：两母线单相四线制网络与闭式解析解逐项对上（1e-12 量级，含经阻抗接地变体）；中性线阻抗取 1e-12 p.u. 时退化回三相解，实测逐母线最大差 `6.48e-16` / `2.68e-15 p.u.`（< 1e-10）；四后端测试 244 → 249，全部通过；既有对照重跑（**9 个对照 .py / 10 个对照值**）全部 exit 0，数值与改前一致（IEEE 4 `1.077e-4`、IEEE 13 `4.028e-5`、相角 `7.921e-4°`、三角 `3.027e-5`、充电增量 `3.695e-9`）。
+- 第 1 段文件规模：`dist/neutral.mbt` +244、`dist/sweep.mbt` +199、`dist/sequence.mbt` 98、`dist/fourwire_test.mbt` 261。
+
+### 新增（M1 第 2 段 · 验收 ① 的 E1 参考，对外状态未变）
+
+- 显式四线制参考算例（本仓自建，3 母线 × 4 导体、单点直接接地、不平衡单相负荷）：`docs/evidence/2026-12-16-four-wire-reference/four_wire_case.json` 是**唯一数据源**，OpenDSS 侧 `scripts/check_fourwire_opendss.py` 直接读它，MoonBit 侧 `scripts/gen_fourwire_case.py` 读同一份 JSON 生成 `dist/fourwire_case.mbt`；另有 `examples/fourwire_demo` 输出逐导体量。
+- 实测（容差 `3e-4 p.u.`）：逐母线电压（3×4）最大差 `2.864e-05 p.u.`；逐线路电流（2×4，含两条中性线）最大差 `1.262e-04 p.u.`（L1 中性线）；`check_fourwire_opendss.py` exit 0，**PASS**。
+- 口径：**参考解由 OpenDSS 求解，网络数据由本仓构造**；4×4 矩阵的构造假设见证据目录 README。验收 ②③（官方 IEEE 123 三线模型的零序电流与 VUF）**未做**——M1 未完成，SCOPE §5 仍是「后续里程碑」，本轮不改 SCOPE §3、不发版。
+- 调试记录：OpenDSS 里负荷名 `L1/L2/L3` 与线路名 `L1/L2` 重名会把三个负荷并成最后一个（250 kW），改名 `LD1..LD3` 后正常；`vminpu` 默认 0.95 会把 0.9 p.u. 附近的恒功率负荷折成恒阻抗，已放宽到 0.5/1.5 并在证据里写明。
 
 ## [0.5.0] - 2026-12-14
 
