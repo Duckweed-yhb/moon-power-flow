@@ -10,6 +10,14 @@ from it, and `dist/fourwire_case.mbt` (generated from it by
 What is compared: per-bus, per-conductor voltage (a, b, c, neutral) in pu, and
 per-line, per-conductor current (a, b, c, neutral) in pu — the neutral conductor
 current is the point of the exercise. Tolerance 3e-4 pu on each quantity.
+
+Root neutral grounding note (2026-12-16): the reference used to ground `src.4`
+through a `reactor` element. On Windows that element intermittently raised
+`DSSException (#303) ... System error, (OS Code 6)`, and the same run could
+pass or fail on repeat; the grounding element is now a one-conductor `line`
+with `r1=1e-6` to ground instead. Every `Text.Command` is guarded: a failing
+command prints the command text and exits 1 rather than raising a bare
+exception.
 """
 
 from __future__ import annotations
@@ -52,8 +60,10 @@ def build_dss(case):
             else "new line.%s phases=4 bus1=b1.1.2.3.4 bus2=b2.1.2.3.4 rmatrix=%s xmatrix=%s cmatrix=[0 | 0 0 | 0 0 0 | 0 0 0 0] length=1 units=none"
             % (line["name"], lower_tri(line["r_ohm"]), lower_tri(line["x_ohm"]))
         )
-    # solid ground at the root neutral (node .4) through a tiny reactor
-    cmds.append("new reactor.gnd bus1=src.4 bus2=src.0 r=1e-6 x=0")
+    # solid ground at the root neutral (node .4) through a tiny impedance. A
+    # one-conductor line, not a `reactor`: the reactor element intermittently raised
+    # OS Code 6 on Windows and made the script non-reproducible.
+    cmds.append("new line.gnd phases=1 bus1=src.4 bus2=src.0 r1=1e-6 x1=0 length=1 units=none")
     for k, load in enumerate(case["loads"]):
         bus = "b1" if int(load["bus"]) == 1 else "b2"
         phase = {"a": 1, "b": 2, "c": 3}[load["phase"]]
@@ -66,7 +76,12 @@ def build_dss(case):
     cmds.append("set controlmode=off")
     cmds.append("solve")
     for c in cmds:
-        dss.Text.Command(c)
+        try:
+            dss.Text.Command(c)
+        except Exception as exc:  # noqa: BLE001 - report the command text, then exit 1
+            print("OpenDSS command failed: " + c, file=sys.stderr)
+            print("  -> " + str(exc), file=sys.stderr)
+            raise SystemExit(1)
     if not dss.Solution.Converged():
         raise RuntimeError("OpenDSS did not converge on the four-wire case")
     return cmds
@@ -130,6 +145,9 @@ def moonbit_results():
 
 
 def main() -> int:
+    import platform
+    print("opendssdirect %s | Python %s | %s" % (
+        getattr(dss, "__version__", "unknown"), sys.version.split()[0], platform.platform()))
     case = json.loads(CASE.read_text(encoding="utf-8"))
     build_dss(case)
     buses, lines = dss_results(case)

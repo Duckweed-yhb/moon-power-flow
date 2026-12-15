@@ -44,6 +44,28 @@
 - 调试时踩到一个 OpenDSS 坑：负荷最初叫 `L1/L2/L3`，与线路 `L1/L2` **重名**，三个负荷被合并成
   最后一个（250 kW）。改成 `LD1/LD2/LD3` 后正常。记录在此，免得下次再踩。
 
+## 运行环境（2026-12-16 本机实测）
+
+| 项 | 值 |
+|---|---|
+| opendssdirect | `0.9.4`（`opendssdirect.__version__`） |
+| Python | `3.13.5` |
+| OS | `Windows-11-10.0.22631-SP0` |
+
+脚本开头会打印这一行环境信息（`opendssdirect <ver> | Python <ver> | <platform>`），
+所以每次运行的输出自带环境，不靠事后记忆。
+
+**曾经踩到的坑（已改实现）**：根中性点原先用 `new reactor.gnd bus1=src.4 bus2=src.0 r=1e-6 x=0`
+接地，在 Windows 的 opendssdirect 上会**偶发**抛
+`DSSException (#303) ... System error, (OS Code 6): 句柄无效`，同一条命令重复跑会 OK / FAIL
+交替（把 `bus2` 写成 `0` 也一样）。现在改成 `new line.gnd phases=1 bus1=src.4 bus2=src.0
+r1=1e-6 x1=0 length=1 units=none`（单导体线路接地），并在脚本里对每条 `Text.Command`
+做「失败则打印该条命令 + `exit 1`」，不再捕裸异常。改后连续跑两次均 exit 0、逐行数字相同。
+
+**CI**：`.github/workflows/ci.yml` 的 `examples` job 新增步骤
+`Compare explicit four-wire case with OpenDSS`（ubuntu-latest，`pip install opendssdirect.py==0.9.4`），
+与本机同一脚本、同一容差；Linux 上参考解可自证。
+
 ## 结果（2026-12-16，本机，`python scripts/check_fourwire_opendss.py`）
 
 容差 `3e-4 p.u.`（相电流量级起步，同时用于电流与电压）。

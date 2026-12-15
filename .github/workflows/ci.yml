@@ -70,6 +70,10 @@ jobs:
       # 脚本会显式设 controlmode=static：台账里的 `controlmode=on` 在本构建被静默拒绝。
       - name: Compare IEEE 13 LDC stop position with OpenDSS RegControl
         run: python3 scripts/check_ieee13_regcontrol_opendss.py
+      # 显式四线制算例（本仓自建、4 导体、根中性点经 1e-6 欧线路接地）：OpenDSS 参考解 vs
+      # sweep4 逐导体对照。4x4 矩阵来自同一份 JSON，两侧不各写常量。
+      - name: Compare explicit four-wire case with OpenDSS
+        run: python3 scripts/check_fourwire_opendss.py
       # 从停位反推 RegControl 的补偿标尺（CTRating 在本构建未暴露，不假装读到）
       - name: Derive the RegControl compensation scale from the stop position
         run: python3 scripts/derive_regcontrol_ct_scale.py
