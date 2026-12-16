@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.3] - 2026-12-18
+
+### 新增（M1a ②③ 第三组：官方多负荷不平衡子集）
+
+- 同一份官方 IEEE 123 三线模型上的**多负荷不平衡官方节点子集**：按同一选型规则（官方 `Phases=1` spot load；Wye、Model=1、挂三相母线、上游全为三相线路或三相 `reg1a`；不按 VUF 筛选），89 条中合格 15 条（phase 1 有 9 条 / 275 kW，phase 2 有 2 条 / 90 kW，phase 3 有 4 条 / 190 kW）；优先同相位累加，取 **phase 1 全部 9 条** `S1a, S7a, S42a, S49a, S51a, S52a, S53a, S60a, S63a` 的上游链并集：**25 个官方母线 / 24 条官方支路（`reg1a` + 23 条三相线路 / 开关）**，其余两侧禁用。
+- 新增 `scripts/check_ieee123_imbalance_multi.py`、`scripts/gen_ieee123_imbalance_multi.py`、`dist/ieee123_imbalance_multi.mbt`、`examples/ieee123_imbalance_multi_demo/` 与证据 `docs/evidence/2026-12-18-ieee123-imbalance-multi/{opendss.json,moonbit.json,README.md}`（逐母线 VUF 表、逐线路 I0 幅值相角表、被排除 74 条官方单相负荷清单）。单负荷子集 `S66c` 保留为对照算例、未改。
+- 实测（容差 `1e-3` 不变，exit 0 PASS）：max \|dV\| `6.785e-06 p.u.` @63.1、max \|dI\| `4.615e-05 p.u.` @sw1.2、max \|dI0\| `3.820e-07 p.u.` @sw3、max \|dVUF\| `1.819e-04` 百分点 @150；OpenDSS / MoonBit 最大 `VUF` `0.433761 %` / `0.433588 %` @51（差 `1.734e-04` 百分点）；MoonBit `sweep` 7 次迭代。
+- **目标 `≥0.5 %` 未达到，本子集即规则内实测上限**：同相位 phase 1 的 9 条合格负荷已全用；跨相位加满 15 条合格负荷反而降到 `0.341140 % @63`（负序部分抵消）；其余 74 条官方单相负荷被排除（Delta 7 / Model=2或5 24 / 单相上游链或单相母线 43）。结论：继续提高 `VUF` 只能改选型规则或进 M1b 全模型（全模型 `1.143379 % @300`）。**口径**：官方三线模型 + 官方节点多负荷不平衡子集，**不是全模型、不是四线制**；官方 DSS 不改、容差与既有 `KNOWN-DIFFERENCE` 不改；`cmatrix` 对地充电矩阵未做（本子集未启用 `with_line_charging`，残差仍在 1e-3 内）。
+- 回归（2026-12-18）：全量 **17 个 `check_*.py` 逐条 exit 0**（新增多负荷脚本；两条既有 `KNOWN-DIFFERENCE` 未改）；四后端测试 native / js / wasm / wasm-gc 各 **249/249**。CI examples job 新增一步跑 `check_ieee123_imbalance_multi.py`。
+- 文档：`docs/SCOPE.md` §5 M1a 口径扩为「① + ②③（平衡子集 + 多负荷不平衡子集）」、单负荷子集保留为对照、M1b 全模型仍未做；`docs/VERIFICATION.md` §3.1.6 补多负荷结果，§3.1 / §5 / §6 同步到 17 个脚本；`README.md`、`README_EN.md`、`DELIVERY.md`、`docs/ROADMAP.md`、`CONTRIBUTION.md`、`docs/ieee123-gap.md` 同步。
+
 ## [0.6.2] - 2026-12-18
 
 ### 新增（M1a ②③ 第二组：官方不平衡子集）

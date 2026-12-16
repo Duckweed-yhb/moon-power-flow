@@ -2,7 +2,7 @@
 
 > 最近本机实测：2026-12-18，Windows 本机。四后端（native / js / wasm / wasm-gc）
 > 单元测试各 **249/249**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试；2026-12-18 复测四后端各 249/249）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
-> 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③ 与 §3.1.6 不平衡子集 ②③）；**第五组对照（OpenDSS RegControl 停位）
+> 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③ 与 §3.1.6 不平衡子集 ②③（单负荷 + 多负荷））；**第五组对照（OpenDSS RegControl 停位）
 > 已做**：本库分相闭环停 a=+8/b=+5/c=+7，OpenDSS 停 +9/+6/+9，见 §3.6；CT 标尺
 > 不可直读、改由停位反推，见 §3.6.1。
 >
@@ -13,9 +13,9 @@
 > 单次求解峰值 RSS 已拿到真实数字（§4.2.1），分配器累计分配峰值属**永久证据缺口**
 > （运行时没有分配计数接口，本库不自建分配器伪造），不是范围缺口，见 §6 与 ROADMAP 状态词表。
 >
-> 本文件全部实测数字对应源码树 HEAD（2026-12-18，`0.6.2` 发布点：四后端 249/249，
+> 本文件全部实测数字对应源码树 HEAD（2026-12-18，`0.6.3` 发布点：四后端 249/249，
 > 含 M1 第 1 段四线制内核、验收 ① 显式四线制 E1 与验收 ②③ IEEE 123 官方节点子集 E1
-> 平衡子集 + 不平衡子集）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
+> 平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
 
 ## 1. 范围与单位口径
 
@@ -132,7 +132,8 @@ moonc v1.0.0-rc1+3c0520448。本轮 IEEE 13 剖面补入两组并联电容（Moo
 | 634 副边物理读数（三角） | 同上 | 3 相 kV LN | abs 3.0e-5 kV | 4.714e-6 kV | PASS |
 | M1 ① 显式四线制（自建算例） | `check_fourwire_opendss.py` | 3 母线 × 4 导体、2 线路 × 4 导体 | abs 3.0e-4 p.u. | 电压 2.864e-05 p.u.，电流 1.262e-04 p.u. | PASS |
 | M1 ②③ IEEE 123 官方节点子集（平衡） | `check_ieee123_subset.py` | 4 母线 × 3 相、2 线路 × 3 相、2 条 I0、4 个 VUF | abs 1.0e-3（p.u. / 百分点） | 7.795e-06 / 1.967e-06 / 1.555e-07 p.u.，VUF 2.240e-04 pp | PASS（非全模型） |
-| M1 ②③ IEEE 123 官方节点不平衡子集 | `check_ieee123_imbalance.py` | 18 母线 × 3 相、16 线路 × 3 相、16 条 I0、18 个 VUF | abs 1.0e-3（p.u. / 百分点） | 1.174e-05 / 8.161e-05 / 6.918e-07 p.u.，VUF 4.853e-05 pp；VUF 最大 0.326454 % @66 | PASS（非全模型） |
+| M1 ②③ IEEE 123 官方节点不平衡子集（单负荷 S66c） | `check_ieee123_imbalance.py` | 18 母线 × 3 相、16 线路 × 3 相、16 条 I0、18 个 VUF | abs 1.0e-3（p.u. / 百分点） | 1.174e-05 / 8.161e-05 / 6.918e-07 p.u.，VUF 4.853e-05 pp；VUF 最大 0.326454 % @66 | PASS（非全模型） |
+| M1 ②③ IEEE 123 官方节点多负荷不平衡子集 | `check_ieee123_imbalance_multi.py` | 25 母线 × 3 相、23 线路 × 3 相、23 条 I0、25 个 VUF | abs 1.0e-3（p.u. / 百分点） | 6.785e-06 / 4.615e-05 / 3.820e-07 p.u.，VUF 1.819e-04 pp；VUF 最大 0.433761 % @51 | PASS（非全模型，未达 0.5%） |
 | IEEE 123 官方全模型基线（单侧） | `check_ieee123_opendss.py` | — | 参考快照，无容差 | converged、3 迭代；max \|I0\| 56.388417 A，VUF max 1.143379 % | 基线（非对照） |
 
 相角口径与参考系：DSS 源声明 `angle=30`（A 相 30°），MoonBit 根相量 A 相为
@@ -359,7 +360,7 @@ kVA 基准（后两行）都不改变结果；总量从 1.1% 变到 1.4% 才会�
 口径见 `docs/evidence/2026-12-17-ieee123-baseline/README.md`；本轮未放宽容差、未改既有
 `KNOWN-DIFFERENCE`。官方模型逐类缺口（M1b 未做部分）与代价粗估见 `docs/ieee123-gap.md`。
 
-#### 3.1.6 IEEE 123 官方不平衡子集（单相负荷 S66c；M1a ②③ 第二组；2026-12-18，native）
+#### 3.1.6 IEEE 123 官方不平衡子集（单负荷 S66c + 多负荷 9×phase-1；M1a ②③ 第二/三组；2026-12-18，native）
 
 为了补上 §3.1.5 平衡子集 `VUF` 仅在 `1e-4`–`1e-2` 百分点量级的局限，新增同一份官方
 三线模型上的**不平衡**官方节点子集：18 个官方母线、17 条官方支路（`reg1a` + 16 条三相
@@ -392,6 +393,30 @@ kVA 基准（后两行）都不改变结果；总量从 1.1% 变到 1.4% 才会�
 `docs/evidence/2026-12-18-ieee123-imbalance/README.md`。**口径**：官方三线模型 + 官方节点
 不平衡子集，**不是全模型、不是四线制**；不得写「与官方 IEEE 123 一致」。
 `python scripts/check_ieee123_imbalance.py` exit 0 PASS（MoonBit `sweep` 7 次迭代）。
+
+**2026-12-18 追加：多负荷不平衡子集（M1a ②③ 第三组）**。按同一选型规则（Wye / Model=1 /
+三相母线 / 上游全为三相支路 / 不按 VUF 筛），同相位 phase 1 合格官方单相 spot load 共 9 条
+（`S1a, S7a, S42a, S49a, S51a, S52a, S53a, S60a, S63a`，合计 275 kW），取它们上游链并集：
+25 官方母线 / 24 官方支路（`reg1a` + 23 条三相线路 / 开关），其余两侧禁用；
+`scripts/check_ieee123_imbalance_multi.py` 写 `docs/evidence/2026-12-18-ieee123-imbalance-multi/`
+的 `opendss.json` / `moonbit.json`，`dist/ieee123_imbalance_multi.mbt` 由
+`scripts/gen_ieee123_imbalance_multi.py` 从同一份 JSON 生成。容差仍为 `1e-3`（未放宽）。
+
+| 量 | 最大差 | 位置 | 容差 | 结果 |
+|---|---:|---|---:|---|
+| 逐母线电压（25 母线 × 3 相） | 6.785e-06 p.u. | 63.1 | 1e-3 | PASS |
+| 逐线路电流（23 线路 × 3 相） | 4.615e-05 p.u. | sw1.2 | 1e-3 | PASS |
+| 逐线路零序电流 I0（23 条） | 3.820e-07 p.u. | sw3 | 1e-3 | PASS |
+| 逐母线 VUF（25 个三相母线） | 1.819e-04 百分点 | 150 | 1e-3 | PASS |
+
+OpenDSS 最大 `VUF` `0.433761 % @ 51`，MoonBit `0.433588 % @ 51`，差 `1.734e-04` 百分点；
+**仍未达到 ≥0.5 % 目标**（规则内上限）：同相位 phase 1 的 9 条合格负荷已全用；跨相位加满
+15 条合格负荷反而降到 `0.341140 % @63`（负序部分抵消）；其余 74 条官方单相负荷被排除
+（Delta 7 / Model=2或5 24 / 单相上游链或单相母线 43，完整名单见证据 README）。继续提高
+`VUF` 只能改选型规则或进 M1b 全模型（全模型 `1.143379 % @300`）。**口径**：官方三线模型 +
+官方节点多负荷不平衡子集，**不是全模型、不是四线制**；`cmatrix` 对地充电矩阵未做（本子集
+未启用 `with_line_charging`，残差仍在 1e-3 内）。`python scripts/check_ieee123_imbalance_multi.py`
+exit 0 PASS（MoonBit `sweep` 7 次迭代）。
 
 ### 3.2 pandapower 对照（第二层）：序阻抗口径对齐后仍超差，归因为表达能力缺口（2026-12-11，native）
 
@@ -1020,7 +1045,8 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | 组合馈线 Newton 对照 | rel 1e-8 / abs 1e-10，4 个量 | 有限差分雅可比参考模型；见 `scripts/check_combo_reference.py` |
 | M1 ① 显式四线制 OpenDSS 对照 | abs 3.0e-4 p.u.，3 母线 × 4 导体电压 + 2 线路 × 4 导体电流 | 参考解由 OpenDSS 求解、网络数据由本仓构造（4×4 矩阵双侧同源）；本机电压 2.864e-05 p.u.、电流 1.262e-04 p.u.，见 `scripts/check_fourwire_opendss.py` 与 §3.1.4 |
 | M1 ②③ IEEE 123 官方节点子集（平衡） | abs 1e-3 p.u.（电压 / 电流 / I0）与 1e-3 百分点（VUF），4 母线 × 3 相子集 | 比 IEEE 13 基线 3.0e-4 宽：子集同时含极小漏抗调节器 `reg1a`、开关短线路 `sw1`、3×3 线码矩阵 `l115` 与不平衡单相 `S1a`，且 I0 是三分量 /3、VUF 以百分点计；是**官方三线模型 + 官方节点子集**对照（不是全模型、不是四线制）；实测 7.795e-06 / 1.967e-06 / 1.555e-07 p.u. 与 2.240e-04 百分点，见 `scripts/check_ieee123_subset.py` 与 §3.1.5 |
-| M1 ②③ IEEE 123 官方节点不平衡子集 | abs 1e-3 p.u.（电压 / 电流 / I0）与 1e-3 百分点（VUF），18 母线 × 3 相子集，单相负荷 S66c | 沿用平衡子集的 1e-3，不因 VUF 放大而放宽；子集为 18 官方母线 / 17 官方支路 + 一个官方单相 spot load（75 kW，Wye Model=1，phase 3）；实测 1.174e-05 / 8.161e-05 / 6.918e-07 p.u. 与 4.853e-05 百分点，VUF 最大 0.326454 % @66；见 `scripts/check_ieee123_imbalance.py` 与 §3.1.6 |
+| M1 ②③ IEEE 123 官方节点不平衡子集（单负荷 S66c） | abs 1e-3 p.u.（电压 / 电流 / I0）与 1e-3 百分点（VUF），18 母线 × 3 相子集，单相负荷 S66c | 沿用平衡子集的 1e-3，不因 VUF 放大而放宽；子集为 18 官方母线 / 17 官方支路 + 一个官方单相 spot load（75 kW，Wye Model=1，phase 3）；实测 1.174e-05 / 8.161e-05 / 6.918e-07 p.u. 与 4.853e-05 百分点，VUF 最大 0.326454 % @66；见 `scripts/check_ieee123_imbalance.py` 与 §3.1.6 |
+| M1 ②③ IEEE 123 官方节点多负荷不平衡子集 | abs 1e-3 p.u.（电压 / 电流 / I0）与 1e-3 百分点（VUF），25 母线 × 3 相子集，9 条 phase-1 单相负荷 | 沿用 1e-3，不因 VUF 放大而放宽；子集为 25 官方母线 / 24 官方支路 + 9 个官方单相 spot load（同相位 Wye Model=1，275 kW）；实测 6.785e-06 / 4.615e-05 / 3.820e-07 p.u. 与 1.819e-04 百分点，VUF 最大 0.433761 % @51（规则内上限，未达 0.5%）；见 `scripts/check_ieee123_imbalance_multi.py` 与 §3.1.6 |
 
 ## 6. 未执行项与原因（不得据此推断通过）
 
@@ -1030,8 +1056,8 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 其中分配器累计分配量已被定死为永久证据缺口（SCOPE §6），其余（如 CT rating 直读）
 对应 SCOPE §5 的里程碑。两种缺口都不扣减已支持范围，但也不能写成「已支持并有证据」。
 
-- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组、IEEE 13 xfm1 三个变体、线路对地电容增量、OpenDSS RegControl 停位、M1 ① 显式四线制、IEEE 123 全模型基线、IEEE 123 官方节点子集 ②③ 平衡 + 不平衡两组）：本机已执行。** 2026-12-18 在本机
-  Python 3.13.5 上重跑全量 16 个 `check_*.py`（逐条 exit 见下表）：OpenDSS 侧用 user site-packages 的 `opendssdirect.py`
+- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组、IEEE 13 xfm1 三个变体、线路对地电容增量、OpenDSS RegControl 停位、M1 ① 显式四线制、IEEE 123 全模型基线、IEEE 123 官方节点子集 ②③ 平衡 + 单负荷不平衡 + 多负荷不平衡三组）：本机已执行。** 2026-12-18 在本机
+  Python 3.13.5 上重跑全量 17 个 `check_*.py`（逐条 exit 见下表）：OpenDSS 侧用 user site-packages 的 `opendssdirect.py`
   0.9.4（连带 `dss-python` 0.15.7、`dss-python-backend` 0.14.5），pandapower 侧
   用会话内独立 venv（`pandapower` 3.5.6、`numpy` 2.4.6、`pandas` 2.3.3），不改动
   系统环境。环境与最大误差见 §3.1 / §3.2 / §3.6 / §3.1.4 / §3.1.5 / §3.1.6；CI examples job 在 ubuntu 环境同口径复跑。
@@ -1061,6 +1087,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | 14 | `scripts/check_ieee123_opendss.py` | 0 | 基线生成成功，converged / 3 迭代 / 132 母线 / 126 线路 / max \|I0\| 56.388417 A@l115 / VUF max 1.143379%@300 |
 | 15 | `scripts/check_ieee123_subset.py` | 0 | PASS（§3.1.5，官方节点子集，非全模型），7.795e-6 / 1.967e-6 / 1.555e-7 p.u. / VUF 2.240e-4 pp（tol 1e-3） |
 | 16 | `scripts/check_ieee123_imbalance.py` | 0 | PASS（§3.1.6，官方节点不平衡子集，单相 S66c，非全模型），1.174e-5 / 8.161e-5 / 6.918e-7 p.u. / VUF 4.853e-5 pp；VUF max 0.326454 % @66（tol 1e-3） |
+| 17 | `scripts/check_ieee123_imbalance_multi.py` | 0 | PASS（§3.1.6，官方节点多负荷不平衡子集，9×phase-1，非全模型），6.785e-6 / 4.615e-5 / 3.820e-7 p.u. / VUF 1.819e-4 pp；VUF max 0.433761 % @51（tol 1e-3；未达 0.5%） |
 
 注：本轮全量重跑**没有**改动任何容差、既有 `KNOWN-DIFFERENCE` 或跳过任何脚本；9、11 两条的
 exit 0 只表示「仍落在书面归因 / 回归上界内」，不是 PASS。

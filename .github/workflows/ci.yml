@@ -81,9 +81,12 @@ jobs:
         run: python3 scripts/check_ieee123_opendss.py
       - name: Compare IEEE 123 official-node subset with OpenDSS
         run: python3 scripts/check_ieee123_subset.py
-      # M1a ②③ 第二组：官方不平衡子集（单相负荷 S66c），仍不是全模型、不是四线制。
+      # M1a ②③ 第二组：官方单负荷不平衡子集（单相负荷 S66c），仍不是全模型、不是四线制。
       - name: Compare IEEE 123 official-node imbalance subset with OpenDSS
         run: python3 scripts/check_ieee123_imbalance.py
+      # M1a ②③ 第三组：官方多负荷不平衡子集（9 条 phase-1 单相负荷），仍不是全模型、不是四线制。
+      - name: Compare IEEE 123 official-node multi-load imbalance subset with OpenDSS
+        run: python3 scripts/check_ieee123_imbalance_multi.py
       # 从停位反推 RegControl 的补偿标尺（CTRating 在本构建未暴露，不假装读到）
       - name: Derive the RegControl compensation scale from the stop position
         run: python3 scripts/derive_regcontrol_ct_scale.py
