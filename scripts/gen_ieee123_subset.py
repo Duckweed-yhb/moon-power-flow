@@ -1,6 +1,6 @@
 """Generate dist/ieee123_subset.mbt from the OpenDSS subset dump (subset.json).
 
-Single source: docs/evidence/2026-12-17-ieee123-baseline/subset.json, written by
+Single source: docs/evidence/2026-12-16-ieee123-baseline/subset.json, written by
 scripts/check_ieee123_subset.py from OpenDSS on the official IEEE 123 model with
 everything outside the official-node subset {150, 150r, 149, 1} disabled.
 """
@@ -11,7 +11,7 @@ import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SRC = ROOT / "docs" / "evidence" / "2026-12-17-ieee123-baseline" / "subset.json"
+SRC = ROOT / "docs" / "evidence" / "2026-12-16-ieee123-baseline" / "subset.json"
 OUT = ROOT / "dist" / "ieee123_subset.mbt"
 
 
@@ -39,28 +39,30 @@ def main() -> int:
     sp = float(load["kw"]) / s_phase_kva
     sq = float(load["kvar"]) / s_phase_kva
     reg = meta["reg1a"]
-    sw = meta["sw1"]
-    # sw1: r1/r0 sequence -> phase self Zs = (Z0 + 2 Z1)/3 with x1 = x0 = 0
-    z1 = complex(sw["r1_ohm"], sw["x1_ohm"])
-    z0 = complex(sw["r0_ohm"], sw["x0_ohm"])
-    zs_sw = (z0 + 2 * z1) / 3.0
-    zm_sw = (z0 - z1) / 3.0
+    sw_len = float(meta["sw1_length"])
+    sw_r = [[float(v) * sw_len for v in row] for row in d["sw1_rmat"]]
+    sw_x = [[float(v) * sw_len for v in row] for row in d["sw1_xmat"]]
 
     out = []
     out.append("// dist/ieee123_subset.mbt — IEEE 123 官方节点子集 {150, 150r, 149, 1}（三线）。")
     out.append("//")
     out.append("// **由 scripts/gen_ieee123_subset.py 生成，不要手改。**")
-    out.append("// 数据源：docs/evidence/2026-12-17-ieee123-baseline/subset.json（OpenDSS 在官方")
+    out.append("// 数据源：docs/evidence/2026-12-16-ieee123-baseline/subset.json（OpenDSS 在官方")
     out.append("// cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump 的阻抗/负荷/结果）。")
     out.append("// 口径：官方三线模型的两侧子集对照；不是全模型，也不是四线制算例。")
     out.append("")
     out.append("///|")
     out.append("pub fn case_ieee123_subset() -> DistNet {")
     out.append("  let zero = @model.cx(0.0, 0.0)")
-    out.append(f"  // sw1: Zs = {zs_sw.real:.6g} ohm, Zm = {zm_sw.real:.6g} ohm -> pu")
-    out.append(f"  let zsw_s = @model.cx({f(zs_sw.real / zb)}, {f(zs_sw.imag / zb)})")
-    out.append(f"  let zsw_m = @model.cx({f(zm_sw.real / zb)}, {f(zm_sw.imag / zb)})")
-    out.append("  let z_sw1 = z3_symmetric(zsw_s, zsw_s, zsw_s, zsw_m, zsw_m, zsw_m)")
+    out.append(f"  // sw1: 150r -> 149, length={f(sw_len)}, 3x3 RMatrix/XMatrix x length -> pu")
+    out.append("  let z_sw1 = z3_symmetric(")
+    out.append(f"    @model.cx({f(sw_r[0][0] / zb)}, {f(sw_x[0][0] / zb)}),")
+    out.append(f"    @model.cx({f(sw_r[1][1] / zb)}, {f(sw_x[1][1] / zb)}),")
+    out.append(f"    @model.cx({f(sw_r[2][2] / zb)}, {f(sw_x[2][2] / zb)}),")
+    out.append(f"    @model.cx({f(sw_r[0][1] / zb)}, {f(sw_x[0][1] / zb)}),")
+    out.append(f"    @model.cx({f(sw_r[0][2] / zb)}, {f(sw_x[0][2] / zb)}),")
+    out.append(f"    @model.cx({f(sw_r[1][2] / zb)}, {f(sw_x[1][2] / zb)}),")
+    out.append("  )")
     out.append("  // l115: 3x3 matrix from OpenDSS Lines.RMatrix()/XMatrix() (ohms) -> pu")
     out.append("  let z_l115 = z3_symmetric(")
     out.append(f"    @model.cx({f(r[0][0] / zb)}, {f(x[0][0] / zb)}),")

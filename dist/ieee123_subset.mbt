@@ -1,17 +1,22 @@
 // dist/ieee123_subset.mbt — IEEE 123 官方节点子集 {150, 150r, 149, 1}（三线）。
 //
 // **由 scripts/gen_ieee123_subset.py 生成，不要手改。**
-// 数据源：docs/evidence/2026-12-17-ieee123-baseline/subset.json（OpenDSS 在官方
+// 数据源：docs/evidence/2026-12-16-ieee123-baseline/subset.json（OpenDSS 在官方
 // cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump 的阻抗/负荷/结果）。
 // 口径：官方三线模型的两侧子集对照；不是全模型，也不是四线制算例。
 
 ///|
 pub fn case_ieee123_subset() -> DistNet {
   let zero = @model.cx(0.0, 0.0)
-  // sw1: Zs = 0.001 ohm, Zm = 0 ohm -> pu
-  let zsw_s = @model.cx(0.000288923817, 0.0)
-  let zsw_m = @model.cx(0.0, 0.0)
-  let z_sw1 = z3_symmetric(zsw_s, zsw_s, zsw_s, zsw_m, zsw_m, zsw_m)
+  // sw1: 150r -> 149, length=0.001, 3x3 RMatrix/XMatrix x length -> pu
+  let z_sw1 = z3_symmetric(
+    @model.cx(2.88924e-7, 0.0),
+    @model.cx(2.88924e-7, 0.0),
+    @model.cx(2.88924e-7, 0.0),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+  )
   // l115: 3x3 matrix from OpenDSS Lines.RMatrix()/XMatrix() (ohms) -> pu
   let z_l115 = z3_symmetric(
     @model.cx(0.01001602568, 0.023595445058),

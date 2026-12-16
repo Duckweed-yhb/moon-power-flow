@@ -54,7 +54,7 @@ kV=2.4）**：官方文件里的单相负荷比它大的只有 `S76a`/`S64b`（M
   `I_base = 5000/(√3×4.16) = 693.9 A`；`reg1a` 用 `TxNameplate::from_windings` +
   `TxSpec::from_nameplate`）。两侧不各写数值常量。
 
-## 运行环境（2026-12-18 本机实测）
+## 运行环境（2026-12-16 本机实测）
 
 | 项 | 值 |
 |---|---|
@@ -86,7 +86,7 @@ python scripts/check_ieee123_imbalance.py               # 全流程：OpenDSS + 
 `check_ieee123_imbalance.py` 每次会重写 `opendss.json` 与 `moonbit.json`（确定性输出）；
 `--dump-only` 后需要重新跑 `gen_ieee123_imbalance.py` 才会更新 MoonBit 算例。
 
-## 结果（2026-12-18，本机，`python scripts/check_ieee123_imbalance.py`，exit 0）
+## 结果（2026-12-16，本机，`python scripts/check_ieee123_imbalance.py`，exit 0）
 
 ```
 max |dV|   = 1.174e-05 pu  at 66.1
@@ -158,10 +158,11 @@ OpenDSS max VUF = 0.326454 % at 66 (MoonBit 0.326487 %)
 ## 这一条在 SCOPE 里的状态
 
 - 官方三线模型 + 官方节点子集 `{150, 150r, 149, 1}`（平衡子集）E1 见
-  `../2026-12-17-ieee123-baseline/README.md`；
+  `../2026-12-16-ieee123-baseline/README.md`；
 - 本目录补第二组 E1：**带真实单相不平衡源的官方节点子集**，VUF 实测 `0.326454 % @ 66`
   （仍未达到 `0.5 %` 目标，原因与选型规则见上；**没有**换子集凑大）；后续多负荷不平衡
-  子集（`../2026-12-18-ieee123-imbalance-multi/`）把规则内上限提高到 `0.433761 % @ 51`，
+  子集（`../2026-12-16-ieee123-imbalance-multi/`）把规则内上限提高到 `0.433761 % @ 51`，
   仍未达 `0.5 %`，本目录的单负荷子集保留为对照算例；
 - M1a 的口径因此是「① + ②③（平衡子集 + 不平衡子集）」；**M1b（全模型 132 母线）仍未做**，
-  缺口见 `../../ieee123-gap.md`；SCOPE §5 M1 仍是「后续里程碑」，§3 不新增条目。
+  缺口见 `../../ieee123-gap.md`；SCOPE §5 M1 仍是「后续里程碑」，§3 不新增条目；2026-12-17 线路矩阵 cmatrix 独立对照
+  与 0.5% 缺口归因（估算）见 `../2026-12-17-ieee123-cmatrix/`。

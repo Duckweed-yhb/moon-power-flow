@@ -137,6 +137,40 @@
    0.201723485
   ]
  ],
+ "sw1_rmat": [
+  [
+   0.001,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.001,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.001
+  ]
+ ],
+ "sw1_xmat": [
+  [
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0
+  ]
+ ],
  "meta": {
   "source": "OpenDSS on cases/ieee123/IEEE123Master.dss with everything outside the subset disabled",
   "subset_buses": [
@@ -171,11 +205,6 @@
    "kv": 2.4
   },
   "l115_length": 0.4,
-  "sw1": {
-   "r1_ohm": 0.001,
-   "x1_ohm": 0.0,
-   "r0_ohm": 0.001,
-   "x0_ohm": 0.0
-  }
+  "sw1_length": 0.001
  }
 }

@@ -34,7 +34,7 @@ import opendssdirect as dss
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MASTER = ROOT / "cases" / "ieee123" / "IEEE123Master.dss"
-OUTDIR = ROOT / "docs" / "evidence" / "2026-12-17-ieee123-baseline"
+OUTDIR = ROOT / "docs" / "evidence" / "2026-12-16-ieee123-baseline"
 OUTFILE = OUTDIR / "01_opendss_baseline.txt"
 
 

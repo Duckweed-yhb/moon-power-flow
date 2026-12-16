@@ -27,7 +27,7 @@ Note on the target: even all 9 same-phase loads give max VUF 0.433761 % at bus
 51 (OpenDSS), below the 0.5 % target; adding the remaining 6 cross-phase
 eligible loads (all 15) lowers it to 0.341140 % at bus 63 because negative
 sequence partly cancels. The excluded official single-phase loads (74 of 89)
-are listed in docs/evidence/2026-12-18-ieee123-imbalance-multi/README.md with
+are listed in docs/evidence/2026-12-16-ieee123-imbalance-multi/README.md with
 the reason (Delta / Model=2 or 5 / single-phase upstream chain or non-three-
 phase bus).
 
@@ -58,7 +58,7 @@ import opendssdirect as dss
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MASTER = ROOT / "cases" / "ieee123" / "IEEE123Master.dss"
-OUTDIR = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-imbalance-multi"
+OUTDIR = ROOT / "docs" / "evidence" / "2026-12-16-ieee123-imbalance-multi"
 OPEN_DSS_JSON = OUTDIR / "opendss.json"
 MOONBIT_JSON = OUTDIR / "moonbit.json"
 TOL_PU = 1.0e-3

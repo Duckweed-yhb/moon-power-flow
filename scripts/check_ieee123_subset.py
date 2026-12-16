@@ -36,7 +36,7 @@ import opendssdirect as dss
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MASTER = ROOT / "cases" / "ieee123" / "IEEE123Master.dss"
-OUTDIR = ROOT / "docs" / "evidence" / "2026-12-17-ieee123-baseline"
+OUTDIR = ROOT / "docs" / "evidence" / "2026-12-16-ieee123-baseline"
 SUBSET_JSON = OUTDIR / "subset.json"
 TOL_PU = 1.0e-3
 S_BASE_KVA = 5000.0
@@ -138,7 +138,8 @@ def main() -> int:
             i0 = (comp[1] + comp[2] + comp[3]) / 3.0
             out["i0"][name] = [abs(i0), math.degrees(cmath.phase(i0))]
 
-    # the l115 series impedance as OpenDSS sees it (ohms), for the MoonBit generator
+    # the l115 and sw1 series impedances as OpenDSS sees them (ohms per unit length),
+    # for the MoonBit generator: total ohms = RMatrix/XMatrix * Length
     try:
         dss.Lines.Name("l115")
         r = list(dss.Lines.RMatrix())
@@ -146,8 +147,16 @@ def main() -> int:
         n = int(round(math.sqrt(len(r))))
         out["l115_rmat"] = [r[i * n:(i + 1) * n] for i in range(n)]
         out["l115_xmat"] = [x[i * n:(i + 1) * n] for i in range(n)]
+        l115_length = float(dss.Lines.Length())
+        dss.Lines.Name("sw1")
+        r = list(dss.Lines.RMatrix())
+        x = list(dss.Lines.XMatrix())
+        n = int(round(math.sqrt(len(r))))
+        out["sw1_rmat"] = [r[i * n:(i + 1) * n] for i in range(n)]
+        out["sw1_xmat"] = [x[i * n:(i + 1) * n] for i in range(n)]
+        sw1_length = float(dss.Lines.Length())
     except Exception as exc:  # noqa: BLE001
-        print("could not read l115 matrix: " + str(exc), file=sys.stderr)
+        print("could not read line matrices: " + str(exc), file=sys.stderr)
         return 1
     out["meta"] = {
         "source": "OpenDSS on cases/ieee123/IEEE123Master.dss with everything outside the subset disabled",
@@ -155,8 +164,8 @@ def main() -> int:
         "s_base_kva": S_BASE_KVA, "v_base_kv": V_BASE_KV, "z_base_ohm": Z_BASE, "i_base_a": I_BASE_A,
         "reg1a": {"sn_kva": 5000.0, "v1_kv": 4.16, "v2_kv": 4.16, "xhl_pct": 0.001, "pct_loadloss": 0.00001},
         "load_s1a": {"bus": "1", "phase": "a", "kw": 40.0, "kvar": 20.0, "kv": 2.4},
-        "l115_length": float(dss.Lines.Length()),
-        "sw1": {"r1_ohm": 1e-3, "x1_ohm": 0.0, "r0_ohm": 1e-3, "x0_ohm": 0.0},
+        "l115_length": l115_length,
+        "sw1_length": sw1_length,
     }
     OUTDIR.mkdir(parents=True, exist_ok=True)
     SUBSET_JSON.write_text(json.dumps(out, indent=1), encoding="utf-8")

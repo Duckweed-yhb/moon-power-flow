@@ -4,7 +4,7 @@
 （`tshort/OpenDSS` 的 `Distrib/IEEETestCases/123Bus/`，无第 4 根导体）。第 2 段在
 「路线 A：官方节点子集两侧对照」与「路线 B：把全模型搬进本库」之间选了 A，并且
 **路线 A 已拿到 E1 PASS**（子集 `{150, 150r, 149, 1}`，数字见
-`docs/evidence/2026-12-17-ieee123-baseline/README.md`）。本文件只记录**全模型
+`docs/evidence/2026-12-16-ieee123-baseline/README.md`）。本文件只记录**全模型
 （M1b）还缺什么**与补齐代价的粗估——**估算不实现**，也不把任何条目写成「部分支持」。
 
 口径先定死：
@@ -58,8 +58,10 @@
 - **路线 A（已做）**：官方节点子集 `{150, 150r, 149, 1}` — 用官方 `reg1a`、`sw1`、
   `l115`、`S1a` 四个官方元件，两侧都禁用其余 `line/load/transformer/capacitor/regcontrol`；
   同一份官方三线数据、同一组方程，得到 ②③ 的 E1：
-  max \|dV\| `7.795e-06 p.u.`、max \|dI\| `1.967e-06 p.u.`、max \|dI0\| `1.555e-07 p.u.`、
-  max \|dVUF\| `2.240e-04` 百分点（容差 `1e-3`），`check_ieee123_subset.py` exit 0 PASS。
+  max \|dV\| `7.910e-07 p.u.`、max \|dI\| `1.967e-06 p.u.`、max \|dI0\| `2.063e-07 p.u.`、
+  max \|dVUF\| `2.586e-05` 百分点（容差 `1e-3`），`check_ieee123_subset.py` exit 0 PASS
+  （0.6.4 修复 `sw1` 放大 1000 倍换算 bug 后的实测；修复前为 `7.795e-06` / `2.240e-04`，
+  见 `docs/evidence/2026-12-17-ieee123-cmatrix/README.md`）。
   它把「官方三线模型的两侧表达」与「②③ 的量测口径（I0/VUF）」立住，不改求解器。
 - **路线 B（不做）**：上表逐项合计约 **10–18 人日**，并且真实卡点不止数据搬运：
   ①相间充电 C 矩阵要改并联导纳模型；②`XFM1` 是 Δ-Δ，比 13 的 wye-wye 多一层接线/零序；
@@ -76,26 +78,30 @@
 - 官方模型与来源：`cases/ieee123/`（四份 DSS + README，来源 `tshort/OpenDSS`
   `Distrib/IEEETestCases/123Bus/` @ `f5ed1d8`，2017-11-06，BSD-3-Clause）。
 - 阶段 1 基线：`scripts/check_ieee123_opendss.py` →
-  `docs/evidence/2026-12-17-ieee123-baseline/01_opendss_baseline.txt`；
+  `docs/evidence/2026-12-16-ieee123-baseline/01_opendss_baseline.txt`；
   实测 `converged=True`、`iterations=3`、132 母线（71 个三相）、126 线路（67 个三相）、
   `max |I0| = 56.388417 A @ l115`、`VUF max = 1.143379 % @ 300`（`controlmode=off`，
   本机 opendssdirect 0.9.4 静默拒绝 `controlmode=on`，调节器停默认档）。
 - 阶段 2 路线 A：`scripts/check_ieee123_subset.py`、
   `scripts/gen_ieee123_subset.py` → `dist/ieee123_subset.mbt`、
-  `examples/ieee123_subset_demo/` → `docs/evidence/2026-12-17-ieee123-baseline/subset.json`
+  `examples/ieee123_subset_demo/` → `docs/evidence/2026-12-16-ieee123-baseline/subset.json`
   与证据目录 README（命令、容差依据、逐项数字、口径铁律都写在那里）。
-- 阶段 2 路线 A 第二组（2026-12-18，单负荷不平衡子集）：`scripts/check_ieee123_imbalance.py`、
+- 阶段 2 路线 A 第二组（2026-12-16，单负荷不平衡子集）：`scripts/check_ieee123_imbalance.py`、
   `scripts/gen_ieee123_imbalance.py` → `dist/ieee123_imbalance.mbt`、
-  `examples/ieee123_imbalance_demo/` → `docs/evidence/2026-12-18-ieee123-imbalance/`
+  `examples/ieee123_imbalance_demo/` → `docs/evidence/2026-12-16-ieee123-imbalance/`
   （单相 spot load `S66c`，18 官方母线 / 17 官方支路；`VUF` 最大 `0.326454 % @66`，两侧差
   `3.272e-05` 百分点；容差 `1e-3` 未变）——保留为对照算例。
-- 阶段 2 路线 A 第三组（2026-12-18，多负荷不平衡子集）：`scripts/check_ieee123_imbalance_multi.py`、
+- 阶段 2 路线 A 第三组（2026-12-16，多负荷不平衡子集）：`scripts/check_ieee123_imbalance_multi.py`、
   `scripts/gen_ieee123_imbalance_multi.py` → `dist/ieee123_imbalance_multi.mbt`、
-  `examples/ieee123_imbalance_multi_demo/` → `docs/evidence/2026-12-18-ieee123-imbalance-multi/`
+  `examples/ieee123_imbalance_multi_demo/` → `docs/evidence/2026-12-16-ieee123-imbalance-multi/`
   （同相位 phase 1 全部 9 条合格官方单相负荷，25 官方母线 / 24 官方支路；`VUF` 最大
   `0.433761 % @51`，两侧差 `1.734e-04` 百分点；容差 `1e-3` 未变）——规则内实测上限，仍低于
   `0.5 %` 目标：跨相位加满 15 条合格负荷反而降到 `0.341140 % @63`（负序抵消），其余 74 条
   官方单相负荷被排除（Delta 7 / Model=2或5 24 / 单相上游链或单相母线 43）；继续提高只能
   改选型规则或进 M1b 全模型（全模型 `1.143379 % @300`）。
-- 验证记录：`docs/VERIFICATION.md` §3.1.4 / §5 / §6（2026-12-17 全量重跑）。
+- 验证记录：`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §3.1.7 / §5 / §6（2026-12-16 全量重跑）。
+- 线路矩阵 cmatrix 独立对照与 0.5% 缺口归因（2026-12-17，0.6.4）：`scripts/audit_ieee123_cmatrix.py` →
+  `docs/evidence/2026-12-17-ieee123-cmatrix/`（126 条线路 R/X/C 导出；`dist/` 26 条 / 246 元素修复后
+  最大差 `4.992e-13 p.u.`；平衡子集生成器 `sw1` 放大 1000 倍 bug 已修；归因为 OpenDSS 敏感度估算，
+  主因其余 82 条负荷 + 拓扑约 94%，M1b 未做）。
 - 范围与状态：`docs/SCOPE.md` §5 M1（M1a / M1b 拆分与四条验收原文）。

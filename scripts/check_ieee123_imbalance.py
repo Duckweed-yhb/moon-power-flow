@@ -44,7 +44,7 @@ import opendssdirect as dss
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MASTER = ROOT / "cases" / "ieee123" / "IEEE123Master.dss"
-OUTDIR = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-imbalance"
+OUTDIR = ROOT / "docs" / "evidence" / "2026-12-16-ieee123-imbalance"
 OPEN_DSS_JSON = OUTDIR / "opendss.json"
 MOONBIT_JSON = OUTDIR / "moonbit.json"
 TOL_PU = 1.0e-3

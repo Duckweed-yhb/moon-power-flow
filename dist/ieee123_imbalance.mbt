@@ -1,7 +1,7 @@
 // dist/ieee123_imbalance.mbt — IEEE 123 官方不平衡子集（三线，单相负荷 S66c）。
 //
 // **由 scripts/gen_ieee123_imbalance.py 生成，不要手改。**
-// 数据源：docs/evidence/2026-12-18-ieee123-imbalance/opendss.json
+// 数据源：docs/evidence/2026-12-16-ieee123-imbalance/opendss.json
 // （OpenDSS 在官方 cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump）。
 // 子集：150, 150r, 149, 1, 7, 8, 13, 152, 52, 53, 54, 57, 60, 62, 63, 64, 65, 66
 // 负荷：官方单相 spot load S66c（75.0 kW + j35.0 kvar，Wye，Model=1，phase 3，母线 66）。

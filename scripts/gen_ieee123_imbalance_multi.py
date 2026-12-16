@@ -1,6 +1,6 @@
 """Generate dist/ieee123_imbalance_multi.mbt from the OpenDSS multi-load dump.
 
-Single source: docs/evidence/2026-12-18-ieee123-imbalance-multi/opendss.json,
+Single source: docs/evidence/2026-12-16-ieee123-imbalance-multi/opendss.json,
 written by scripts/check_ieee123_imbalance_multi.py from OpenDSS on the
 official IEEE 123 model with everything outside the 25-bus / 24-branch /
 9 official phase-1 single-phase load subset disabled.
@@ -12,7 +12,7 @@ import json
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SRC = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-imbalance-multi" / "opendss.json"
+SRC = ROOT / "docs" / "evidence" / "2026-12-16-ieee123-imbalance-multi" / "opendss.json"
 OUT = ROOT / "dist" / "ieee123_imbalance_multi.mbt"
 
 
@@ -52,7 +52,7 @@ def main() -> int:
     out.append("// dist/ieee123_imbalance_multi.mbt — IEEE 123 官方多负荷不平衡子集（三线）。")
     out.append("//")
     out.append("// **由 scripts/gen_ieee123_imbalance_multi.py 生成，不要手改。**")
-    out.append("// 数据源：docs/evidence/2026-12-18-ieee123-imbalance-multi/opendss.json")
+    out.append("// 数据源：docs/evidence/2026-12-16-ieee123-imbalance-multi/opendss.json")
     out.append("// （OpenDSS 在官方 cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump）。")
     out.append("// 子集：" + ", ".join(buses))
     out.append("// 负荷（%d 个官方单相 Wye Model=1 spot load，全部 phase 1）：%s"

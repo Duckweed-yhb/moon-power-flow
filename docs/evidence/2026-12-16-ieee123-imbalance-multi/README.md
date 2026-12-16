@@ -11,7 +11,7 @@ capacitor/regcontrol` 两侧全部禁用，逐母线电压、逐线路电流、�
   全用；跨相位加满到 15 条反而降到 `0.341140 % @ 63`，见下）。
 - **口径**：官方三线模型 + 官方节点子集（多负荷、同相位），**不是全模型、不是四线制**；
   不拿 33 节点或星形等效代替；不修改官方 DSS 文件（大小写兼容走临时目录）。
-- 本目录保留单负荷子集对照算例不变：`../2026-12-18-ieee123-imbalance/`（`S66c` 单负荷，
+- 本目录保留单负荷子集对照算例不变：`../2026-12-16-ieee123-imbalance/`（`S66c` 单负荷，
   最大 VUF `0.326454 % @ 66`）。
 
 ## 选型规则（延续 0.6.2，不按 VUF 凑大）
@@ -84,7 +84,7 @@ python scripts/gen_ieee123_imbalance_multi.py
 python scripts/check_ieee123_imbalance_multi.py     # exit 0 PASS
 ```
 
-## 两侧对照结果（2026-12-18，本机，exit 0）
+## 两侧对照结果（2026-12-16，本机，exit 0）
 
 ```
 max |dV|   = 6.785e-06 pu  at 63.1
@@ -186,10 +186,12 @@ OpenDSS max VUF = 0.433761 % at 51 (MoonBit 0.433588 %)
 ## 没做（明确列出）
 
 - **M1b 全模型 132 母线**：未做；官方全模型 OpenDSS 单侧基线 VUF max `1.143379 % @ 300`
-  仍在 `docs/evidence/2026-12-17-ieee123-baseline/`。
-- **cmatrix 对地充电矩阵**：`cmatrix` 完整模型未做；本子集与前面两个子集都未启用
+  仍在 `docs/evidence/2026-12-16-ieee123-baseline/`。
+- **cmatrix 对地充电矩阵**：`cmatrix` 完整模型未接入求解器；本子集与前面两个子集都未启用
   `with_line_charging`（库只有逐相对地电纳，没有相间互容 3×3 耦合），残差
   `max |dI| = 4.615e-05 p.u.`、`max |dVUF| = 1.819e-04 pp` 均仍在容差 `1e-3` 内。
+  官方 126 条线路的 R/X/C 矩阵已导出并做只读对照（`../2026-12-17-ieee123-cmatrix/`），
+  实测充电对全模型 VUF 影响 <0.001 pp、对子集 max `|dV|` 仅 `2.425e-07 p.u.`。
 - 未修改官方 DSS、未改容差 / 既有 `KNOWN-DIFFERENCE`、未用 33 节点或星形等效代替 IEEE 123。
 
 ## 这一条在 SCOPE 里的状态

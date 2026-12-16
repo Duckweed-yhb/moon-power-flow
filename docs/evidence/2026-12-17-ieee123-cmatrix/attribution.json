@@ -1,0 +1,740 @@
+{
+ "method": "All numbers below are OpenDSS-to-OpenDSS sensitivity probes around the controlmode=off full-model baseline (taps default 1.0). They are ESTIMATES of the contribution to the full-model vs M1a-subset VUF gap; they are not a full-model MoonBit solution (M1b is not implemented).",
+ "environment": {
+  "opendssdirect": "0.9.4",
+  "python": "3.13.16",
+  "platform": "Windows-11-10.0.22631-SP0",
+  "interpreter": "C:\\Users\\yhb\\AppData\\Local\\Doubao\\User Data\\sandbox_runtime\\bases\\ca52cca8393ceb2a8741a52854fa7fa0\\python\\python.exe"
+ },
+ "full_baseline": {
+  "converged": true,
+  "iterations": 3,
+  "buses": 132,
+  "taps": {
+   "reg1a": 1.0,
+   "reg2a": 1.0,
+   "reg3a": 1.0,
+   "reg3c": 1.0,
+   "reg4a": 1.0,
+   "reg4b": 1.0,
+   "reg4c": 1.0,
+   "xfm1": 1.0
+  },
+  "load_model_counts": {
+   "1": 59,
+   "2": 17,
+   "5": 15
+  },
+  "vsource": {
+   "r1": 0.0,
+   "x1": 0.0001,
+   "r0": 0.0,
+   "x0": 0.0001
+  },
+  "max_vuf_all_buses": {
+   "value": 1.1433787217826843,
+   "bus": "300"
+  },
+  "max_vuf_common25": {
+   "value": 1.0647109912753254,
+   "bus": "60"
+  },
+  "vuf_bus51": 0.8548302516206117,
+  "source": "OpenDSS full model, controlmode=off"
+ },
+ "m1a_subset_baseline": {
+  "buses": 25,
+  "loads": 9,
+  "max_vuf": {
+   "value": 0.4337613135864359,
+   "bus": "51"
+  },
+  "vuf_bus51": 0.4337613135864359,
+  "vuf_at_business_bus_51": 0.4337613135864359,
+  "max_vuf_openDSS": 0.4337613135864359
+ },
+ "gap_pp": {
+  "m1a_subset_to_0_5pct_target": 0.06623868641356412,
+  "full_all_buses_to_m1a_subset": 0.7096174081962484,
+  "full_common25_to_m1a_subset": 0.6309496776888895
+ },
+ "line_parameter": {
+  "matrix_compare": {
+   "n_lines_in_dist": 26,
+   "n_entries_compared": 246,
+   "after_fix": {
+    "n_lines": 26,
+    "n_entries": 246,
+    "max_abs_pu": 4.991679812549332e-13,
+    "top10": [
+     {
+      "line": "l53",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 3.950628886528751e-13,
+      "max_abs_dX_pu": 4.991679812549332e-13,
+      "max_abs_pu": 4.991679812549332e-13,
+      "pair": "bc",
+      "case": "ieee123_imbalance",
+      "dR_pu": 1.817677952598018e-13,
+      "dX_pu": 4.991679812549332e-13,
+      "dR_ohm": 6.291201515296052e-13,
+      "dX_ohm": 1.7276802832810747e-12
+     },
+     {
+      "line": "l114",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.546961765439228e-13,
+      "max_abs_dX_pu": 4.975030803988645e-13,
+      "max_abs_pu": 4.975030803988645e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -4.546961765439228e-13,
+      "dX_pu": 4.975030803988645e-13,
+      "dR_ohm": -1.5737580305597023e-12,
+      "dX_ohm": 1.721917861630118e-12
+     },
+     {
+      "line": "l61",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.900142791530726e-13,
+      "max_abs_dX_pu": 4.4914939822948696e-13,
+      "max_abs_pu": 4.900142791530726e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance",
+      "dR_pu": -4.900142791530726e-13,
+      "dX_pu": 1.9193804531858483e-13,
+      "dR_ohm": -1.6959982218622828e-12,
+      "dX_ohm": 6.643206074130604e-13
+     },
+     {
+      "line": "l7",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.896447830526895e-13,
+      "max_abs_dX_pu": 4.785494917003419e-13,
+      "max_abs_pu": 4.896447830526895e-13,
+      "pair": "ac",
+      "case": "ieee123_imbalance",
+      "dR_pu": 4.896447830526895e-13,
+      "dX_pu": 2.0488211821545477e-13,
+      "dR_ohm": 1.694719351519325e-12,
+      "dX_ohm": 7.091215969978748e-13
+     },
+     {
+      "line": "l52",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.896447830526895e-13,
+      "max_abs_dX_pu": 4.785494917003419e-13,
+      "max_abs_pu": 4.896447830526895e-13,
+      "pair": "ac",
+      "case": "ieee123_imbalance",
+      "dR_pu": 4.896447830526895e-13,
+      "dX_pu": 2.0488211821545477e-13,
+      "dR_ohm": 1.694719351519325e-12,
+      "dX_ohm": 7.091215969978748e-13
+     },
+     {
+      "line": "l43",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.896447830526895e-13,
+      "max_abs_dX_pu": 4.785494917003419e-13,
+      "max_abs_pu": 4.896447830526895e-13,
+      "pair": "ac",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": 4.896447830526895e-13,
+      "dX_pu": 2.0488211821545477e-13,
+      "dR_ohm": 1.694719351519325e-12,
+      "dX_ohm": 7.091215969978748e-13
+     },
+     {
+      "line": "l13",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 3.2396481330909666e-13,
+      "max_abs_dX_pu": 4.740235981515184e-13,
+      "max_abs_pu": 4.740235981515184e-13,
+      "pair": "bb",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -1.1344397643497928e-13,
+      "dX_pu": 4.740235981515184e-13,
+      "dR_ohm": -3.926432157186355e-13,
+      "dX_ohm": 1.6406525560341836e-12
+     },
+     {
+      "line": "l64",
+      "cases": [
+       "ieee123_imbalance"
+      ],
+      "max_abs_dR_pu": 4.69492500432267e-13,
+      "max_abs_dX_pu": 3.7370540689751763e-13,
+      "max_abs_pu": 4.69492500432267e-13,
+      "pair": "bb",
+      "case": "ieee123_imbalance",
+      "dR_pu": 4.69492500432267e-13,
+      "dX_pu": 1.6355319876204533e-13,
+      "dR_ohm": 1.624969883096128e-12,
+      "dX_ohm": 5.660772472992903e-13
+     },
+     {
+      "line": "l36",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.46005211929279e-13,
+      "max_abs_dX_pu": 4.683814100459038e-13,
+      "max_abs_pu": 4.683814100459038e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -2.0987421869844702e-13,
+      "dX_pu": 4.683814100459038e-13,
+      "dR_ohm": -7.26399855821569e-13,
+      "dX_ohm": 1.6211242659380788e-12
+     },
+     {
+      "line": "l41",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.46005211929279e-13,
+      "max_abs_dX_pu": 4.683814100459038e-13,
+      "max_abs_pu": 4.683814100459038e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -2.0987421869844702e-13,
+      "dX_pu": 4.683814100459038e-13,
+      "dR_ohm": -7.26399855821569e-13,
+      "dX_ohm": 1.6211242659380788e-12
+     }
+    ]
+   },
+   "before_fix_reconstructed": {
+    "n_lines": 26,
+    "n_entries": 246,
+    "max_abs_pu": 0.0002886348927514793,
+    "top10": [
+     {
+      "line": "sw1",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi",
+       "ieee123_subset"
+      ],
+      "max_abs_dR_pu": 0.0002886348927514793,
+      "max_abs_dX_pu": 0.0,
+      "max_abs_pu": 0.0002886348927514793,
+      "pair": "aa",
+      "case": "ieee123_subset",
+      "dR_pu": 0.0002886348927514793,
+      "dX_pu": 0.0,
+      "dR_ohm": 0.000999,
+      "dX_ohm": 0.0
+     },
+     {
+      "line": "l53",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 3.950628886528751e-13,
+      "max_abs_dX_pu": 4.991679812549332e-13,
+      "max_abs_pu": 4.991679812549332e-13,
+      "pair": "bc",
+      "case": "ieee123_imbalance",
+      "dR_pu": 1.817677952598018e-13,
+      "dX_pu": 4.991679812549332e-13,
+      "dR_ohm": 6.291201515296052e-13,
+      "dX_ohm": 1.7276802832810747e-12
+     },
+     {
+      "line": "l114",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.546961765439228e-13,
+      "max_abs_dX_pu": 4.975030803988645e-13,
+      "max_abs_pu": 4.975030803988645e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -4.546961765439228e-13,
+      "dX_pu": 4.975030803988645e-13,
+      "dR_ohm": -1.5737580305597023e-12,
+      "dX_ohm": 1.721917861630118e-12
+     },
+     {
+      "line": "l61",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.900142791530726e-13,
+      "max_abs_dX_pu": 4.4914939822948696e-13,
+      "max_abs_pu": 4.900142791530726e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance",
+      "dR_pu": -4.900142791530726e-13,
+      "dX_pu": 1.9193804531858483e-13,
+      "dR_ohm": -1.6959982218622828e-12,
+      "dX_ohm": 6.643206074130604e-13
+     },
+     {
+      "line": "l7",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.896447830526895e-13,
+      "max_abs_dX_pu": 4.785494917003419e-13,
+      "max_abs_pu": 4.896447830526895e-13,
+      "pair": "ac",
+      "case": "ieee123_imbalance",
+      "dR_pu": 4.896447830526895e-13,
+      "dX_pu": 2.0488211821545477e-13,
+      "dR_ohm": 1.694719351519325e-12,
+      "dX_ohm": 7.091215969978748e-13
+     },
+     {
+      "line": "l52",
+      "cases": [
+       "ieee123_imbalance",
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.896447830526895e-13,
+      "max_abs_dX_pu": 4.785494917003419e-13,
+      "max_abs_pu": 4.896447830526895e-13,
+      "pair": "ac",
+      "case": "ieee123_imbalance",
+      "dR_pu": 4.896447830526895e-13,
+      "dX_pu": 2.0488211821545477e-13,
+      "dR_ohm": 1.694719351519325e-12,
+      "dX_ohm": 7.091215969978748e-13
+     },
+     {
+      "line": "l43",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.896447830526895e-13,
+      "max_abs_dX_pu": 4.785494917003419e-13,
+      "max_abs_pu": 4.896447830526895e-13,
+      "pair": "ac",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": 4.896447830526895e-13,
+      "dX_pu": 2.0488211821545477e-13,
+      "dR_ohm": 1.694719351519325e-12,
+      "dX_ohm": 7.091215969978748e-13
+     },
+     {
+      "line": "l13",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 3.2396481330909666e-13,
+      "max_abs_dX_pu": 4.740235981515184e-13,
+      "max_abs_pu": 4.740235981515184e-13,
+      "pair": "bb",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -1.1344397643497928e-13,
+      "dX_pu": 4.740235981515184e-13,
+      "dR_ohm": -3.926432157186355e-13,
+      "dX_ohm": 1.6406525560341836e-12
+     },
+     {
+      "line": "l64",
+      "cases": [
+       "ieee123_imbalance"
+      ],
+      "max_abs_dR_pu": 4.69492500432267e-13,
+      "max_abs_dX_pu": 3.7370540689751763e-13,
+      "max_abs_pu": 4.69492500432267e-13,
+      "pair": "bb",
+      "case": "ieee123_imbalance",
+      "dR_pu": 4.69492500432267e-13,
+      "dX_pu": 1.6355319876204533e-13,
+      "dR_ohm": 1.624969883096128e-12,
+      "dX_ohm": 5.660772472992903e-13
+     },
+     {
+      "line": "l36",
+      "cases": [
+       "ieee123_imbalance_multi"
+      ],
+      "max_abs_dR_pu": 4.46005211929279e-13,
+      "max_abs_dX_pu": 4.683814100459038e-13,
+      "max_abs_pu": 4.683814100459038e-13,
+      "pair": "ab",
+      "case": "ieee123_imbalance_multi",
+      "dR_pu": -2.0987421869844702e-13,
+      "dX_pu": 4.683814100459038e-13,
+      "dR_ohm": -7.26399855821569e-13,
+      "dX_ohm": 1.6211242659380788e-12
+     }
+    ]
+   },
+   "old_sw1_generator": {
+    "old_formula": "hardcoded r1=1e-3 ohm treated as total self impedance (sequence->phase Zs=1e-3, Zm=0)",
+    "opendss_sw1_rmatrix_diag_ohm_per_unit": 0.001,
+    "opendss_sw1_length": 0.001,
+    "opendss_sw1_total_ohm": 1e-06,
+    "z_base_ohm": 3.46112,
+    "correct_pu": 2.889238165680473e-07,
+    "old_pu": 0.00028892381656804735,
+    "factor": 1000.0000000000002
+   },
+   "charging": {
+    "full_cmatrix_off_vs_on_common25": {
+     "max_complex_pu": 5.91505185633898e-06,
+     "max_complex_at": "63.3",
+     "max_mag_pu": 4.889971198518417e-06,
+     "max_mag_at": "63.3",
+     "max_angle_deg": 0.00019921648600984554,
+     "max_angle_at": "63.3"
+    },
+    "full_cmatrix_off_vs_on_all_buses": {
+     "max_complex_pu": 7.571047430643222e-06,
+     "max_complex_at": "85.3",
+     "max_mag_pu": 6.255626444962026e-06,
+     "max_mag_at": "85.3",
+     "max_angle_deg": 0.0002557126479416638,
+     "max_angle_at": "85.3"
+    },
+    "full_cmatrix_off_max_vuf_all": {
+     "value": 1.1433544029423692,
+     "bus": "300"
+    },
+    "full_cmatrix_off_max_vuf_common25": {
+     "value": 1.0647001603411577,
+     "bus": "60"
+    },
+    "subset_cmatrix_off_vs_on": {
+     "max_complex_pu": 2.4254601326102374e-07,
+     "max_complex_at": "63.1",
+     "max_mag_pu": 1.9648938653915593e-07,
+     "max_mag_at": "63.1",
+     "max_angle_deg": 8.296027401821782e-06,
+     "max_angle_at": "60.1"
+    },
+    "subset_cmatrix_off_max_vuf": {
+     "value": 0.4337656572760049,
+     "bus": "51"
+    },
+    "subset_cmatrix_on_max_vuf": {
+     "value": 0.4337613135864359,
+     "bus": "51"
+    },
+    "note": "dist/ has no 3x3 shunt C matrix at all (charging not modelled); CMatrix in lines_cmatrix.json is the exported official data"
+   }
+  },
+  "sw1_bug_perturbation": {
+   "description": "OpenDSS small subset with line.sw1 length=1.0 (matches the old buggy 1e-3 ohm total) vs correct length=0.001",
+   "delta_voltage_small_subset": {
+    "max_complex_pu": 7.748698531126353e-06,
+    "max_complex_at": "149.1",
+    "max_mag_pu": 6.929291691881723e-06,
+    "max_mag_at": "149.1",
+    "max_angle_deg": 0.00019901643875776948,
+    "max_angle_at": "1.1"
+   },
+   "vuf_percent_correct": {
+    "1": 0.01473261201,
+    "149": 3.4805966e-05,
+    "150": 2.5855114e-05,
+    "150r": 3.4804257e-05
+   },
+   "vuf_percent_buggy": {
+    "1": 0.014872732317,
+    "149": 0.000260985275,
+    "150": 2.585462e-05,
+    "150r": 3.4803592e-05
+   },
+   "max_vuf_correct": {
+    "value": 0.014732612009963012,
+    "bus": "1"
+   },
+   "max_vuf_buggy": {
+    "value": 0.014872732317445589,
+    "bus": "1"
+   }
+  }
+ },
+ "load_model": {
+  "full_all_model1": {
+   "all_loads_model": 1,
+   "diff_vs_baseline_all_buses": {
+    "max_complex_pu": 0.0036291425106775798,
+    "max_complex_at": "113.1",
+    "max_mag_pu": 0.002938509799324751,
+    "max_mag_at": "113.1",
+    "max_angle_deg": 0.13184758499081806,
+    "max_angle_at": "113.1"
+   },
+   "diff_vs_baseline_common25": {
+    "max_complex_pu": 0.003183471081089838,
+    "max_complex_at": "47.1",
+    "max_mag_pu": 0.002603324184618505,
+    "max_mag_at": "47.1",
+    "max_angle_deg": 0.11105249456492716,
+    "max_angle_at": "47.1"
+   },
+   "max_vuf_all_buses": {
+    "value": 1.2100105784142128,
+    "bus": "300"
+   },
+   "max_vuf_common25": {
+    "value": 1.1268999942780011,
+    "bus": "60"
+   },
+   "vuf_bus51": 0.9133953675883544
+  },
+  "full_all_model2": {
+   "all_loads_model": 2,
+   "diff_vs_baseline_all_buses": {
+    "max_complex_pu": 0.007225926715489142,
+    "max_complex_at": "114.1",
+    "max_mag_pu": 0.00551019131015007,
+    "max_mag_at": "114.1",
+    "max_angle_deg": 0.2882145976220394,
+    "max_angle_at": "114.1"
+   },
+   "diff_vs_baseline_common25": {
+    "max_complex_pu": 0.0060865179663677675,
+    "max_complex_at": "63.1",
+    "max_mag_pu": 0.0045707440967981405,
+    "max_mag_at": "63.1",
+    "max_angle_deg": 0.24410149658000835,
+    "max_angle_at": "63.1"
+   },
+   "max_vuf_all_buses": {
+    "value": 1.0221626872816694,
+    "bus": "300"
+   },
+   "max_vuf_common25": {
+    "value": 0.952009332327479,
+    "bus": "60"
+   },
+   "vuf_bus51": 0.770326704460085
+  },
+  "subset_9loads_model2": {
+   "all_loads_model": 2,
+   "diff_vs_subset_baseline": {
+    "max_complex_pu": 0.0005523039762793745,
+    "max_complex_at": "51.1",
+    "max_mag_pu": 0.0004425057990161685,
+    "max_mag_at": "51.1",
+    "max_angle_deg": 0.019247724945916977,
+    "max_angle_at": "51.1"
+   },
+   "max_vuf": {
+    "value": 0.42215602396730695,
+    "bus": "51"
+   },
+   "vuf_bus51": 0.42215602396730695
+  },
+  "subset_9loads_model5": {
+   "all_loads_model": 5,
+   "diff_vs_subset_baseline": {
+    "max_complex_pu": 0.0002818772324433828,
+    "max_complex_at": "51.1",
+    "max_mag_pu": 0.0002258572554670879,
+    "max_mag_at": "51.1",
+    "max_angle_deg": 0.00982311940978331,
+    "max_angle_at": "51.1"
+   },
+   "max_vuf": {
+    "value": 0.4278382209847794,
+    "bus": "51"
+   },
+   "vuf_bus51": 0.4278382209847794
+  },
+  "model1_vs_model2_all_buses": {
+   "max_complex_pu": 0.010845464535212911,
+   "max_complex_at": "114.1",
+   "max_mag_pu": 0.008447157695052332,
+   "max_mag_at": "114.1",
+   "max_angle_deg": 0.42005891853191324,
+   "max_angle_at": "114.1"
+  },
+  "model1_vs_model2_common25": {
+   "max_complex_pu": 0.009037725546118917,
+   "max_complex_at": "63.1",
+   "max_mag_pu": 0.006983145587260098,
+   "max_mag_at": "63.1",
+   "max_angle_deg": 0.34930996992163044,
+   "max_angle_at": "62.1"
+  },
+  "baseline_counts": {
+   "1": 59,
+   "2": 17,
+   "5": 15
+  },
+  "note": "baseline keeps the official mix (Model=1 59 / Model=2 17 / Model=5 15); model=1 is constant power, model=2 constant impedance, both are OpenDSS sensitivity runs"
+ },
+ "tap": {
+  "baseline_taps": {
+   "reg1a": 1.0,
+   "reg2a": 1.0,
+   "reg3a": 1.0,
+   "reg3c": 1.0,
+   "reg4a": 1.0,
+   "reg4b": 1.0,
+   "reg4c": 1.0,
+   "xfm1": 1.0
+  },
+  "full_all_transformers_tap_1_00625": {
+   "diff_vs_baseline_all_buses": {
+    "max_complex_pu": 0.013695331022424225,
+    "max_complex_at": "83.2",
+    "max_mag_pu": 0.013695313769028772,
+    "max_mag_at": "83.2",
+    "max_angle_deg": 0.05560616278926034,
+    "max_angle_at": "85.3"
+   },
+   "diff_vs_baseline_common25": {
+    "max_complex_pu": 0.007190484203384458,
+    "max_complex_at": "60.2",
+    "max_mag_pu": 0.007190364014504902,
+    "max_mag_at": "60.2",
+    "max_angle_deg": 0.03964831130139146,
+    "max_angle_at": "63.3"
+   },
+   "max_vuf_all_buses": {
+    "value": 1.172001111941191,
+    "bus": "300"
+   },
+   "max_vuf_common25": {
+    "value": 1.088157755444551,
+    "bus": "60"
+   }
+  },
+  "subset_reg1a_tap_1_00625": {
+   "diff_vs_subset_baseline": {
+    "max_complex_pu": 0.00635730947525337,
+    "max_complex_at": "51.1",
+    "max_mag_pu": 0.006355377739743928,
+    "max_mag_at": "51.1",
+    "max_angle_deg": 0.009099204608121414,
+    "max_angle_at": "51.1"
+   },
+   "max_vuf": {
+    "value": 0.4283059568356642,
+    "bus": "51"
+   },
+   "vuf_bus51": 0.4283059568356642
+  },
+  "note": "both the E1 subset and the full baseline run controlmode=off with all taps at 1.0; the one-step (0.00625) perturbation bounds the tap sensitivity"
+ },
+ "other": {
+  "full_topology_only9loads_with_caps": {
+   "description": "full 132-bus topology, all loads except the 9 subset loads disabled, 4 capacitors kept",
+   "diff_vs_multi_subset": {
+    "max_complex_pu": 0.018208114049396575,
+    "max_complex_at": "63.1",
+    "max_mag_pu": 0.016287931352223728,
+    "max_mag_at": "60.3",
+    "max_angle_deg": 0.5196899364078573,
+    "max_angle_at": "63.1"
+   },
+   "diff_vs_full_baseline_all_buses": {
+    "max_complex_pu": 0.09070551950012486,
+    "max_complex_at": "114.1",
+    "max_mag_pu": 0.07619337432112716,
+    "max_mag_at": "114.1",
+    "max_angle_deg": 2.925758168472733,
+    "max_angle_at": "114.1"
+   },
+   "diff_vs_full_baseline_common25": {
+    "max_complex_pu": 0.0707347380941709,
+    "max_complex_at": "63.3",
+    "max_mag_pu": 0.058750939651952994,
+    "max_mag_at": "63.1",
+    "max_angle_deg": 2.345828055126077,
+    "max_angle_at": "63.3"
+   },
+   "max_vuf_all_buses": {
+    "value": 0.4753508183459057,
+    "bus": "151"
+   },
+   "max_vuf_common25": {
+    "value": 0.47535041738157147,
+    "bus": "51"
+   },
+   "vuf_bus51": 0.47535041738157147
+  },
+  "full_topology_only9loads_no_caps": {
+   "description": "same as above, all 4 capacitors disabled too",
+   "diff_vs_multi_subset": {
+    "max_complex_pu": 1.485297067734183e-05,
+    "max_complex_at": "63.1",
+    "max_mag_pu": 1.2773380716146754e-05,
+    "max_mag_at": "63.3",
+    "max_angle_deg": 0.00045733958661886565,
+    "max_angle_at": "63.1"
+   },
+   "diff_vs_only9_with_caps": {
+    "max_complex_pu": 0.01819327063089317,
+    "max_complex_at": "63.1",
+    "max_mag_pu": 0.016275771091269542,
+    "max_mag_at": "60.3",
+    "max_angle_deg": 0.5192325968212385,
+    "max_angle_at": "63.1"
+   },
+   "diff_vs_only9_with_caps_all_buses": {
+    "max_complex_pu": 0.03143462292739584,
+    "max_complex_at": "83.2",
+    "max_mag_pu": 0.027697392155362044,
+    "max_mag_at": "83.2",
+    "max_angle_deg": 0.8335775215245036,
+    "max_angle_at": "83.2"
+   },
+   "max_vuf_all_buses": {
+    "value": 0.43381551588224665,
+    "bus": "151"
+   },
+   "max_vuf_common25": {
+    "value": 0.4338151032772088,
+    "bus": "51"
+   },
+   "vuf_bus51": 0.4338151032772088
+  },
+  "vsource_ideal_on_multi_subset": {
+   "baseline_vsource": {
+    "r1": 0.0,
+    "x1": 0.0001,
+    "r0": 0.0,
+    "x0": 0.0001
+   },
+   "diff_vs_subset_baseline": {
+    "max_complex_pu": 5.45546136323635e-06,
+    "max_complex_at": "150.1",
+    "max_mag_pu": 2.5905952357740958e-06,
+    "max_mag_at": "150.1",
+    "max_angle_deg": 0.0002750849957565099,
+    "max_angle_at": "150.1"
+   },
+   "max_vuf_ideal_source": {
+    "value": 0.4336097920903437,
+    "bus": "51"
+   },
+   "max_vuf_baseline": {
+    "value": 0.4337613135864359,
+    "bus": "51"
+   }
+  },
+  "note": "the 'other' bucket is everything left after line conversion, load model and tap: the remaining 82 loads and their topology, the 4 capacitors, line charging (C matrix), source impedance, and buses outside the 25-bus subset (bus 300 carries the full-model max VUF)"
+ }
+}

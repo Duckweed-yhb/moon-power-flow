@@ -1,0 +1,15 @@
+# scripts/check_ieee123_subset.py — after the sw1 generator fix (2026-12-17)
+# opendssdirect 0.9.4 | Python 3.13.16 | Windows-11-10.0.22631-SP0
+subset buses=150,150r,149,1 lines=sw1,l115
+max |dV|   = 7.910e-07 pu  at 1.1
+max |dI|   = 1.967e-06 pu  at l115.2
+max |dI0|  = 2.063e-07 pu  at l115
+max |dVUF| = 2.586e-05 pp  at 150
+  I0 sw1   OpenDSS 0.008949@-26.591 pu | MoonBit 0.008949@-26.591 pu
+  I0 l115  OpenDSS 0.008949@-26.591 pu | MoonBit 0.008949@-26.591 pu
+  VUF 150   OpenDSS 0.000026 % | MoonBit 0.000000 %
+  VUF 150r  OpenDSS 0.000035 % | MoonBit 0.000009 %
+  VUF 149   OpenDSS 0.000035 % | MoonBit 0.000009 %
+  VUF 1     OpenDSS 0.014733 % | MoonBit 0.014710 %
+IEEE 123 subset comparison: PASS (tol 0.001 pu; official-node subset, not the full model)
+note: reference solved by OpenDSS; same official nodes/lines/load, everything else disabled on both sides

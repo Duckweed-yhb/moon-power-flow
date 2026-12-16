@@ -1,7 +1,7 @@
 // dist/ieee123_imbalance_multi.mbt — IEEE 123 官方多负荷不平衡子集（三线）。
 //
 // **由 scripts/gen_ieee123_imbalance_multi.py 生成，不要手改。**
-// 数据源：docs/evidence/2026-12-18-ieee123-imbalance-multi/opendss.json
+// 数据源：docs/evidence/2026-12-16-ieee123-imbalance-multi/opendss.json
 // （OpenDSS 在官方 cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump）。
 // 子集：150, 150r, 149, 1, 7, 8, 13, 18, 135, 35, 40, 42, 44, 47, 49, 50, 51, 152, 52, 53, 54, 57, 60, 62, 63
 // 负荷（9 个官方单相 Wye Model=1 spot load，全部 phase 1）：s1a, s7a, s42a, s49a, s51a, s52a, s53a, s60a, s63a
