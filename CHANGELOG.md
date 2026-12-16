@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.1] - 2026-12-17
+
+### 修复
+
+- IEEE 123 对照脚本的 CI 跨平台修复转正：`scripts/check_ieee123_opendss.py` / `check_ieee123_subset.py` 在大小写敏感文件系统（Linux CI）上编译官方模型失败，原因是 `IEEE123Master.dss` 第 31 行 `Redirect IEEELinecodes.DSS` 与实际文件名 `IEEELineCodes.DSS` 大小写不同；脚本改为把 `cases/ieee123/` 的四份 DSS 暂存到临时目录、在大小写敏感文件系统上补 `IEEELinecodes.DSS` 别名后再 `compile`（仓库里的官方文件不改）。该修复提交 `26f0dc7` 在 `v0.6.0` 之后进入 `main`，本版把它收进正式发布。
+
+### 文档
+
+- `docs/SCOPE.md` §5 M1 与 `docs/evidence/2026-12-17-ieee123-baseline/README.md` 的口径铁律补上「`VUF` 量级限制」：子集上 `VUF` 实测只有 `1e-4`–`1e-2` 百分点（母线 1 最大 `0.014733` %），比全模型 `1.143379` % 低两个数量级，因此验收 ③ 的 E1 只证明「两侧在同一量级的小不平衡下一致」，**不等于**在真实不平衡工况下验证 `VUF`，全模型量级的 ③ 属 M1b（未做）；② 零序电流不受此限（`sw1`/`l115` 两侧同为 `0.008949 p.u.`）。
+- 证据 README 补「跨解释器复跑」：在 Python 3.13.16（首次取证为 3.13.5）上重跑两个脚本，输出除 `environment` 行的 Python 小版本外逐位不变，退出码 0。
+- 库代码、版本号之外的对外能力状态均未改动：四后端测试仍为 native/js/wasm/wasm-gc `249 / 249 / 249 / 249`。
+
 ## [0.6.0] - 2026-12-17
 
 ### 新增（四线制内核，第 1 段；对外状态未变）
@@ -27,7 +39,7 @@
 
 ### 修复
 
-- `scripts/check_ieee123_opendss.py` / `check_ieee123_subset.py` 在 CI（Linux，大小写敏感文件系统）上编译官方模型失败：`IEEE123Master.dss` 第 31 行 `Redirect IEEELinecodes.DSS` 与实际文件名 `IEEELineCodes.DSS` 大小写不同；脚本改为把 `cases/ieee123/` 的四个 DSS 暂存到临时目录、在大小写敏感文件系统上补 `IEEELinecodes.DSS` 别名后再 `compile`（仓库里的官方文件不改；Windows 本地结果逐位不变）。修复前 CI `run examples (native)` 的 `Record IEEE 123 official-model OpenDSS baseline` 步骤失败（GitHub annotation 只给出 `Process completed with exit code 1.`，日志下载接口返回 403）；修复后本机两脚本 exit 0、两份证据文件内容未变。该修复作为发布提交之后的 CI 跨平台修复提交（`26f0dc7`），tag `v0.6.0` 仍指发布提交 `4939126`，因此 `main` 相对 tag 领先 1 个提交；该提交只改 `scripts/check_ieee123_*.py`，库代码、版本号与已发布包内容不变。
+- `scripts/check_ieee123_opendss.py` / `check_ieee123_subset.py` 在 CI（Linux，大小写敏感文件系统）上编译官方模型失败：`IEEE123Master.dss` 第 31 行 `Redirect IEEELinecodes.DSS` 与实际文件名 `IEEELineCodes.DSS` 大小写不同；脚本改为把 `cases/ieee123/` 的四个 DSS 暂存到临时目录、在大小写敏感文件系统上补 `IEEELinecodes.DSS` 别名后再 `compile`（仓库里的官方文件不改；Windows 本地结果逐位不变）。修复前 CI `run examples (native)` 的 `Record IEEE 123 official-model OpenDSS baseline` 步骤失败（GitHub annotation 只给出 `Process completed with exit code 1.`，日志下载接口返回 403）；修复后本机两脚本 exit 0、两份证据文件内容未变。该修复作为发布提交之后的 CI 跨平台修复提交（`26f0dc7`），tag `v0.6.0` 仍指发布提交 `4939126`，因此 `v0.6.0` 时 `main` 相对 tag 领先 1 个提交；该提交连同其后的文档校准已在 `0.6.1` 一并发布（`v0.6.1` 与 `main` 同点），库代码与 `0.6.0` 的已发布包内容不变。
 
 ## [0.5.0] - 2026-12-14
 
