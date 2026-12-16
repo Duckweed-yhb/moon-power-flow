@@ -27,6 +27,7 @@ python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模�
 python scripts/check_fourwire_opendss.py    # 显式四线制算例（M1 验收 ①）：max |dV| 2.864e-5、max |dI| 1.262e-4 p.u.（容差 3e-4；参考解由 OpenDSS 求解、网络数据本仓构造）
 python scripts/check_ieee123_opendss.py     # IEEE 123 官方三线模型全模型 OpenDSS 基线（单侧）：132 母线 / 126 线路 / max |I0| 56.388417 A@l115 / VUF max 1.143379%@300
 python scripts/check_ieee123_subset.py      # IEEE 123 官方节点子集 {150,150r,149,1} 两侧对照（M1 验收 ②③；M1a）：7.795e-6 / 1.967e-6 / 1.555e-7 p.u.、VUF 2.240e-4 pp（容差 1e-3；不是全模型、不是四线制）
+python scripts/check_ieee123_imbalance.py   # IEEE 123 官方节点不平衡子集（单相 S66c，18 母线/17 支路；M1a ②③）：1.174e-5 / 8.161e-5 / 6.918e-7 p.u.、VUF 4.853e-5 pp；最大 VUF 0.326454% @66（容差 1e-3；不是全模型、不是四线制）
 ```
 
 耗时与内存的口径、采样方式与实测表在 `docs/VERIFICATION.md` §4.1–§4.4；每条对照的环境与最大误差见 §3.1。

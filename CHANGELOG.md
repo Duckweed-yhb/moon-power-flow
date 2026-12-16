@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.2] - 2026-12-18
+
+### 新增（M1a ②③ 第二组：官方不平衡子集）
+
+- 官方 IEEE 123 三线模型上的**不平衡**官方节点子集：18 个官方母线、17 条官方支路（`reg1a` + 16 条三相线路 / 开关）与一个官方单相 spot load `S66c`（75 kW + j35 kvar，Wye，Model=1，phase 3，母线 66），其余两侧禁用。选型规则：官方 89 条 `Phases=1` 负荷里取 Wye / Model=1 / 三相母线 / 上游全为三相支路（不含单相调节器组、1/2 相线路、`XFM1`）的最大功率负荷（75 kW），不是按 VUF 换子集凑大。
+- `scripts/check_ieee123_imbalance.py` 在 OpenDSS 侧禁用子集外元件并 dump `docs/evidence/2026-12-18-ieee123-imbalance/opendss.json`，调 `examples/ieee123_imbalance_demo` 与 MoonBit 侧逐项比对并写 `moonbit.json`；`scripts/gen_ieee123_imbalance.py` 从同一份 JSON 生成 `dist/ieee123_imbalance.mbt`。容差沿用 `1e-3`，未放宽。
+- 实测（exit 0 PASS）：max \|dV\| `1.174e-05 p.u.` @66.1、max \|dI\| `8.161e-05 p.u.` @l115.2、max \|dI0\| `6.918e-07 p.u.` @l65、max \|dVUF\| `4.853e-05` 百分点 @150；OpenDSS / MoonBit 最大 `VUF` 均为 `0.326454 %` / `0.326487 %` @66（差 `3.272e-05` 百分点）；16 条线路 `I0` 两侧均 `0.016794`–`0.016795 p.u.` @ `94.608`–`94.609°`；MoonBit `sweep` 7 次迭代。
+- **`VUF` 实测量级 `0.326454 %`，未达 `≥0.5 %` 目标**：单个官方单相 spot load 最大 75 kW 只占每相 1666.7 kVA 基准的 4.5%，只能推到 0.326 %（比平衡子集 `0.014733 %` 高约 22 倍）；全模型 `1.143379 %` 是多条单相负荷叠加，全模型量级 ③ 仍属 M1b。**口径**：官方三线模型 + 官方节点子集（含单相负荷），**不是全模型、不是四线制**；不拿 33 节点或星形等效代替；官方 DSS 文件不改。
+- 回归：2026-12-18 全量 16 个 `check_*.py` 逐条 exit 0（新增 `check_ieee123_imbalance.py`；既有容差、两条 `KNOWN-DIFFERENCE` 未改）；四后端测试 native / js / wasm / wasm-gc 各 249/249。CI examples job 新增 `Compare IEEE 123 official-node imbalance subset with OpenDSS` 一步。
+- 文档：`docs/SCOPE.md` §5 M1a 改为「① + ②③（平衡子集 + 不平衡子集）」、`VUF` 量级限制改按实测（不平衡子集 `0.326454 %`，未达 0.5 %，全模型量级仍属 M1b）；`docs/VERIFICATION.md` 新增 §3.1.6 与 §5 / §6 全量重跑 16 条；`docs/evidence/2026-12-17-ieee123-baseline/README.md` 的 `VUF` 量级限制同步更新；`docs/ieee123-gap.md`、`README.md`、`README_EN.md`、`DELIVERY.md`、`docs/ROADMAP.md`、`CONTRIBUTION.md` 同步；`docs/evidence/2026-12-18-ieee123-imbalance/` 含两侧 JSON、逐母线 VUF 表与 I0 表、README。
+
 ## [0.6.1] - 2026-12-17
 
 ### 修复
@@ -10,7 +21,7 @@
 
 ### 文档
 
-- `docs/SCOPE.md` §5 M1 与 `docs/evidence/2026-12-17-ieee123-baseline/README.md` 的口径铁律补上「`VUF` 量级限制」：子集上 `VUF` 实测只有 `1e-4`–`1e-2` 百分点（母线 1 最大 `0.014733` %），比全模型 `1.143379` % 低两个数量级，因此验收 ③ 的 E1 只证明「两侧在同一量级的小不平衡下一致」，**不等于**在真实不平衡工况下验证 `VUF`，全模型量级的 ③ 属 M1b（未做）；② 零序电流不受此限（`sw1`/`l115` 两侧同为 `0.008949 p.u.`）。
+- `docs/SCOPE.md` §5 M1 与 `docs/evidence/2026-12-17-ieee123-baseline/README.md` 的口径铁律补上「`VUF` 量级限制」：子集上 `VUF` 实测只有 `1e-4`–`1e-2` 百分点（母线 1 最大 `0.014733` %），比全模型 `1.143379` % 低两个数量级，因此验收 ③ 的 E1 只证明「两侧在同一量级的小不平衡下一致」，**不等于**在真实不平衡工况下验证 `VUF`，全模型量级的 ③ 属 M1b（未做）；② 零序电流不受此限（`sw1`/`l115` 两侧同为 `0.008949 p.u.`）。**（2026-12-18 按新结果更新：该限制已在不平衡子集上补强，实测最大 `VUF 0.326454 % @66`，两侧差 `3.272e-05` 百分点，比平衡子集高约 22 倍；仍低于 `0.5 %` 目标，全模型量级 ③ 仍属 M1b，详见 `[0.6.2]` 与 `docs/evidence/2026-12-18-ieee123-imbalance/`。）**
 - 证据 README 补「跨解释器复跑」：在 Python 3.13.16（首次取证为 3.13.5）上重跑两个脚本，输出除 `environment` 行的 Python 小版本外逐位不变，退出码 0。
 - 库代码、版本号之外的对外能力状态均未改动：四后端测试仍为 native/js/wasm/wasm-gc `249 / 249 / 249 / 249`。
 

@@ -84,5 +84,11 @@
   `scripts/gen_ieee123_subset.py` → `dist/ieee123_subset.mbt`、
   `examples/ieee123_subset_demo/` → `docs/evidence/2026-12-17-ieee123-baseline/subset.json`
   与证据目录 README（命令、容差依据、逐项数字、口径铁律都写在那里）。
+- 阶段 2 路线 A 第二组（2026-12-18，不平衡子集）：`scripts/check_ieee123_imbalance.py`、
+  `scripts/gen_ieee123_imbalance.py` → `dist/ieee123_imbalance.mbt`、
+  `examples/ieee123_imbalance_demo/` → `docs/evidence/2026-12-18-ieee123-imbalance/`
+  （单相 spot load `S66c`，18 官方母线 / 17 官方支路；`VUF` 最大 `0.326454 % @66`，两侧差
+  `3.272e-05` 百分点；容差 `1e-3` 未变）。单个官方单相 spot load 的最大 `VUF` 仍低于
+  `0.5 %` 目标（75 kW 只占每相基准 4.5%），全模型量级需要多条单相负荷叠加。
 - 验证记录：`docs/VERIFICATION.md` §3.1.4 / §5 / §6（2026-12-17 全量重跑）。
 - 范围与状态：`docs/SCOPE.md` §5 M1（M1a / M1b 拆分与四条验收原文）。
