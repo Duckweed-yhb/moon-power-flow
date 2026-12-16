@@ -1,0 +1,58 @@
+// dist/ieee123_subset.mbt — IEEE 123 官方节点子集 {150, 150r, 149, 1}（三线）。
+//
+// **由 scripts/gen_ieee123_subset.py 生成，不要手改。**
+// 数据源：docs/evidence/2026-12-17-ieee123-baseline/subset.json（OpenDSS 在官方
+// cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump 的阻抗/负荷/结果）。
+// 口径：官方三线模型的两侧子集对照；不是全模型，也不是四线制算例。
+
+///|
+pub fn case_ieee123_subset() -> DistNet {
+  let zero = @model.cx(0.0, 0.0)
+  // sw1: Zs = 0.001 ohm, Zm = 0 ohm -> pu
+  let zsw_s = @model.cx(0.000288923817, 0.0)
+  let zsw_m = @model.cx(0.0, 0.0)
+  let z_sw1 = z3_symmetric(zsw_s, zsw_s, zsw_s, zsw_m, zsw_m, zsw_m)
+  // l115: 3x3 matrix from OpenDSS Lines.RMatrix()/XMatrix() (ohms) -> pu
+  let z_l115 = z3_symmetric(
+    @model.cx(0.01001602568, 0.023595445058),
+    @model.cx(0.010213019138, 0.022943177584),
+    @model.cx(0.010101389492, 0.023313087671),
+    @model.cx(0.003414554248, 0.010981293801),
+    @model.cx(0.003359833811, 0.008424755802),
+    @model.cx(0.003458330483, 0.009271827963),
+  )
+  // reg1a: 3-phase wye-wye 5000 kVA 4.16/4.16 kV, XHL 0.001%, %LoadLoss 0.00001%
+  let zone = match ZoneBase::new(4.16, 5000.0) {
+    Ok(z) => z
+    Err(_) => { v_kv: 4.16, s_kva: 5000.0, }
+  }
+  let np = match
+    TxNameplate::from_windings(4.16, 4.16, 5000.0, 1.0e-5, 0.0, 0.001, 1.0) {
+    Ok(x) => x
+    Err(_) =>
+      {
+        v1_nom_kv: 4.16,
+        v2_nom_kv: 4.16,
+        s_tx_kva: 5000.0,
+        r_pct: 1.0e-5,
+        x_pct: 0.001,
+        tap: 1.0,
+      }
+  }
+  let tx = match TxSpec::from_nameplate(np, zone, zone) {
+    Ok(t) => t
+    Err(_) => TxSpec::disabled()
+  }
+  let nodes = [
+    DistNode::make(0, Phasor::zero()), // 150 (root)
+    DistNode::make(1, Phasor::zero()), // 150r
+    DistNode::make(2, Phasor::zero()), // 149
+    DistNode::make(3, phasor(@model.cx(0.024, 0.012), zero, zero)), // 1, load S1a on phase a
+  ]
+  let edges = [
+    DistEdge::make_tx(0, 1, tx),
+    DistEdge::make(1, 2, z_sw1),
+    DistEdge::make(2, 3, z_l115),
+  ]
+  DistNet::make(nodes, edges, 0, Phasor::balanced(1.0, 0.0))
+}

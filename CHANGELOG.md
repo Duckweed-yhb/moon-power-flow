@@ -2,7 +2,7 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
-## [Unreleased]
+## [0.6.0] - 2026-12-17
 
 ### 新增（四线制内核，第 1 段；对外状态未变）
 
@@ -14,8 +14,16 @@
 
 - 显式四线制参考算例（本仓自建，3 母线 × 4 导体、单点直接接地、不平衡单相负荷）：`docs/evidence/2026-12-16-four-wire-reference/four_wire_case.json` 是**唯一数据源**，OpenDSS 侧 `scripts/check_fourwire_opendss.py` 直接读它，MoonBit 侧 `scripts/gen_fourwire_case.py` 读同一份 JSON 生成 `dist/fourwire_case.mbt`；另有 `examples/fourwire_demo` 输出逐导体量。
 - 实测（容差 `3e-4 p.u.`）：逐母线电压（3×4）最大差 `2.864e-05 p.u.`；逐线路电流（2×4，含两条中性线）最大差 `1.262e-04 p.u.`（L1 中性线）；`check_fourwire_opendss.py` exit 0，**PASS**。
-- 口径：**参考解由 OpenDSS 求解，网络数据由本仓构造**；4×4 矩阵的构造假设见证据目录 README。验收 ②③（官方 IEEE 123 三线模型的零序电流与 VUF）**未做**——M1 未完成，SCOPE §5 仍是「后续里程碑」，本轮不改 SCOPE §3、不发版。
+- 口径：**参考解由 OpenDSS 求解，网络数据由本仓构造**；4×4 矩阵的构造假设见证据目录 README。验收 ②③（官方 IEEE 123 三线模型的零序电流与 VUF）随后在 2026-12-17 以「官方节点子集」拿到 E1（见下一条），M1 在 SCOPE §5 拆为 M1a（完成）/ M1b（未做）；对外能力状态仍是「后续里程碑」，§3 不新增条目。
 - 调试记录：OpenDSS 里负荷名 `L1/L2/L3` 与线路名 `L1/L2` 重名会把三个负荷并成最后一个（250 kW），改名 `LD1..LD3` 后正常；`vminpu` 默认 0.95 会把 0.9 p.u. 附近的恒功率负荷折成恒阻抗，已放宽到 0.5/1.5 并在证据里写明。
+
+### 新增（M1 第 2 段 · 官方 IEEE 123 基线 + 官方节点子集 ②③ E1；M1a 完成）
+
+- 阶段 1 基线：`scripts/check_ieee123_opendss.py` 编译求解官方 `cases/ieee123/IEEE123Master.dss`（三线、`nphases=3`），输出 `docs/evidence/2026-12-17-ieee123-baseline/01_opendss_baseline.txt`（414 行）：`converged=True`、3 次迭代、132 母线（71 个三相）、126 线路（67 个三相）、`max |I0| = 56.388417 A @ l115`、`VUF max = 1.143379 % @ 300`。本机 `opendssdirect 0.9.4` 静默拒绝 `controlmode=on`，基线显式设 `controlmode=off`（4 台调节器停默认档），已在输出与证据 README 写明。
+- 阶段 2 路线 A（官方节点子集两侧对照，E1）：只保留官方节点 `{150, 150r, 149, 1}` 的官方 `reg1a`、`sw1`、`l115`、`S1a`（其余 `line/load/transformer/capacitor/regcontrol` 两侧都禁用），`scripts/check_ieee123_subset.py` 在 OpenDSS 侧 dump `subset.json` 后调 `examples/ieee123_subset_demo` 比对；`scripts/gen_ieee123_subset.py` 从同一份 JSON 生成 `dist/ieee123_subset.mbt`。实测（容差 `1e-3`）：max \|dV\| `7.795e-06 p.u.` @1.1、max \|dI\| `1.967e-06 p.u.` @l115.2、max \|dI0\| `1.555e-07 p.u.` @l115、max \|dVUF\| `2.240e-04` 百分点 @149；`I0 sw1/l115` 两侧 `0.008949 p.u.`（相角差 `0.001°`）；`check_ieee123_subset.py` exit 0 PASS。
+- 口径：这是「**官方三线模型 + 官方节点子集**」两侧对照，**不是全模型、不是四线制**；① 是自建显式四线制算例；不得写成「与官方 IEEE 123 一致」。全模型缺口与补齐代价粗估见 `docs/ieee123-gap.md`（路线 B 合计约 10–18 人日，本轮不实施）；SCOPE §5 M1 拆 M1a（① + 官方节点子集 ②③，完成）/ M1b（全模型 132 母线，未做），状态仍是「后续里程碑」。
+- 全量回归（2026-12-17）：既有 13 个 `check_*.py` 加本轮新增 2 个（`check_ieee123_opendss.py`、`check_ieee123_subset.py`）共 **15 个脚本逐条 exit 0**；既有容差、既有 `KNOWN-DIFFERENCE`、4 个 `#skip` 均未改；四后端测试各 **249/249**。
+- 文档：`docs/evidence/2026-12-17-ieee123-baseline/{01_opendss_baseline.txt,subset.json,README.md}`、`docs/ieee123-gap.md`、`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §5 / §6（全量重跑逐条 exit）、`docs/SCOPE.md` §5 M1（M1a/M1b）、`cases/ieee123/README.md` 状态、`docs/ROADMAP.md` 的 123 行与发布行；CI examples job 增两步：`check_ieee123_opendss.py` / `check_ieee123_subset.py`。
 
 ## [0.5.0] - 2026-12-14
 

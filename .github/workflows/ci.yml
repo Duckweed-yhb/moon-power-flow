@@ -74,6 +74,13 @@ jobs:
       # sweep4 逐导体对照。4x4 矩阵来自同一份 JSON，两侧不各写常量。
       - name: Compare explicit four-wire case with OpenDSS
         run: python3 scripts/check_fourwire_opendss.py
+      # M1 阶段 1/2：官方 IEEE 123 三线模型全模型基线（单侧）与官方节点子集两侧对照。
+      # 子集脚本会调 `moon run examples/ieee123_subset_demo --target native`；
+      # 只是官方节点子集，不是全模型，也不是四线制（口径见 docs/ieee123-gap.md）。
+      - name: Record IEEE 123 official-model OpenDSS baseline
+        run: python3 scripts/check_ieee123_opendss.py
+      - name: Compare IEEE 123 official-node subset with OpenDSS
+        run: python3 scripts/check_ieee123_subset.py
       # 从停位反推 RegControl 的补偿标尺（CTRating 在本构建未暴露，不假装读到）
       - name: Derive the RegControl compensation scale from the stop position
         run: python3 scripts/derive_regcontrol_ct_scale.py

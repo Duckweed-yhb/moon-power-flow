@@ -25,14 +25,27 @@
 - `IEEE123Loads.DSS`：85 条 `New Load`，单相/两相/三相都有，`Conn=Wye` 与 `Conn=Delta` 混用。
 - `IEEE123Regulators.DSS`：4 台单相调节器变压器。
 
-## 状态（重要）
+## 状态（2026-12-17 更新）
 
-**这一目录只完成了「官方模型搬进仓库」这一步；②③ 的对照脚本 `scripts/check_ieee123_opendss.py`
-还没写，②零序电流 / ③VUF 的 E1 数字还没有。M1 仍是「后续里程碑」，0.6.0 未发。**
+- **阶段 1 基线**：`scripts/check_ieee123_opendss.py` 编译求解官方全模型并输出
+  `docs/evidence/2026-12-17-ieee123-baseline/01_opendss_baseline.txt`（132 母线 /
+  126 线路 / 3 次迭代；`max |I0| = 56.388417 A @ l115`；`VUF max = 1.143379 % @ 300`；
+  `controlmode=off`，本机 opendssdirect 0.9.4 静默拒绝 `controlmode=on`）。
+- **阶段 2 路线 A**：`scripts/check_ieee123_subset.py` 在**同一份官方模型**上只保留官方
+  节点子集 `{150, 150r, 149, 1}` 的官方元件（`reg1a`、`sw1`、`l115`、`S1a`，其余两侧
+  都禁用），两侧对照 PASS（tol `1e-3`）：max \|dV\| `7.795e-06`、max \|dI\| `1.967e-06`、
+  max \|dI0\| `1.555e-07 p.u.`、max \|dVUF\| `2.240e-04` 百分点；MoonBit 侧算例由
+  `scripts/gen_ieee123_subset.py` 从 `subset.json` 生成 `dist/ieee123_subset.mbt`，
+  `examples/ieee123_subset_demo` 供脚本解析。证据与容差依据见
+  `docs/evidence/2026-12-17-ieee123-baseline/README.md`。
+- **M1a 完成（① + 官方节点子集的 ②③）；M1b（全模型 132 母线）未做**，缺口与代价见
+  `docs/ieee123-gap.md`。SCOPE §5 M1 仍是「后续里程碑」，本目录不把全模型写成「已支持」。
 
 口径铁律（写给下一位，避免混说）：
 
 - 官方 IEEE 123 是**三线**模型：②③ 要用它，写「**同一份三线模型两侧对照**」；
+  本目录的对照还只是**官方节点子集**，不是全模型；
 - ① 的逐条中性线电流是另一个算例（本仓自建的**显式四线制**算例，见
-  `docs/evidence/2026-12-16-four-wire-reference/`），不能写成「与官方 IEEE 123 一致」；
+  `docs/evidence/2026-12-16-four-wire-reference/`），不能写成「与官方 IEEE 123 一致」，
+  也不能写成「与官方 IEEE 123 的四线制一致」；
 - 也不得用 33 节点或星形等效替代（SCOPE §5 M1 验收 ④）。
