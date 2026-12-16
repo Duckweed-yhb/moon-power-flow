@@ -22,10 +22,13 @@ exits 1 instead of raising a bare DSSException.
 
 from __future__ import annotations
 
+import atexit
 import cmath
 import math
 import pathlib
+import shutil
 import sys
+import tempfile
 
 import opendssdirect as dss
 
@@ -42,6 +45,28 @@ def run(cmd: str) -> None:
         print("OpenDSS command failed: " + cmd, file=sys.stderr)
         print("  -> " + str(exc), file=sys.stderr)
         raise SystemExit(1)
+
+
+def stage_model_dir() -> pathlib.Path:
+    """Copy cases/ieee123 to a temp dir with a case-insensitive filename alias.
+
+    IEEE123Master.dss line 31 says `Redirect IEEELinecodes.DSS` while the file
+    is named `IEEELineCodes.DSS`. Windows is case-insensitive so the compile
+    works there; on Linux (CI) the redirect misses the file. Staging a copy with
+    `IEEELinecodes.DSS` added keeps the official data untouched and makes the
+    script work on both filesystems.
+    """
+    work = pathlib.Path(tempfile.mkdtemp(prefix="ieee123-"))
+    atexit.register(shutil.rmtree, work, ignore_errors=True)
+    src_dir = MASTER.parent
+    for p in sorted(src_dir.iterdir()):
+        if p.is_file() and p.suffix.lower() == ".dss":
+            shutil.copyfile(p, work / p.name)
+    alias = work / "IEEELinecodes.DSS"
+    canonical = work / "IEEELineCodes.DSS"
+    if not alias.exists() and canonical.exists():
+        shutil.copyfile(canonical, alias)
+    return work
 
 
 def fmt_c(value: complex) -> str:
@@ -65,7 +90,7 @@ def main() -> int:
     lines_out.append("commands: compile <master>; set controlmode=off; solve")
     lines_out.append("note: controlmode=off in this build -> regulators stay at default tap")
 
-    run("compile " + str(MASTER))
+    run("compile " + str(stage_model_dir() / "IEEE123Master.dss"))
     run("set controlmode=off")
     run("solve")
     converged = bool(dss.Solution.Converged())

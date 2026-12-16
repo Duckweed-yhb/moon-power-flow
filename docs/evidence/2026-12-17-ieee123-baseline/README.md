@@ -67,6 +67,12 @@ moon run examples/ieee123_subset_demo --target native
 两条 `check_*.py` 都返回 exit 0；`check_ieee123_subset.py` 同一条命令跑两侧
 （OpenDSS 侧在 Python 内求解，MoonBit 侧由脚本调 `moon run ... --target native`）。
 
+跨平台细节：`IEEE123Master.dss` 第 31 行写的是 `Redirect IEEELinecodes.DSS`，而仓库里
+文件名是 `IEEELineCodes.DSS`（大小写不同）。Windows 文件系统大小写不敏感，本机直接
+编译成功；Linux（CI ubuntu）会找不到 redirect 文件。两个脚本现在都先把 `cases/ieee123/`
+的四个 DSS 暂存到临时目录，并在大小写敏感文件系统上补一份 `IEEELinecodes.DSS` 别名再
+`compile`——仓库里的官方文件一个字不改，Windows 本地结果与修复前逐位相同。
+
 ## 阶段 1：全模型 OpenDSS 单侧基线
 
 命令与结果（`python scripts/check_ieee123_opendss.py` 的输出摘要，首行环境见上）：

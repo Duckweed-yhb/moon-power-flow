@@ -25,6 +25,10 @@
 - 全量回归（2026-12-17）：既有 13 个 `check_*.py` 加本轮新增 2 个（`check_ieee123_opendss.py`、`check_ieee123_subset.py`）共 **15 个脚本逐条 exit 0**；既有容差、既有 `KNOWN-DIFFERENCE`、4 个 `#skip` 均未改；四后端测试各 **249/249**。
 - 文档：`docs/evidence/2026-12-17-ieee123-baseline/{01_opendss_baseline.txt,subset.json,README.md}`、`docs/ieee123-gap.md`、`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §5 / §6（全量重跑逐条 exit）、`docs/SCOPE.md` §5 M1（M1a/M1b）、`cases/ieee123/README.md` 状态、`docs/ROADMAP.md` 的 123 行与发布行；CI examples job 增两步：`check_ieee123_opendss.py` / `check_ieee123_subset.py`。
 
+### 修复
+
+- `scripts/check_ieee123_opendss.py` / `check_ieee123_subset.py` 在 CI（Linux，大小写敏感文件系统）上编译官方模型失败：`IEEE123Master.dss` 第 31 行 `Redirect IEEELinecodes.DSS` 与实际文件名 `IEEELineCodes.DSS` 大小写不同；脚本改为把 `cases/ieee123/` 的四个 DSS 暂存到临时目录、在大小写敏感文件系统上补 `IEEELinecodes.DSS` 别名后再 `compile`（仓库里的官方文件不改；Windows 本地结果逐位不变）。修复前 CI `run examples (native)` 的 `Record IEEE 123 official-model OpenDSS baseline` 步骤失败（GitHub annotation 只给出 `Process completed with exit code 1.`，日志下载接口返回 403）；修复后本机两脚本 exit 0、两份证据文件内容未变。该修复作为发布提交之后的 CI 跨平台修复提交（tag `v0.6.0` 仍指发布提交，包内容与版本不变）。
+
 ## [0.5.0] - 2026-12-14
 
 ### 文档

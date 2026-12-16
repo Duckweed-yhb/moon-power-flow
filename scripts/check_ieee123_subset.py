@@ -22,12 +22,15 @@ exits 1.
 
 from __future__ import annotations
 
+import atexit
 import cmath
 import json
 import math
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 
 import opendssdirect as dss
 
@@ -55,12 +58,33 @@ def run(cmd: str) -> None:
         raise SystemExit(1)
 
 
+def stage_model_dir() -> pathlib.Path:
+    """Copy cases/ieee123 to a temp dir with a case-insensitive filename alias.
+
+    IEEE123Master.dss line 31 has `Redirect IEEELinecodes.DSS` while the file
+    is `IEEELineCodes.DSS`; stage a copy with `IEEELinecodes.DSS` added so the
+    script also compiles on case-sensitive filesystems (Linux CI) without
+    touching the official model files in the repository.
+    """
+    work = pathlib.Path(tempfile.mkdtemp(prefix="ieee123-"))
+    atexit.register(shutil.rmtree, work, ignore_errors=True)
+    src_dir = MASTER.parent
+    for p in sorted(src_dir.iterdir()):
+        if p.is_file() and p.suffix.lower() == ".dss":
+            shutil.copyfile(p, work / p.name)
+    alias = work / "IEEELinecodes.DSS"
+    canonical = work / "IEEELineCodes.DSS"
+    if not alias.exists() and canonical.exists():
+        shutil.copyfile(canonical, alias)
+    return work
+
+
 def main() -> int:
     import platform
 
     print("opendssdirect %s | Python %s | %s" % (
         getattr(dss, "__version__", "unknown"), sys.version.split()[0], platform.platform()))
-    run("compile " + str(MASTER))
+    run("compile " + str(stage_model_dir() / "IEEE123Master.dss"))
     run("set controlmode=off")
     run("solve")
     if not dss.Solution.Converged():
