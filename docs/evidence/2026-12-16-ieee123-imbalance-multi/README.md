@@ -98,6 +98,14 @@ OpenDSS max VUF = 0.433761 % at 51 (MoonBit 0.433588 %)
 容差。`max |dVUF|` 比单负荷子集（`4.853e-05`）略大，主要因为本子集线路更多且 OpenDSS 线码
 `cmatrix` 的对地充电未在 MoonBit 侧启用（见「没做」清单）；仍在 `1e-3` 内。
 
+> **0.6.5 后记**：0.6.5 起 CMatrix 3×3 相间充电已接入求解器与生成器，本子集默认带充电；
+> cmatrix ON 配对为 max `|dV|` `5.455e-06 p.u.` @150.1、max `|dI|` `5.552e-06 p.u.` @l61.2、
+> max `|dI0|` `5.584e-07 p.u.` @l115、max `|dVUF|` `1.819e-04 pp` @150（OFF 配对
+> `5.456e-06` / `1.613e-06` / `5.375e-07` / `1.819e-04`；接入前为 `6.785e-06` /
+> `4.615e-05` / `3.820e-07` / `1.819e-04`）；最大 VUF OpenDSS `0.433761 %` / MoonBit
+> `0.433610 %` @51。下面逐母线表与结果块为 0.6.4 快照；新证据见
+> `../2026-12-17-ieee123-cmatrix-solver/README.md`。
+
 ### 逐母线 VUF 表（OpenDSS / MoonBit / 差，百分点）
 
 | 母线 | OpenDSS VUF (%) | MoonBit VUF (%) | 差 (pp) |
@@ -187,11 +195,11 @@ OpenDSS max VUF = 0.433761 % at 51 (MoonBit 0.433588 %)
 
 - **M1b 全模型 132 母线**：未做；官方全模型 OpenDSS 单侧基线 VUF max `1.143379 % @ 300`
   仍在 `docs/evidence/2026-12-16-ieee123-baseline/`。
-- **cmatrix 对地充电矩阵**：`cmatrix` 完整模型未接入求解器；本子集与前面两个子集都未启用
-  `with_line_charging`（库只有逐相对地电纳，没有相间互容 3×3 耦合），残差
-  `max |dI| = 4.615e-05 p.u.`、`max |dVUF| = 1.819e-04 pp` 均仍在容差 `1e-3` 内。
-  官方 126 条线路的 R/X/C 矩阵已导出并做只读对照（`../2026-12-17-ieee123-cmatrix/`），
-  实测充电对全模型 VUF 影响 <0.001 pp、对子集 max `|dV|` 仅 `2.425e-07 p.u.`。
+- **cmatrix 对地充电矩阵（0.6.5 已接入；M1b 全模型仍未做）**：0.6.5 起
+  `Y3` / `with_line_charging_matrix` / `sweep` 已支持含相间互容的 3×3 CMatrix 充电；
+  本子集与前面两个子集均已在 ON/OFF 四组中 PASS（tol `1e-3` 未改，见
+  `../2026-12-17-ieee123-cmatrix-solver/`）；全模型 132 母线搬运仍属未做的 M1b，
+  不因此写成部分支持或已完成。官方 126 条线路 R/X/C 只读对照仍见 `../2026-12-17-ieee123-cmatrix/`。
 - 未修改官方 DSS、未改容差 / 既有 `KNOWN-DIFFERENCE`、未用 33 节点或星形等效代替 IEEE 123。
 
 ## 这一条在 SCOPE 里的状态

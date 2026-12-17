@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 250/250（js 需先把 node 目录加入 PATH）
+moon test --target all                      # native/js/wasm/wasm-gc 各 255/255（js 需先把 node 目录加入 PATH）
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
@@ -26,9 +26,9 @@ python scripts/check_ieee13_delta_opendss.py # 32 相模长 3.027e-5 p.u.、相�
 python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_fourwire_opendss.py    # 显式四线制算例（M1 验收 ①）：max |dV| 2.864e-5、max |dI| 1.262e-4 p.u.（容差 3e-4；参考解由 OpenDSS 求解、网络数据本仓构造）
 python scripts/check_ieee123_opendss.py     # IEEE 123 官方三线模型全模型 OpenDSS 基线（单侧）：132 母线 / 126 线路 / max |I0| 56.388417 A@l115 / VUF max 1.143379%@300
-python scripts/check_ieee123_subset.py      # IEEE 123 官方节点子集 {150,150r,149,1} 两侧对照（M1 验收 ②③；M1a）：7.910e-7 / 1.967e-6 / 2.063e-7 p.u.、VUF 2.586e-5 pp（0.6.4 修复 sw1 后；容差 1e-3；不是全模型、不是四线制）
-python scripts/check_ieee123_imbalance.py   # IEEE 123 官方节点不平衡子集（单相 S66c，18 母线/17 支路；M1a ②③）：1.174e-5 / 8.161e-5 / 6.918e-7 p.u.、VUF 4.853e-5 pp；最大 VUF 0.326454% @66（容差 1e-3；不是全模型、不是四线制）
-python scripts/check_ieee123_imbalance_multi.py # IEEE 123 官方节点多负荷不平衡子集（9 条 phase-1，25 母线/24 支路；M1a ②③）：6.785e-6 / 4.615e-5 / 3.820e-7 p.u.、VUF 1.819e-4 pp；最大 VUF 0.433761% @51（规则内上限，未达 0.5%；容差 1e-3；不是全模型、不是四线制）
+python scripts/check_ieee123_subset.py      # IEEE 123 官方节点子集 {150,150r,149,1} 两侧对照（cmatrix ON/OFF 四组；M1 验收 ②③；M1a）：ON 7.919e-7 / 7.091e-7 / 2.363e-7 p.u.、VUF 2.586e-5 pp（0.6.5 接入 CMatrix 后；容差 1e-3；不是全模型、不是四线制）
+python scripts/check_ieee123_imbalance.py   # IEEE 123 官方节点不平衡子集（单相 S66c，18 母线/17 支路；M1a ②③；默认充电）：1.455e-6 / 1.013e-5 / 6.113e-7 p.u.、VUF 4.853e-5 pp；最大 VUF 0.326454%/0.326429% @66（容差 1e-3；不是全模型、不是四线制）
+python scripts/check_ieee123_imbalance_multi.py # IEEE 123 官方节点多负荷不平衡子集（9 条 phase-1，25 母线/24 支路；cmatrix ON/OFF 四组）：ON 5.455e-6 / 5.552e-6 / 5.584e-7 p.u.、VUF 1.819e-4 pp；最大 VUF 0.433761%/0.433610% @51（规则内上限，未达 0.5%；容差 1e-3；不是全模型、不是四线制）
 ```
 
 耗时与内存的口径、采样方式与实测表在 `docs/VERIFICATION.md` §4.1–§4.4；每条对照的环境与最大误差见 §3.1。

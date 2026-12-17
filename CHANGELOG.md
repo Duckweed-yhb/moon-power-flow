@@ -2,6 +2,22 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.5] - 2026-12-17
+
+### 新增（IEEE 123 线路相间充电电容 CMatrix 3×3 接入求解器）
+
+- `dist/model.mbt` 新增对称 3×3 复导纳矩阵 `Y3`（`y3_zero` / `y3_symmetric` / `Y3::add` / `Y3::scale` / `Y3::mul` / `Y3::apply_switch` / `Y3::is_zero`）与 `DistNode.y_shunt_matrix`（`make_with_shunt_matrix` / `with_shunt_matrix` / `shunt_admittance_matrix`）；`dist/charging.mbt` 新增 `with_line_charging_matrix(net, per_edge_y)`，把每条支路 3×3 充电导纳按 pi 模型折半并入 from/to 两端母线（断开相行列清零），原逐相 `y_shunt` 保留。
+- `dist/sweep.mbt` 把并联电流扩为 `I_shunt = Y_diag·V + Y3·V`（含相间互导纳，不只是对角线）；`sweep4` 同步加 `Y3·V_pn`。
+- 三个生成器 `scripts/gen_ieee123_subset.py` / `gen_ieee123_imbalance.py` / `gen_ieee123_imbalance_multi.py` 从 OpenDSS `Lines.CMatrix()` 读每单位长度 nF，按 `C_total = CMatrix × Length`、`y_pu = j·2π·60·C_total·1e-9·Z_base`（基准 `5000 kVA / 4.16 kV`，`Z_base = 4.16²/5 = 3.46112 Ω`，`Y_base = 1/Z_base`；与 `RMatrix/XMatrix × Length / Z_base` 同口径）换算为 p.u. 写入 `dist/ieee123_*.mbt`；`case_ieee123_*()` 默认带充电，另生成 `case_ieee123_*_no_charging()`；demo 支持 `IEEE123_CMATRIX=off`。
+- `scripts/check_ieee123_subset.py` / `check_ieee123_imbalance_multi.py` 对 OpenDSS 与本库各跑 cmatrix ON/OFF 两遍、同模式逐项比对（tol `1e-3` 未改），写证据 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/{subset.json,imbalance_multi.json,README.md}`；`check_ieee123_imbalance.py` 同步 dump cmatrix 并按默认充电算例比对。
+- 实测（tol `1e-3` 未改，全 PASS）：
+  - 平衡子集 `{150,150r,149,1}`：cmatrix ON max `|dV|` `7.919e-07 p.u.` @1.1、max `|dI|` `7.091e-07 p.u.` @sw1.1、max `|dI0|` `2.363e-07 p.u.` @l115、max `|dVUF|` `2.586e-05 pp` @150；OFF 为 `7.920e-07` / `7.089e-07` / `2.363e-07` / `2.586e-05`；接入前（OpenDSS ON vs 0.6.4 无充电）`|dV|` `7.910e-07`、`|dI|` `1.967e-06`、`|dI0|` `2.063e-07`、`|dVUF|` `2.586e-05`。ON−OFF 作用量两侧一致：OpenDSS `|dV|` `1.446e-08` / `|dI|` `1.967e-06` / `|dVUF|` `6.301e-08`，MoonBit `1.441e-08` / `1.967e-06` / `6.268e-08`。
+  - 多负荷不平衡子集（9×phase-1，25 母线 / 24 支路）：cmatrix ON max `|dV|` `5.455e-06 p.u.` @150.1、max `|dI|` `5.552e-06 p.u.` @l61.2、max `|dI0|` `5.584e-07 p.u.` @l115、max `|dVUF|` `1.819e-04 pp` @150（最大 VUF OpenDSS `0.433761 % @51` / MoonBit `0.433610 % @51`）；OFF 为 `5.456e-06` / `1.613e-06` / `5.375e-07` / `1.819e-04`；接入前（ON vs 无充电）`6.785e-06` / `4.615e-05` / `3.820e-07` / `1.819e-04`。ON−OFF 作用量：OpenDSS `3.858e-06` / `4.615e-05` / `2.187e-05`，MoonBit `3.857e-06` / `4.615e-05` / `2.186e-05`。接入后 max `|dI|` 约降 8.3 倍，max `|dV|` 降到源母线既有的 `5.455e-06` 残差；VUF 仍在 `<0.5%`，不改变 M1b/0.5% 选择口径。
+  - 单负荷不平衡子集 `S66c`（默认充电）：max `|dV|` `1.455e-06 p.u.` @150.3、max `|dI|` `1.013e-05 p.u.` @l64.3、max `|dI0|` `6.113e-07 p.u.` @l115、max `|dVUF|` `4.853e-05 pp` @150；最大 VUF OpenDSS `0.326454 % @66` / MoonBit `0.326429 % @66`。
+- 回归单测新增 `dist/charging_matrix_test.mbt`（5 条）：Y3 互导纳乘法、半充电分配/保留对角/断相屏蔽、solver 互导纳回代、`l115` CMatrix p.u. 值闭式锁定（`2.851710072 / 3.004631862 / 2.71134756` 对角、`-0.920293787 / -0.350755566 / -0.585011253` 互容）、支路数不匹配报错；四后端测试 250 → **255**。
+- 文档同步：`docs/SCOPE.md`、`docs/VERIFICATION.md`（新增 §3.1.8，更新 §3.1.5 / §3.1.6 / §5 / §6）、`docs/ieee123-gap.md`（缺口表第 2 项改为已接入，M1b 其余仍未做）、`docs/ROADMAP.md`、`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/evidence/2026-12-17-ieee123-cmatrix-solver/README.md`；旧证据 README 补 0.6.5 指向；安装锚点 0.6.5，`moon.mod` 0.6.5。
+- 回归（2026-12-17）：17 个 `check_*.py` 全部 exit 0（容差、既有 `KNOWN-DIFFERENCE`、官方 DSS 均未改）；四后端测试 native / js / wasm / wasm-gc 各 255/255；`check-release.ps1` 通过。
+
 ## [0.6.4] - 2026-12-17
 
 ### 修复（IEEE 123 线路参数换算：`sw1` 被放大 1000 倍）

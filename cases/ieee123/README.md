@@ -25,7 +25,7 @@
 - `IEEE123Loads.DSS`：85 条 `New Load`，单相/两相/三相都有，`Conn=Wye` 与 `Conn=Delta` 混用。
 - `IEEE123Regulators.DSS`：4 台单相调节器变压器。
 
-## 状态（2026-12-16 更新）
+## 状态（2026-12-17 更新）
 
 - **阶段 1 基线**：`scripts/check_ieee123_opendss.py` 编译求解官方全模型并输出
   `docs/evidence/2026-12-16-ieee123-baseline/01_opendss_baseline.txt`（132 母线 /
@@ -33,16 +33,21 @@
   `controlmode=off`，本机 opendssdirect 0.9.4 静默拒绝 `controlmode=on`）。
 - **阶段 2 路线 A**：`scripts/check_ieee123_subset.py` 在**同一份官方模型**上只保留官方
   节点子集 `{150, 150r, 149, 1}` 的官方元件（`reg1a`、`sw1`、`l115`、`S1a`，其余两侧
-  都禁用），两侧对照 PASS（tol `1e-3`）：max \|dV\| `7.910e-07`、max \|dI\| `1.967e-06`、
-  max \|dI0\| `2.063e-07 p.u.`、max \|dVUF\| `2.586e-05` 百分点；MoonBit 侧算例由
+  都禁用），两侧对照 PASS（tol `1e-3`）：cmatrix ON max \|dV\| `7.919e-07`、max \|dI\| `7.091e-07`、
+  max \|dI0\| `2.363e-07 p.u.`、max \|dVUF\| `2.586e-05` 百分点（OFF 对照也 PASS）；MoonBit 侧算例由
   `scripts/gen_ieee123_subset.py` 从 `subset.json` 生成 `dist/ieee123_subset.mbt`，
   `examples/ieee123_subset_demo` 供脚本解析。证据与容差依据见
   `docs/evidence/2026-12-16-ieee123-baseline/README.md`。2026-12-17 OpenDSS cmatrix（R/X/C 3×3 含互感）独立对照
   导出全部 126 条线路，`dist/` 26 条 / 246 元素修复后最大差 `4.992e-13 p.u.`；唯一真实 bug 是平衡子集
   `sw1` 放大 1000 倍（0.6.4 已修并加单测）；0.5% 缺口归因估算主因是全模型其余负荷 + 拓扑（约 94%），
-  证据见 `docs/evidence/2026-12-17-ieee123-cmatrix/`。
+  证据见 `docs/evidence/2026-12-17-ieee123-cmatrix/`。2026-12-17（0.6.5）相间充电 CMatrix 3×3 已接入
+  求解器与生成器（`Y3` / `with_line_charging_matrix` / `sweep` 回代；p.u. 基准 `Z_base = 3.46112 Ω`，
+  pi 两端各半），平衡子集与多负荷不平衡子集上 OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改；
+  多负荷子集 ON max |dV| `5.455e-06`、max |dI| `5.552e-06 p.u.`、max |dVUF| `1.819e-04 pp`），
+  证据见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。
 - **M1a 完成（① + 官方节点子集的 ②③）；M1b（全模型 132 母线）未做**，缺口与代价见
   `docs/ieee123-gap.md`。SCOPE §5 M1 仍是「后续里程碑」，本目录不把全模型写成「已支持」。
+  0.6.5 接入的相间充电 CMatrix 3×3 只覆盖当前官方节点子集，不改变 M1b 未做的状态（不写成部分支持或已完成）。
 
 口径铁律（写给下一位，避免混说）：
 

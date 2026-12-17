@@ -14,7 +14,15 @@ fn deg(c : @model.Cx) -> Double {
 
 ///|
 fn main {
-  let net = @dist.case_ieee123_subset()
+  let charging_off = match @env.get_env_var("IEEE123_CMATRIX") {
+    Some(v) => v == "off"
+    None => false
+  }
+  let net = if charging_off {
+    @dist.case_ieee123_subset_no_charging()
+  } else {
+    @dist.case_ieee123_subset()
+  }
   let topo = match @dist.build_topology(net) {
     Ok(t) => t
     Err(e) => {

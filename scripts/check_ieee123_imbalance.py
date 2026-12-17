@@ -189,6 +189,7 @@ def main() -> int:
         dss.Lines.Name(name)
         r = list(dss.Lines.RMatrix())
         x = list(dss.Lines.XMatrix())
+        c = list(dss.Lines.CMatrix())
         n = int(round(math.sqrt(len(r))))
         if n != 3:
             print("line %s matrix is not 3x3" % name, file=sys.stderr)
@@ -198,6 +199,7 @@ def main() -> int:
             "length": float(dss.Lines.Length()),
             "rmatrix": [r[i * n:(i + 1) * n] for i in range(n)],
             "xmatrix": [x[i * n:(i + 1) * n] for i in range(n)],
+            "cmatrix": [c[i * n:(i + 1) * n] for i in range(n)],
         })
 
     dss.Loads.Name(SUBSET_LOAD)
@@ -217,6 +219,7 @@ def main() -> int:
         "v_base_kv": V_BASE_KV,
         "z_base_ohm": Z_BASE,
         "i_base_a": I_BASE_A,
+        "freq_hz": 60.0,
         "reg1a": {
             "sn_kva": 5000.0, "v1_kv": 4.16, "v2_kv": 4.16,
             "xhl_pct": 0.001, "pct_loadloss": 0.00001,

@@ -101,6 +101,12 @@ OpenDSS max VUF = 0.326454 % at 66 (MoonBit 0.326487 %)
 主要因为本子集 16 条线路总长更长且 OpenDSS 线码 `cmatrix` 的对地充电未在 MoonBit 侧启用
 （库的 `with_line_charging` 只支持逐相对地电纳，本子集没接）——残差仍在容差内，未改容差。
 
+> **0.6.5 后记**：0.6.5 起 CMatrix 3×3 相间充电已接入求解器，`case_ieee123_imbalance()` 默认带充电；
+> 本机默认结果为 max `|dV|` `1.455e-06 p.u.` @150.3、max `|dI|` `1.013e-05 p.u.` @l64.3、
+> max `|dI0|` `6.113e-07 p.u.` @l115、max `|dVUF|` `4.853e-05 pp` @150；最大 VUF
+> OpenDSS `0.326454 %` / MoonBit `0.326429 %` @66。下面逐母线表与结果块为 0.6.4 快照；
+> ON/OFF 对照与接入前后变化见 `../2026-12-17-ieee123-cmatrix-solver/README.md`。
+
 ### 逐母线 VUF 表（OpenDSS / MoonBit / 差，百分点）
 
 | 母线 | OpenDSS VUF (%) | MoonBit VUF (%) | 差 (pp) |

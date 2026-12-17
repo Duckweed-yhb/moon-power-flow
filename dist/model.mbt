@@ -213,6 +213,167 @@ pub fn Z3::mul(self : Z3, i : Phasor) -> Phasor {
 }
 
 ///|
+/// 对称 3x3 复导纳矩阵（并联充电导纳；含相间互导纳 Y_ab = Y_ba 等）。
+/// 只存上三角六个元素；用于线路 pi 模型的 CMatrix 3x3 折算结果。
+pub struct Y3 {
+  aa : @model.Cx
+  bb : @model.Cx
+  cc : @model.Cx
+  ab : @model.Cx
+  ac : @model.Cx
+  bc : @model.Cx
+}
+
+///|
+/// 全零 3x3 导纳矩阵。
+pub fn y3_zero() -> Y3 {
+  let zero = @model.cx(0.0, 0.0)
+  { aa: zero, bb: zero, cc: zero, ab: zero, ac: zero, bc: zero, }
+}
+
+///|
+/// 对称 3x3 导纳矩阵：三个自导纳与三个互导纳（Y_ab / Y_ac / Y_bc）。
+pub fn y3_symmetric(
+  aa : @model.Cx,
+  bb : @model.Cx,
+  cc : @model.Cx,
+  ab : @model.Cx,
+  ac : @model.Cx,
+  bc : @model.Cx,
+) -> Y3 {
+  { aa, bb, cc, ab, ac, bc, }
+}
+
+///|
+pub fn Y3::aa(self : Y3) -> @model.Cx {
+  self.aa
+}
+
+///|
+pub fn Y3::bb(self : Y3) -> @model.Cx {
+  self.bb
+}
+
+///|
+pub fn Y3::cc(self : Y3) -> @model.Cx {
+  self.cc
+}
+
+///|
+pub fn Y3::ab(self : Y3) -> @model.Cx {
+  self.ab
+}
+
+///|
+pub fn Y3::ac(self : Y3) -> @model.Cx {
+  self.ac
+}
+
+///|
+pub fn Y3::bc(self : Y3) -> @model.Cx {
+  self.bc
+}
+
+///|
+/// 两个 3x3 导纳矩阵逐元素相加。
+pub fn Y3::add(self : Y3, other : Y3) -> Y3 {
+  {
+    aa: @model.cx_add(self.aa, other.aa),
+    bb: @model.cx_add(self.bb, other.bb),
+    cc: @model.cx_add(self.cc, other.cc),
+    ab: @model.cx_add(self.ab, other.ab),
+    ac: @model.cx_add(self.ac, other.ac),
+    bc: @model.cx_add(self.bc, other.bc),
+  }
+}
+
+///|
+/// 3x3 导纳矩阵乘实标量（pi 模型折半用）。
+pub fn Y3::scale(self : Y3, k : Double) -> Y3 {
+  {
+    aa: @model.cx_scale(self.aa, k),
+    bb: @model.cx_scale(self.bb, k),
+    cc: @model.cx_scale(self.cc, k),
+    ab: @model.cx_scale(self.ab, k),
+    ac: @model.cx_scale(self.ac, k),
+    bc: @model.cx_scale(self.bc, k),
+  }
+}
+
+///|
+/// 对称 3x3 导纳矩阵乘三相电压相量，得到并联电流 I = Y · V（含相间耦合）。
+pub fn Y3::mul(self : Y3, v : Phasor) -> Phasor {
+  let ia = @model.cx_add(
+    @model.cx_add(@model.cx_mul(self.aa, v.a), @model.cx_mul(self.ab, v.b)),
+    @model.cx_mul(self.ac, v.c),
+  )
+  let ib = @model.cx_add(
+    @model.cx_add(@model.cx_mul(self.ab, v.a), @model.cx_mul(self.bb, v.b)),
+    @model.cx_mul(self.bc, v.c),
+  )
+  let ic = @model.cx_add(
+    @model.cx_add(@model.cx_mul(self.ac, v.a), @model.cx_mul(self.bc, v.b)),
+    @model.cx_mul(self.cc, v.c),
+  )
+  { a: ia, b: ib, c: ic, }
+}
+
+///|
+/// 按逐相投切状态屏蔽矩阵：断开的相把对应的行和列置零（对称）。
+pub fn Y3::apply_switch(self : Y3, sw : Switch) -> Y3 {
+  let zero = @model.cx(0.0, 0.0)
+  {
+    aa: if sw.a() {
+      self.aa
+    } else {
+      zero
+    },
+    bb: if sw.b() {
+      self.bb
+    } else {
+      zero
+    },
+    cc: if sw.c() {
+      self.cc
+    } else {
+      zero
+    },
+    ab: if sw.a() && sw.b() {
+      self.ab
+    } else {
+      zero
+    },
+    ac: if sw.a() && sw.c() {
+      self.ac
+    } else {
+      zero
+    },
+    bc: if sw.b() && sw.c() {
+      self.bc
+    } else {
+      zero
+    },
+  }
+}
+
+///|
+/// 矩阵是否全零（六个元素实部虚部均为 0）。
+pub fn Y3::is_zero(self : Y3) -> Bool {
+  self.aa.re == 0.0 &&
+  self.aa.im == 0.0 &&
+  self.bb.re == 0.0 &&
+  self.bb.im == 0.0 &&
+  self.cc.re == 0.0 &&
+  self.cc.im == 0.0 &&
+  self.ab.re == 0.0 &&
+  self.ab.im == 0.0 &&
+  self.ac.re == 0.0 &&
+  self.ac.im == 0.0 &&
+  self.bc.re == 0.0 &&
+  self.bc.im == 0.0
+}
+
+///|
 /// 逐相复导纳相乘：Y · V（并联导纳电流用）。
 pub fn phasor_mul(a : Phasor, b : Phasor) -> Phasor {
   {
@@ -231,13 +392,20 @@ pub struct DistNode {
   id : Int32
   s : Phasor
   y_shunt : Phasor
+  y_shunt_matrix : Y3
   s_delta : Phasor
 }
 
 ///|
 /// 无并联导纳、无三角负荷的母线（等价于 `y_shunt`、`s_delta` 全零）。
 pub fn DistNode::make(id : Int32, s : Phasor) -> DistNode {
-  { id, s, y_shunt: Phasor::zero(), s_delta: Phasor::zero(), }
+  {
+    id,
+    s,
+    y_shunt: Phasor::zero(),
+    y_shunt_matrix: y3_zero(),
+    s_delta: Phasor::zero(),
+  }
 }
 
 ///|
@@ -247,7 +415,7 @@ pub fn DistNode::make_with_shunt(
   s : Phasor,
   y_shunt : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt, s_delta: Phasor::zero(), }
+  { id, s, y_shunt, y_shunt_matrix: y3_zero(), s_delta: Phasor::zero(), }
 }
 
 ///|
@@ -257,7 +425,7 @@ pub fn DistNode::make_with_delta(
   s : Phasor,
   s_delta : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt: Phasor::zero(), s_delta, }
+  { id, s, y_shunt: Phasor::zero(), y_shunt_matrix: y3_zero(), s_delta, }
 }
 
 ///|
@@ -268,7 +436,34 @@ pub fn DistNode::make_with_shunt_delta(
   y_shunt : Phasor,
   s_delta : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt, s_delta, }
+  { id, s, y_shunt, y_shunt_matrix: y3_zero(), s_delta, }
+}
+
+///|
+/// 带 3x3 并联导纳矩阵的母线（`y_shunt` 为逐相对角项，`y_shunt_matrix` 为含相间互导纳的 3x3 矩阵）。
+pub fn DistNode::make_with_shunt_matrix(
+  id : Int32,
+  s : Phasor,
+  y_shunt : Phasor,
+  y_shunt_matrix : Y3,
+) -> DistNode {
+  { id, s, y_shunt, y_shunt_matrix, s_delta: Phasor::zero(), }
+}
+
+///|
+/// 复制母线并替换逐相并联导纳与 3x3 并联导纳矩阵，其余字段不变。
+pub fn DistNode::with_shunt_matrix(
+  self : DistNode,
+  y_shunt : Phasor,
+  y_shunt_matrix : Y3,
+) -> DistNode {
+  { id: self.id, s: self.s, y_shunt, y_shunt_matrix, s_delta: self.s_delta, }
+}
+
+///|
+/// 3x3 并联导纳矩阵（含相间互导纳，p.u.）。
+pub fn DistNode::shunt_admittance_matrix(self : DistNode) -> Y3 {
+  self.y_shunt_matrix
 }
 
 ///|

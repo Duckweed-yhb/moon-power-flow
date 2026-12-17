@@ -194,18 +194,17 @@ fn sweep_with_zip(
     // 1. 回代：叶子到根
     for u in rev {
       if u != root {
-        let i_load = load_current(
-          net.node_at(u).s().apply_switch(supplied[u]),
-          v[u],
-          zip,
-        )
+        let node = net.node_at(u)
+        let i_load = load_current(node.s().apply_switch(supplied[u]), v[u], zip)
         // 并联导纳电流 I_shunt = Y_shunt · V（电容 B>0 时电流超前电压 90°，
         // 向网络发出无功）。与负荷电流一样按取用方向汇总到上游支路；断开相置零。
-        let y_shunt = net
-          .node_at(u)
-          .shunt_admittance()
+        let y_shunt = node.shunt_admittance().apply_switch(supplied[u])
+        let i_shunt = phasor_mul(y_shunt, v[u])
+        // 3x3 并联充电导纳（含相间互导纳）：I = Y3 · V，与逐相对角项同向累加。
+        let y_shunt_matrix = node
+          .shunt_admittance_matrix()
           .apply_switch(supplied[u])
-        let i_shunt = phasor_mul(y_shunt, v[u]).apply_switch(supplied[u])
+        let i_shunt_matrix = y_shunt_matrix.mul(v[u])
         // 三角支路负荷：线电压驱动支路电流，再差流换算成三相线注入；与星形
         // 负荷、并联导纳同一取用方向汇总，断开相置零。
         let i_delta = delta_line_current(
@@ -213,7 +212,7 @@ fn sweep_with_zip(
           v[u],
           supplied[u],
         )
-        let mut total = i_load.add(i_shunt).add(i_delta)
+        let mut total = i_load.add(i_shunt).add(i_shunt_matrix).add(i_delta)
         for ch in children[u] {
           // 变压器支路存的是副边侧电流 I_sec，父节点在**原边**，累加时要按
           // I_pri = k·T(-θ)·I_sec 折算回原边（θ 为组别相移，无相移时 T 是恒等算子）。
@@ -427,7 +426,9 @@ pub fn sweep4(
         )
         let node = net.node_at(u)
         let i_load = load_current(node.s(), v_pn, None)
-        let i_shunt = phasor_mul(node.shunt_admittance(), v_pn)
+        let i_shunt = phasor_mul(node.shunt_admittance(), v_pn).add(
+          node.shunt_admittance_matrix().mul(v_pn),
+        )
         // 三角负荷只看线电压（与中性点无关），复用三相版的差流换算。
         let i_delta = delta_line_current(
           node.delta_branch_power(),

@@ -9,6 +9,7 @@ official IEEE 123 model with everything outside the 25-bus / 24-branch /
 from __future__ import annotations
 
 import json
+import math
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -36,6 +37,8 @@ def main() -> int:
     d = json.loads(SRC.read_text(encoding="utf-8"))
     meta = d["meta"]
     zb = float(meta["z_base_ohm"])
+    freq = float(meta.get("freq_hz", 60.0))
+    omega = 2.0 * math.pi * freq
     buses = list(meta["subset_buses"])
     idx = {name: i for i, name in enumerate(buses)}
     s_phase_kva = float(meta["s_base_kva"]) / 3.0
@@ -58,13 +61,17 @@ def main() -> int:
     out.append("// 负荷（%d 个官方单相 Wye Model=1 spot load，全部 phase 1）：%s"
                % (len(d["load_models"]), ", ".join(l["name"] for l in d["load_models"])))
     out.append("// 口径：官方三线模型的两侧节点子集对照；不是全模型，也不是四线制算例。")
+    out.append("// 线路充电（0.6.5）：OpenDSS CMatrix[nF/单位长度] × Length -> 总 nF，")
+    out.append("// y_pu = j·2π·f·C_total·1e-9·Z_base（Z_base = 4.16²/5 = 3.46112 Ω），pi 模型两端各半。")
     out.append("")
     out.append("///|")
-    out.append("pub fn case_ieee123_imbalance_multi() -> DistNet {")
+    out.append("fn ieee123_imbalance_multi_base_net() -> DistNet {")
     out.append("  let zero = @model.cx(0.0, 0.0)")
 
     edge_models = d["edge_models"]
     line_vars = {}
+    charge_vars = {}
+    charge_out = []
     for em in edge_models:
         if em["kind"] != "line":
             continue
@@ -72,6 +79,8 @@ def main() -> int:
         length = float(em["length"])
         r = [[float(v) * length for v in row] for row in em["rmatrix"]]
         x = [[float(v) * length for v in row] for row in em["xmatrix"]]
+        c_raw = em["cmatrix"]
+        c = [[float(v) * length for v in row] for row in c_raw]
         var = "z_" + name.lower()
         line_vars[name.lower()] = var
         out.append("  // %s: %s -> %s, length=%s, 3x3 RMatrix/XMatrix x length -> pu"
@@ -84,6 +93,18 @@ def main() -> int:
         out.append("    %s," % cx(r[0][2], x[0][2], zb))
         out.append("    %s," % cx(r[1][2], x[1][2], zb))
         out.append("  )")
+        if any(abs(float(v)) > 0.0 for row in c_raw for v in row):
+            yvar = "y_" + name.lower()
+            charge_vars[name.lower()] = yvar
+            charge_out.append("  // %s: CMatrix x length -> y_pu = j*2π*f*C_total*1e-9*Z_base" % name)
+            charge_out.append("  let %s = y3_symmetric(" % yvar)
+            charge_out.append("    @model.cx(0.0, %s)," % f(omega * c[0][0] * 1.0e-9 * zb))
+            charge_out.append("    @model.cx(0.0, %s)," % f(omega * c[1][1] * 1.0e-9 * zb))
+            charge_out.append("    @model.cx(0.0, %s)," % f(omega * c[2][2] * 1.0e-9 * zb))
+            charge_out.append("    @model.cx(0.0, %s)," % f(omega * c[0][1] * 1.0e-9 * zb))
+            charge_out.append("    @model.cx(0.0, %s)," % f(omega * c[0][2] * 1.0e-9 * zb))
+            charge_out.append("    @model.cx(0.0, %s)," % f(omega * c[1][2] * 1.0e-9 * zb))
+            charge_out.append("  )")
 
     out.append("  // reg1a: 3-phase wye-wye 5000 kVA 4.16/4.16 kV, XHL 0.001%, %LoadLoss 0.00001%")
     out.append("  let zone = match ZoneBase::new(4.16, 5000.0) {")
@@ -139,6 +160,33 @@ def main() -> int:
                           em["name"], em["from"], em["to"]))
     out.append("  ]")
     out.append("  DistNet::make(nodes, edges, 0, Phasor::balanced(1.0, 0.0))")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 逐支路充电导纳（与 edges 同序）：CMatrix 全零的支路用 y3_zero()。")
+    out.append("fn ieee123_imbalance_multi_edge_charging() -> Array[Y3] {")
+    out.extend(charge_out)
+    out.append("  [")
+    for em in edge_models:
+        if em["kind"] == "tx":
+            out.append("    y3_zero(), // %s: transformer" % em["name"])
+        else:
+            v = charge_vars.get(em["name"].lower())
+            out.append("    %s, // %s" % (v if v else "y3_zero()", em["name"]))
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 不挂线路充电电容的同一网络（OpenDSS cmatrix off 对照用）。")
+    out.append("pub fn case_ieee123_imbalance_multi_no_charging() -> DistNet {")
+    out.append("  ieee123_imbalance_multi_base_net()")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 官方默认网络：线路 pi 模型的 3x3 相间充电导纳已并入两端母线。")
+    out.append("pub fn case_ieee123_imbalance_multi() -> DistNet {")
+    out.append("  let net = ieee123_imbalance_multi_base_net()")
+    out.append("  with_line_charging_matrix(net, ieee123_imbalance_multi_edge_charging()).unwrap()")
     out.append("}")
     out.append("")
     OUT.write_text("\n".join(out), encoding="utf-8")

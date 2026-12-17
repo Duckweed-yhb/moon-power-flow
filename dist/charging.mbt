@@ -120,3 +120,65 @@ pub fn with_line_charging(
 pub fn uniform_susceptance(b : Double) -> Phasor {
   Phasor::uniform(@model.cx(0.0, b))
 }
+
+///|
+/// 把逐支路 3x3 充电导纳矩阵（p.u.，与 `net.edges()` 同序）折半后并入两端母线。
+///
+/// 与 `with_line_charging` 的差别只在于导纳是含相间互导纳的 3x3 矩阵：
+/// 支路某相断开时该相的行/列置零（断开的导体不构成电容回路）；半矩阵并到
+/// from / to 两端母线的 `shunt_admittance_matrix`，原有逐相对角导纳保留。
+/// 线路 pi 模型的半充电就在母线上，因此不改前推回代结构：`sweep` 回代时
+/// `I_shunt = Y_diag · V + Y3 · V` 一起计入。
+pub fn with_line_charging_matrix(
+  net : DistNet,
+  per_edge_y : Array[Y3],
+) -> Result[DistNet, String] {
+  if per_edge_y.length() != net.edge_count() {
+    return Err(
+      "line charging matrix: expected one 3x3 admittance matrix per branch (" +
+      net.edge_count().to_string() +
+      "), got " +
+      per_edge_y.length().to_string(),
+    )
+  }
+  let n = net.node_count()
+  let added : Array[Y3] = []
+  for _ in 0..<n {
+    added.push(y3_zero())
+  }
+  for k in 0..<net.edge_count() {
+    let edge = net.edge_at(k)
+    let half = per_edge_y[k].apply_switch(edge.sw()).scale(0.5)
+    let from = match net.find_index(edge.from_id()) {
+      Some(i) => i
+      None =>
+        return Err(
+          "line charging matrix: branch endpoint " +
+          edge.from_id().to_string() +
+          " is not in the node table",
+        )
+    }
+    let to = match net.find_index(edge.to_id()) {
+      Some(i) => i
+      None =>
+        return Err(
+          "line charging matrix: branch endpoint " +
+          edge.to_id().to_string() +
+          " is not in the node table",
+        )
+    }
+    added[from] = added[from].add(half)
+    added[to] = added[to].add(half)
+  }
+  let nodes : Array[DistNode] = []
+  for i in 0..<n {
+    let node = net.node_at(i)
+    nodes.push(
+      node.with_shunt_matrix(
+        node.shunt_admittance(),
+        node.shunt_admittance_matrix().add(added[i]),
+      ),
+    )
+  }
+  Ok(DistNet::make(nodes, net.edges, net.root_id(), net.v_root()))
+}

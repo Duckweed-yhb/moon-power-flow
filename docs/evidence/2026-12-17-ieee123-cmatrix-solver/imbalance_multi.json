@@ -1,0 +1,88 @@
+{
+ "environment": {
+  "opendssdirect": "0.9.4",
+  "python": "3.13.16",
+  "platform": "Windows-11-10.0.22631-SP0"
+ },
+ "script": "scripts/check_ieee123_imbalance_multi.py",
+ "tolerance_pu": 0.001,
+ "base": {
+  "s_base_kva": 5000.0,
+  "v_base_kv": 4.16,
+  "z_base_ohm": 3.46112,
+  "i_base_a": 693.9306120067617,
+  "freq_hz": 60.0
+ },
+ "modes": {
+  "on": {
+   "comparison": {
+    "max_dv_pu": 5.45516394799056e-06,
+    "max_dv_at": "150.1",
+    "max_di_pu": 5.55244253329459e-06,
+    "max_di_at": "l61.2",
+    "max_di0_pu": 5.583777942950787e-07,
+    "max_di0_at": "l115",
+    "max_dvuf_pp": 0.00018186944733517696,
+    "max_dvuf_at": "150",
+    "pass": true
+   },
+   "opendss_max_vuf": {
+    "bus": "51",
+    "value_pct": 0.4337613135864359
+   },
+   "moonbit_max_vuf": {
+    "bus": "51",
+    "value_pct": 0.43360972819259347
+   },
+   "moonbit_iterations": 7
+  },
+  "off": {
+   "comparison": {
+    "max_dv_pu": 5.4557667076589535e-06,
+    "max_dv_at": "150.1",
+    "max_di_pu": 1.612650331847784e-06,
+    "max_di_at": "sw1.1",
+    "max_di0_pu": 5.375315094047416e-07,
+    "max_di0_at": "sw1",
+    "max_dvuf_pp": 0.0001818686346892281,
+    "max_dvuf_at": "150",
+    "pass": true
+   },
+   "opendss_max_vuf": {
+    "bus": "51",
+    "value_pct": 0.43373944831615685
+   },
+   "moonbit_max_vuf": {
+    "bus": "51",
+    "value_pct": 0.43358786782066383
+   },
+   "moonbit_iterations": 7
+  }
+ },
+ "legacy_before_0_6_5": {
+  "description": "OpenDSS cmatrix ON vs MoonBit case_ieee123_imbalance_multi_no_charging()",
+  "comparison": {
+   "max_dv_pu": 6.7854915868568715e-06,
+   "max_dv_at": "63.1",
+   "max_di_pu": 4.6149428869523914e-05,
+   "max_di_at": "sw1.2",
+   "max_di0_pu": 3.819819717759177e-07,
+   "max_di0_at": "sw3",
+   "max_dvuf_pp": 0.00018186944733517696,
+   "max_dvuf_at": "150",
+   "pass": true
+  }
+ },
+ "charging_on_vs_off": {
+  "opendss": {
+   "max_dv_pu": 3.857817078543607e-06,
+   "max_di_pu": 4.614975618101044e-05,
+   "max_dvuf_pp": 2.186527027903118e-05
+  },
+  "moonbit": {
+   "max_dv_pu": 3.856800155284583e-06,
+   "max_di_pu": 4.614944210472535e-05,
+   "max_dvuf_pp": 2.186037192963841e-05
+  }
+ }
+}

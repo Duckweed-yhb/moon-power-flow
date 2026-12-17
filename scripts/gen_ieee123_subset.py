@@ -8,6 +8,7 @@ everything outside the official-node subset {150, 150r, 149, 1} disabled.
 from __future__ import annotations
 
 import json
+import math
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -31,9 +32,16 @@ def main() -> int:
     d = json.loads(SRC.read_text(encoding="utf-8"))
     meta = d["meta"]
     zb = float(meta["z_base_ohm"])
+    freq = float(meta.get("freq_hz", 60.0))
     length = float(meta["l115_length"])
     r = [[v * length for v in row] for row in d["l115_rmat"]]
     x = [[v * length for v in row] for row in d["l115_xmat"]]
+    c115 = [[float(v) * length for v in row] for row in d["l115_cmatrix"]]
+    omega = 2.0 * math.pi * freq
+
+    def y_pu(nf_total: float) -> float:
+        # Y_pu = j * 2π f C_total[nF] * 1e-9 * Z_base；与 R/X × Length / Z_base 同一基准。
+        return omega * nf_total * 1.0e-9 * zb
     s_phase_kva = float(meta["s_base_kva"]) / 3.0
     load = meta["load_s1a"]
     sp = float(load["kw"]) / s_phase_kva
@@ -50,9 +58,12 @@ def main() -> int:
     out.append("// 数据源：docs/evidence/2026-12-16-ieee123-baseline/subset.json（OpenDSS 在官方")
     out.append("// cases/ieee123/IEEE123Master.dss 上只保留该子集元素后 dump 的阻抗/负荷/结果）。")
     out.append("// 口径：官方三线模型的两侧子集对照；不是全模型，也不是四线制算例。")
+    out.append("// 线路充电（0.6.5）：OpenDSS CMatrix[nF/单位长度] × Length -> 总 nF，")
+    out.append("// y_pu = j·2π·f·C_total·1e-9·Z_base（Z_base = 4.16²/5 = 3.46112 Ω，Y_base = 1/Z_base）；")
+    out.append("// 与 RMatrix/XMatrix × Length / Z_base 同一基准，pi 模型两端各半。")
     out.append("")
     out.append("///|")
-    out.append("pub fn case_ieee123_subset() -> DistNet {")
+    out.append("fn ieee123_subset_base_net() -> DistNet {")
     out.append("  let zero = @model.cx(0.0, 0.0)")
     out.append(f"  // sw1: 150r -> 149, length={f(sw_len)}, 3x3 RMatrix/XMatrix x length -> pu")
     out.append("  let z_sw1 = z3_symmetric(")
@@ -105,6 +116,41 @@ def main() -> int:
     out.append("    DistEdge::make(2, 3, z_l115),")
     out.append("  ]")
     out.append("  DistNet::make(nodes, edges, 0, Phasor::balanced(1.0, 0.0))")
+    out.append("}")
+    out.append("")
+    raw = d["l115_cmatrix"]
+    out.append("///|")
+    out.append("/// 逐支路充电导纳（与 edges 同序）：只有 l115 的 CMatrix 非零（sw1 全 0）。")
+    out.append("fn ieee123_subset_edge_charging() -> Array[Y3] {")
+    out.append("  // l115 raw CMatrix (nF/unit length): diag=[%g, %g, %g], off=[%g, %g, %g]"
+               % (float(raw[0][0]), float(raw[1][1]), float(raw[2][2]),
+                  float(raw[0][1]), float(raw[0][2]), float(raw[1][2])))
+    out.append("  let y_l115 = y3_symmetric(")
+    out.append(f"    @model.cx(0.0, {f(y_pu(c115[0][0]))}),")
+    out.append(f"    @model.cx(0.0, {f(y_pu(c115[1][1]))}),")
+    out.append(f"    @model.cx(0.0, {f(y_pu(c115[2][2]))}),")
+    out.append(f"    @model.cx(0.0, {f(y_pu(c115[0][1]))}),")
+    out.append(f"    @model.cx(0.0, {f(y_pu(c115[0][2]))}),")
+    out.append(f"    @model.cx(0.0, {f(y_pu(c115[1][2]))}),")
+    out.append("  )")
+    out.append("  [")
+    out.append("    y3_zero(), // reg1a: transformer")
+    out.append("    y3_zero(), // sw1: CMatrix all zero")
+    out.append("    y_l115, // l115")
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 不挂线路充电电容的同一网络（OpenDSS cmatrix off 对照用）。")
+    out.append("pub fn case_ieee123_subset_no_charging() -> DistNet {")
+    out.append("  ieee123_subset_base_net()")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 官方默认网络：线路 pi 模型的 3x3 相间充电导纳已并入两端母线。")
+    out.append("pub fn case_ieee123_subset() -> DistNet {")
+    out.append("  let net = ieee123_subset_base_net()")
+    out.append("  with_line_charging_matrix(net, ieee123_subset_edge_charging()).unwrap()")
     out.append("}")
     out.append("")
     OUT.write_text("\n".join(out), encoding="utf-8")
