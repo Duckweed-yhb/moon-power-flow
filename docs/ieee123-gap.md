@@ -71,9 +71,7 @@
   ④`controlmode=on` 在本机 `opendssdirect` 0.9.4 被静默拒绝，控制动态对照受环境限制；
   ⑤官方 123 没有中性导体，**不能**作为四线制证据。任何「只搬数据不动模型」的说法都会
   把已知差异藏进容差里，本轮不放宽容差、不这么做。
-- 因此本轮停在 **M1a 完成 / M1b 未做**。M1b 的入口条件至少包括：先补 M6 的 ZIP 外部
-  对照（或明确两侧展平口径并在文档写清）、再定全模型容差、再按上表逐项接入；在完成
-  之前，IEEE 123 全模型仍是 **SCOPE §5 M1 的后续里程碑**，不得写成「已支持」。
+- 2026-12-18（0.6.7）起：**M1a 完成；M1b 阶段 1 已载入并自洽求解，阶段 2 对照未达**（未达 0.5%，M1b 未完成）。全模型已通过 `scripts/ieee123_full_loader.py` 从官方 DSS 载入 132 母线 / 126 line 元件（118 线码 + 8 开关）/ 8 变压器（7 调节器 + XFM1）/ 7 RegControl / 91 负荷 / 4 电容，MoonBit 12 迭代（solver max |dV| 7.079e-11 p.u.）、max |I0| 63.460822 A@l115、VUF max 1.292173%@300；OpenDSS 参考 3 迭代 56.388417 A@l115 / 1.143379%@300；趋势 max |dV| 2.089094e-2 p.u.@610.1、max |dI| 5.017342e-2 p.u.@l115.1、VUF 差 1.487944e-1 pp@300。**部分接入**：RegControl 闭环 0/7、Model=2 17 + Model=5 15 按额定 S 恒功率（ZIP 0/32）、XFM1 星形等值（Δ-Δ 0/1）、源串联阻抗 0/1；阶段 2 的 0.5% 对照、M6 ZIP 证据与上述未接入项仍未完成。在完成之前，IEEE 123 全模型仍是 **SCOPE §5 M1 的后续里程碑**，不得写成「已支持」或「已完成」。
 
 ## 4. 相关文件
 
@@ -101,14 +99,15 @@
   `0.5 %` 目标：跨相位加满 15 条合格负荷反而降到 `0.341140 % @63`（负序抵消），其余 74 条
   官方单相负荷被排除（Delta 7 / Model=2或5 24 / 单相上游链或单相母线 43）；继续提高只能
   改选型规则或进 M1b 全模型（全模型 `1.143379 % @300`）。
-- 验证记录：`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §3.1.7 / §3.1.8 / §5 / §6（2026-12-17 全量重跑）。
+- 验证记录：`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §3.1.7 / §3.1.8 / §3.1.9 / §3.1.10 / §5 / §6（2026-12-18 全量重跑）。
+- 全模型 M1b 阶段 1（2026-12-18，0.6.7）：`scripts/ieee123_full_loader.py` + `gen_ieee123_full.py` → `dist/ieee123_full.mbt`；`scripts/check_ieee123_full.py` → `docs/evidence/2026-12-18-ieee123-full-load/`（`baseline.json`、`opendss_elements.json`、`README.md`）；部分接入计数见 `baseline.json` 的 `partial`。
 - 线路矩阵 cmatrix 独立对照与 0.5% 缺口归因（2026-12-17，0.6.4）：`scripts/audit_ieee123_cmatrix.py` →
   `docs/evidence/2026-12-17-ieee123-cmatrix/`（126 条线路 R/X/C 导出；`dist/` 26 条 / 246 元素修复后
   最大差 `4.992e-13 p.u.`；平衡子集生成器 `sw1` 放大 1000 倍 bug 已修；归因为 OpenDSS 敏感度估算，
-  主因其余 82 条负荷 + 拓扑约 94%，M1b 未做）。
+  主因其余 82 条负荷 + 拓扑约 94%，M1b 当时未做）。
 - 相间充电 CMatrix 3×3 接入求解器（2026-12-17，0.6.5）：`dist/model.mbt`（`Y3` / `DistNode.y_shunt_matrix`）、
   `dist/charging.mbt`（`with_line_charging_matrix`）、`dist/sweep.mbt`（`I_shunt = Y_diag·V + Y3·V`）、
   `scripts/gen_ieee123_*.py` 写入 p.u. 导纳、`dist/charging_matrix_test.mbt` 5 条回归；
   平衡子集与多负荷不平衡子集 OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol 1e-3 未改），
-  证据 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。仍只是官方节点子集，M1b 全模型未做。
+  证据 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。仍只是官方节点子集，M1b 全模型当时未做（0.6.7 阶段 1 已载入并自洽求解，阶段 2 对照未达）。
 - 范围与状态：`docs/SCOPE.md` §5 M1（M1a / M1b 拆分与四条验收原文）。

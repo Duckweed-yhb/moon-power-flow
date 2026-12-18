@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.7] - 2026-12-18
+
+### 新增（IEEE 123 全模型 M1b 阶段 1：全量载入 + 自洽求解基线，部分接入）
+
+- 新增载入器 `scripts/ieee123_full_loader.py`（通过 `opendssdirect` 从官方 `cases/ieee123/IEEE123Master.dss` 逐元件读取，不手抄数字、不改官方 DSS）与生成器 `scripts/gen_ieee123_full.py`：读取 132 母线 / 126 条 `Line` 元件（118 条线码线路 + 8 个开关）/ 8 台变压器（7 台调节器 + `XFM1`）/ 7 个 `RegControl` / 91 条负荷（Wye 84 + Delta 7；Model=1 59 / Model=2 17 / Model=5 15）/ 4 组电容，生成 `dist/ieee123_full.mbt` 与 `docs/evidence/2026-12-18-ieee123-full-load/opendss_elements.json`；线路 R/X/C 3×3 矩阵按活跃相嵌入，CMatrix 3×3 线路充电并入；132 节点 / 131 支路（126 line + 4 条合并调节器支路 + 1 台 XFM1）为一棵树。
+- 单测 `dist/ieee123_full_test.mbt` 新增 2 条：元件计数强制断言（母线 132、线路 126、开关 8、调节器 7、RegControl 7、负荷 91、变压器 8、XFM1 1、电容 4 等）与全模型自洽收敛（132 节点 / 131 支路，`sweep` 12 次迭代）；四后端测试 257 → **259**。
+- **部分接入（不静默当成已接入）**：调节器 7/7 作为 4 条合并变压器支路、固定官方默认档位 `taps=[1,1]`（`RegControl` 闭环 0/7，参数 7/7 已读入清单）；负荷 91/91 按额定 S 载入，其中 Model=2 17 条 + Model=5 15 条按恒功率表示，ZIP 电压敏感特性 0/32 未接入；`XFM1` 以星形等值变压器支路载入（`ratio=1.0`、漏抗归算到 0.48 kV / 5 MVA 基准 `0.423333 + j0.906667 p.u.`），Δ-Δ 接线/零序阻断 0/1 未建模；官方源串联阻抗（R1=0, X1=0.0001 Ω）未建模（根母线 150 理想 1.0 p.u.）。
+- 全模型基线（`scripts/check_ieee123_full.py` → `docs/evidence/2026-12-18-ieee123-full-load/baseline.json`，`controlmode=off`）：MoonBit 收敛 12 次迭代（solver max |dV| `7.079e-11 p.u.`）、max |I0| `63.460822 A @ l115`、VUF max `1.292173 % @ 300`；OpenDSS 参考 3 次迭代、max |I0| `56.388417 A @ l115`、VUF max `1.143379 % @ 300`。
+- 趋势对照（只报差值，**未达 0.5%，M1b 未完成**，不写成已通过）：max |dV| `2.089094e-02 p.u. @ 610.1`（XFM1 Δ-Δ 未建模）、max |dI| `5.017342e-02 p.u. @ l115.1`、VUF 差值 `1.487944e-01 百分点 @ 300`。
+- 文档同步：`docs/ROADMAP.md`（M1b 行改为「阶段 1 已载入并自洽求解，阶段 2 对照未达」）、`docs/SCOPE.md`、`docs/VERIFICATION.md`（新增全模型阶段 1 节、测试 259/259、重跑表 18 个 `check_*.py`）、`README.md`、`README_EN.md`、`DELIVERY.md`、`docs/evidence/2026-12-18-ieee123-full-load/README.md`、`docs/ieee123-gap.md`、`cases/ieee123/README.md`；安装锚点 0.6.7，`moon.mod` 0.6.7。
+- 回归（2026-12-18）：18 个 `check_*.py` 全部 exit 0（容差、既有 `KNOWN-DIFFERENCE`、官方 DSS 均未改）；四后端测试 native / js / wasm / wasm-gc 各 259/259；`check-release.ps1` 通过。
+
 ## [0.6.6] - 2026-12-18
 
 ### 新增（Y3 JSON 往返 + 单负荷不平衡子集 cmatrix ON/OFF 双跑）

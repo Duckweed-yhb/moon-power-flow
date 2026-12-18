@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""IEEE 123 full model (M1b stage 1): baseline + trend comparison with OpenDSS.
+
+Loads the official cases/ieee123/IEEE123Master.dss full model through the
+loader (132 buses / 126 line elements incl. 8 switches / 8 transformers =
+7 regulators + XFM1 / 7 RegControls / 91 loads / 4 capacitors), runs the
+generated MoonBit case, and writes:
+
+  docs/evidence/2026-12-18-ieee123-full-load/baseline.json
+  docs/evidence/2026-12-18-ieee123-full-load/README.md (human summary)
+
+Stage 1 requires only "loaded correctly + self-consistent convergence +
+element counts match the official DSS".  It is NOT the 0.5% comparison:
+the trend comparison reports max |dV|, max |dI| and VUF difference only.
+The partial component counts (RegControl closed loop, Model=2/5 ZIP,
+delta-delta XFM1, source impedance) are recorded explicitly.
+"""
+
+from __future__ import annotations
+
+import cmath
+import json
+import math
+import pathlib
+import subprocess
+import sys
+import traceback
+
+import opendssdirect as dss
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ieee123_full_loader as L  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+OUTDIR = L.OUTDIR
+BASELINE_JSON = OUTDIR / "baseline.json"
+NOT_PASS_NOTE = "趋势对照，未达 0.5%，M1b 未完成；不是通过性证据"
+
+
+def _finite_complex(z: complex) -> bool:
+    return math.isfinite(z.real) and math.isfinite(z.imag)
+
+
+def vuf_percent(per_node: dict[int, complex]) -> float:
+    if not all(k in per_node for k in (1, 2, 3)):
+        return 0.0
+    va, vb, vc = per_node[1], per_node[2], per_node[3]
+    a = cmath.rect(1.0, math.radians(120.0))
+    v1 = (va + a * vb + a * a * vc) / 3.0
+    v2 = (va + a * a * vb + a * vc) / 3.0
+    if abs(v1) <= 1e-12:
+        return 0.0
+    return abs(v2) / abs(v1) * 100.0
+
+
+def parse_moon(stdout: str) -> dict:
+    buses: dict[str, dict[int, complex]] = {}
+    lines: dict[str, dict[int, complex]] = {}
+    counts: dict[str, int] = {}
+    partial: dict[str, int] = {}
+    metrics: dict[str, float] = {}
+    for raw in stdout.splitlines():
+        f = raw.split()
+        if not f:
+            continue
+        if f[0] == "v" and len(f) == 5:
+            buses.setdefault(f[1], {})[int(f[2])] = cmath.rect(
+                float(f[3]), math.radians(float(f[4]))
+            )
+        elif f[0] == "i" and len(f) == 5:
+            lines.setdefault(f[1], {})[int(f[2])] = cmath.rect(
+                float(f[3]), math.radians(float(f[4]))
+            )
+        elif f[0] in ("counts", "partial"):
+            target = counts if f[0] == "counts" else partial
+            for tok in f[1:]:
+                if "=" in tok:
+                    k, v = tok.split("=", 1)
+                    target[k] = int(v)
+        elif f[0] == "metric" and len(f) == 3:
+            metrics[f[1]] = float(f[2])
+    return {"buses": buses, "lines": lines, "counts": counts, "partial": partial, "metrics": metrics}
+
+
+def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        data = L.extract_all()
+    except Exception as exc:  # noqa: BLE001
+        print("loader failed: " + type(exc).__name__ + ": " + str(exc), file=sys.stderr)
+        return 1
+
+    meta = data["meta"]
+    counts = meta["counts"]
+    partial = meta["partial"]
+    bus_names = [b["name"] for b in data["buses"]]
+
+    # ---- OpenDSS reference (already compiled and solved by extract_all) ----
+    odss_buses: dict[str, dict[int, complex]] = {}
+    for name in bus_names:
+        dss.Circuit.SetActiveBus(name)
+        nodes = [int(n) for n in dss.Bus.Nodes()]
+        vm = dss.Bus.puVmagAngle()
+        per: dict[int, complex] = {}
+        for idx, node in enumerate(nodes):
+            per[node] = cmath.rect(vm[2 * idx], math.radians(vm[2 * idx + 1]))
+        odss_buses[name] = per
+
+    odss_lines: dict[str, dict[int, complex]] = {}
+    odss_i0_names = []
+    for line in data["lines"]:
+        name = line["name"]
+        dss.Circuit.SetActiveElement("line." + name)
+        ncond = int(dss.CktElement.NumConductors())
+        order = [int(x) for x in dss.CktElement.NodeOrder()]
+        magang = dss.CktElement.CurrentsMagAng()
+        per = {}
+        for idx in range(ncond):
+            node = order[idx]
+            per[node] = cmath.rect(magang[2 * idx], math.radians(magang[2 * idx + 1])) / L.I_BASE_A
+        odss_lines[name] = per
+        if ncond == 3 and all(k in per for k in (1, 2, 3)):
+            odss_i0_names.append(name)
+
+    # OpenDSS per-line I0 and VUF
+    odss_i0 = []
+    for name in odss_i0_names:
+        per = odss_lines[name]
+        i0 = (per[1] + per[2] + per[3]) / 3.0
+        odss_i0.append((abs(i0), name))
+    odss_i0_max, odss_i0_at = max(odss_i0, key=lambda kv: kv[0])
+    odss_i0_max_a = odss_i0_max * L.I_BASE_A
+
+    odss_3phase_buses = [name for name in bus_names if all(k in odss_buses[name] for k in (1, 2, 3))]
+    odss_vuf = {name: vuf_percent(odss_buses[name]) for name in odss_3phase_buses}
+    odss_vuf_max_bus = max(odss_vuf, key=lambda k: odss_vuf[k])
+    odss_vuf_max = odss_vuf[odss_vuf_max_bus]
+
+    # ---- MoonBit side ----
+    try:
+        proc = subprocess.run(
+            ["moon", "run", "examples/ieee123_full_demo", "--target", "native"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+    except Exception as exc:  # noqa: BLE001
+        print("moon run spawn failed: " + str(exc), file=sys.stderr)
+        return 1
+    if proc.returncode != 0:
+        print("moon run failed:\n" + proc.stdout + proc.stderr, file=sys.stderr)
+        return 1
+    moon = parse_moon(proc.stdout)
+    if not moon["buses"] or not moon["lines"] or "iterations" not in moon["metrics"]:
+        print("moon output incomplete (missing voltages/currents/metrics)", file=sys.stderr)
+        return 1
+
+    # Required count assertions on both sides (loader and generated MoonBit inventory).
+    required = {
+        "buses": 132, "line_elements": 126, "switches": 8,
+        "regulators": 7, "regcontrols": 7, "loads": 91,
+        "transformers": 8, "xfm1": 1, "capacitors": 4,
+    }
+    for key, want in required.items():
+        got_py = counts.get(key)
+        got_mb = moon["counts"].get(key)
+        if got_py != want or got_mb != want:
+            print("count mismatch %s: python=%s moonbit=%s want=%s" % (key, got_py, got_mb, want), file=sys.stderr)
+            return 1
+
+    # MoonBit baseline over the same official sets as the OpenDSS baseline.
+    mb_i0 = []
+    for name in odss_i0_names:
+        per = moon["lines"].get(name, {})
+        if not all(k in per for k in (1, 2, 3)):
+            print("moon output missing line %s phases" % name, file=sys.stderr)
+            return 1
+        i0 = (per[1] + per[2] + per[3]) / 3.0
+        mb_i0.append((abs(i0), name))
+    mb_i0_max, mb_i0_at = max(mb_i0, key=lambda kv: kv[0])
+    mb_i0_max_a = mb_i0_max * L.I_BASE_A
+
+    mb_vuf = {}
+    for name in odss_3phase_buses:
+        per = moon["buses"].get(name, {})
+        if not all(k in per for k in (1, 2, 3)):
+            print("moon output missing bus %s phases" % name, file=sys.stderr)
+            return 1
+        mb_vuf[name] = vuf_percent(per)
+    mb_vuf_max_bus = max(mb_vuf, key=lambda k: mb_vuf[k])
+    mb_vuf_max = mb_vuf[mb_vuf_max_bus]
+
+    # Trend comparison: complex voltage / current differences in pu, VUF diff in pp.
+    max_dv = max_di = 0.0
+    at_dv = at_di = ""
+    for name in bus_names:
+        for node, want in odss_buses[name].items():
+            got = moon["buses"].get(name, {}).get(node)
+            if got is None or not _finite_complex(got):
+                print("moon output missing/nonfinite bus %s node %d" % (name, node), file=sys.stderr)
+                return 1
+            d = abs(got - want)
+            if d > max_dv:
+                max_dv, at_dv = d, "%s.%d" % (name, node)
+    for line in data["lines"]:
+        name = line["name"]
+        for node, want in odss_lines[name].items():
+            got = moon["lines"].get(name, {}).get(node)
+            if got is None or not _finite_complex(got):
+                print("moon output missing/nonfinite line %s node %d" % (name, node), file=sys.stderr)
+                return 1
+            d = abs(got - want)
+            if d > max_di:
+                max_di, at_di = d, "%s.%d" % (name, node)
+    max_dvuf = 0.0
+    at_dvuf = ""
+    for name in odss_3phase_buses:
+        d = abs(mb_vuf[name] - odss_vuf[name])
+        if d > max_dvuf:
+            max_dvuf, at_dvuf = d, name
+
+    baseline = {
+        "environment": {
+            "opendssdirect": getattr(dss, "__version__", "unknown"),
+            "python": sys.version.split()[0],
+        },
+        "model": "cases/ieee123/IEEE123Master.dss (official three-wire full model)",
+        "loader": "scripts/ieee123_full_loader.py + scripts/gen_ieee123_full.py",
+        "counts": counts,
+        "partial": partial,
+        "opendss_reference": {
+            "converged": bool(dss.Solution.Converged()),
+            "iterations": int(dss.Solution.Iterations()),
+            "max_i0_abs_a": odss_i0_max_a,
+            "max_i0_at": odss_i0_at,
+            "i0_lines_compared": len(odss_i0_names),
+            "vuf_max_pct": odss_vuf_max,
+            "vuf_max_at": odss_vuf_max_bus,
+            "vuf_buses_compared": len(odss_3phase_buses),
+        },
+        "moonbit_baseline": {
+            "converged": True,
+            "iterations": int(moon["metrics"]["iterations"]),
+            "solver_max_dv_pu": moon["metrics"].get("max_dv"),
+            "max_i0_abs_a": mb_i0_max_a,
+            "max_i0_at": mb_i0_at,
+            "vuf_max_pct": mb_vuf_max,
+            "vuf_max_at": mb_vuf_max_bus,
+            "moonbit_counts_line": moon["counts"],
+            "moonbit_partial_line": moon["partial"],
+        },
+        "trend_comparison": {
+            "max_dv_pu": max_dv,
+            "max_dv_at": at_dv,
+            "max_di_pu": max_di,
+            "max_di_at": at_di,
+            "max_dvuf_pp": max_dvuf,
+            "max_dvuf_at": at_dvuf,
+            "within_0_5_percent": False,
+            "status_note": NOT_PASS_NOTE,
+        },
+    }
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    BASELINE_JSON.write_text(json.dumps(baseline, indent=1), encoding="utf-8")
+
+    print("official counts: " + json.dumps(counts, sort_keys=True))
+    print("partial: " + json.dumps(partial, sort_keys=True))
+    print("[moonbit baseline] iterations=%d solver max |dV|=%.3e pu max |I0|=%.6f A @ %s VUF max=%.6f %% @ %s" % (
+        baseline["moonbit_baseline"]["iterations"],
+        baseline["moonbit_baseline"]["solver_max_dv_pu"] or 0.0,
+        mb_i0_max_a, mb_i0_at, mb_vuf_max, mb_vuf_max_bus,
+    ))
+    print("[opendss reference] iterations=%d max |I0|=%.6f A @ %s VUF max=%.6f %% @ %s" % (
+        baseline["opendss_reference"]["iterations"],
+        odss_i0_max_a, odss_i0_at, odss_vuf_max, odss_vuf_max_bus,
+    ))
+    print("[trend comparison] max |dV|=%.6e pu @ %s; max |dI|=%.6e pu @ %s; max |dVUF|=%.6e pp @ %s" % (
+        max_dv, at_dv, max_di, at_di, max_dvuf, at_dvuf,
+    ))
+    print("M1b stage 1 load + self-consistent solve OK; " + NOT_PASS_NOTE)
+    print("wrote " + str(BASELINE_JSON))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        print("unexpected error: " + type(exc).__name__ + ": " + str(exc), file=sys.stderr)
+        raise SystemExit(1)

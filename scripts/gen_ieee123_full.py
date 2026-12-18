@@ -1,0 +1,333 @@
+"""Generate dist/ieee123_full.mbt from the official IEEE 123 DSS model.
+
+The data comes from scripts/ieee123_full_loader.py (opendssdirect on
+cases/ieee123/IEEE123Master.dss); no numeric constants are typed by hand here.
+The official DSS files are never modified.
+
+This is M1b stage 1: the full 132-bus model is loaded and solved
+self-consistently.  Components whose physics is not yet in the kernel are
+explicitly reported as partial in the generated inventory (RegControl closed
+loop, Model=2/5 ZIP voltage dependence, delta-delta XFM1, source impedance).
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ieee123_full_loader as L  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+OUT = ROOT / "dist" / "ieee123_full.mbt"
+DUMP = L.OUTDIR / "opendss_elements.json"
+
+
+def f(v: float) -> str:
+    s = repr(float(v))
+    if "e" in s or "E" in s:
+        mant, exp = s.lower().split("e")
+        if "." not in mant:
+            mant += ".0"
+        return mant + "e" + str(int(exp))
+    if "." not in s:
+        s += ".0"
+    return s
+
+
+def cx(z: complex, zero: str = "zero") -> str:
+    if z == 0:
+        return zero
+    return "@model.cx(%s, %s)" % (f(z.real), f(z.imag))
+
+
+def phasor_expr(vals: list[complex], zero: str = "zero") -> str:
+    if all(z == 0 for z in vals):
+        return "Phasor::zero()"
+    return "phasor(%s, %s, %s)" % (
+        cx(vals[0], zero),
+        cx(vals[1], zero),
+        cx(vals[2], zero),
+    )
+
+
+def z3_expr(mat: list[list[complex]], zero: str = "zero") -> str:
+    return "z3_symmetric(%s, %s, %s, %s, %s, %s)" % (
+        cx(mat[0][0], zero),
+        cx(mat[1][1], zero),
+        cx(mat[2][2], zero),
+        cx(mat[0][1], zero),
+        cx(mat[0][2], zero),
+        cx(mat[1][2], zero),
+    )
+
+
+def y3_expr(mat: list[list[complex]], zero: str = "zero") -> str:
+    if all(z == 0 for row in mat for z in row):
+        return "y3_zero()"
+    return "y3_symmetric(%s, %s, %s, %s, %s, %s)" % (
+        cx(mat[0][0], zero),
+        cx(mat[1][1], zero),
+        cx(mat[2][2], zero),
+        cx(mat[0][1], zero),
+        cx(mat[0][2], zero),
+        cx(mat[1][2], zero),
+    )
+
+
+def embed_matrix(nodes: list[int], mat: list[list[complex]]) -> list[list[complex]]:
+    out = [[complex(0.0, 0.0) for _ in range(3)] for _ in range(3)]
+    for i, ni in enumerate(nodes):
+        for j, nj in enumerate(nodes):
+            out[ni - 1][nj - 1] = mat[i][j]
+    return out
+
+
+def switch_expr(active_nodes: list[int]) -> str:
+    open_phases = [p for p in range(3) if (p + 1) not in active_nodes]
+    if not open_phases:
+        return "Switch::closed()"
+    expr = "Switch::closed()"
+    for p in open_phases:
+        expr += ".open_phase(%d)" % p
+    return expr
+
+
+COUNT_FIELDS = [
+    "buses",
+    "line_elements",
+    "linecode_lines",
+    "switches",
+    "transformers",
+    "regulators",
+    "regcontrols",
+    "xfm1",
+    "loads",
+    "loads_wye",
+    "loads_delta",
+    "loads_model1",
+    "loads_model2",
+    "loads_model5",
+    "loads_three_phase",
+    "loads_single_phase",
+    "capacitors",
+    "regulator_branches",
+    "transformer_branches",
+    "network_edges",
+    "line_charging_edges",
+    "regulators_fixed_default_tap",
+    "regulators_dynamic",
+    "regcontrols_closed_loop",
+    "loads_model2_constant_power",
+    "loads_model5_constant_power",
+    "xfm1_delta_delta_modeled",
+    "source_series_impedance_modeled",
+]
+
+
+def main() -> int:
+    d = L.extract_all()
+    L.write_elements_json(d, DUMP)
+    print("wrote " + str(DUMP))
+
+    meta = d["meta"]
+    counts = meta["counts"]
+    partial = meta["partial"]
+    bus_names = [b["name"] for b in d["buses"]]
+    bus_index = {name: i for i, name in enumerate(bus_names)}
+    lines = d["lines"]
+    edges = d["edges"]
+    tx_banks = d["tx_banks"]
+    root_id = bus_index[meta["root_bus"]]
+
+    out: list[str] = []
+    out.append("// dist/ieee123_full.mbt — 官方 IEEE 123 全模型（M1b 阶段 1 载入 + 自洽求解基线）。")
+    out.append("//")
+    out.append("// **由 scripts/gen_ieee123_full.py 生成，不要手改。**")
+    out.append("// 数据源：cases/ieee123/IEEE123Master.dss（官方三线模型，132 母线 / 126 线路")
+    out.append("// 含 8 开关 / 8 台变压器（7 台调节器 + XFM1）/ 7 个 RegControl / 91 条负荷 / 4 组电容），")
+    out.append("// 由 scripts/ieee123_full_loader.py 通过 opendssdirect 逐元件读取，无手工抄数。")
+    out.append("// 口径：三线模型；不是四线制；M1b 阶段 1 只要求载入正确 + 自洽收敛 + 计数一致。")
+    out.append("// 部分接入（详见 docs/evidence/2026-12-18-ieee123-full-load/README.md）：")
+    out.append("//  - 调节器 7/7 作为 4 条合并变压器支路载入（默认档位 taps=[1,1] 固定，无 RegControl 闭环）；")
+    out.append("//  - RegControl 7/7 参数已读入清单，闭环动作 0/7；")
+    out.append("//  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条为恒功率，")
+    out.append("//    Model=2 17 条 + Model=5 15 条按额定 S 恒功率载入，电压敏感 ZIP 特性 0/32 未接入；")
+    out.append("//  - XFM1 1/1 载入为星形等值变压器支路（Δ-Δ 接线 / 零序阻断 0/1 未建模）；")
+    out.append("//  - 源串联阻抗（R1=0, X1=0.0001 Ω）未建模，根母线 150 取理想 1.0 p.u.；")
+    out.append("//  - 线路 CMatrix 3×3 相间充电已并入（126 条 line 元件，其中 118 条非零）。")
+    out.append("")
+
+    out.append("///|")
+    out.append("/// 官方 IEEE 123 全模型元件清单计数（由 OpenDSS 逐元件读取，缺一类即测试失败）。")
+    out.append("pub struct Ieee123FullCounts {")
+    for field in COUNT_FIELDS:
+        out.append("  %s : Int32" % field)
+    out.append("}")
+    out.append("")
+    for field in COUNT_FIELDS:
+        out.append("///|")
+        out.append("pub fn Ieee123FullCounts::%s(self : Ieee123FullCounts) -> Int32 {" % field)
+        out.append("  self.%s" % field)
+        out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("pub fn ieee123_full_counts() -> Ieee123FullCounts {")
+    out.append("  {")
+    vals = {
+        "buses": counts["buses"],
+        "line_elements": counts["line_elements"],
+        "linecode_lines": counts["linecode_lines"],
+        "switches": counts["switches"],
+        "transformers": counts["transformers"],
+        "regulators": counts["regulators"],
+        "regcontrols": counts["regcontrols"],
+        "xfm1": counts["xfm1"],
+        "loads": counts["loads"],
+        "loads_wye": counts["loads_wye"],
+        "loads_delta": counts["loads_delta"],
+        "loads_model1": counts["loads_model1"],
+        "loads_model2": counts["loads_model2"],
+        "loads_model5": counts["loads_model5"],
+        "loads_three_phase": counts["loads_three_phase"],
+        "loads_single_phase": counts["loads_single_phase"],
+        "capacitors": counts["capacitors"],
+        "regulator_branches": counts["regulator_branches"],
+        "transformer_branches": counts["transformer_branches"],
+        "network_edges": counts["network_edges"],
+        "line_charging_edges": counts["line_charging_edges"],
+        "regulators_fixed_default_tap": partial["regulators_fixed_default_tap"],
+        "regulators_dynamic": partial["regulators_dynamic"],
+        "regcontrols_closed_loop": partial["regcontrols_closed_loop"],
+        "loads_model2_constant_power": partial["loads_model2_loaded_as_constant_power"],
+        "loads_model5_constant_power": partial["loads_model5_loaded_as_constant_power"],
+        "xfm1_delta_delta_modeled": partial["xfm1_delta_delta_modelled"],
+        "source_series_impedance_modeled": partial["source_series_impedance_modelled"],
+    }
+    for field in COUNT_FIELDS:
+        out.append("    %s: %d," % (field, vals[field]))
+    out.append("  }")
+    out.append("}")
+    out.append("")
+
+    out.append("///|")
+    out.append("/// 132 个官方母线名，与节点表下标一致。")
+    out.append("pub fn ieee123_full_bus_names() -> Array[String] {")
+    out.append("  [")
+    for name in bus_names:
+        out.append('    "%s",' % name)
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 126 条官方 line 元件名（含 8 个开关 sw1..sw8），与支路表前 126 条一致。")
+    out.append("pub fn ieee123_full_line_names() -> Array[String] {")
+    out.append("  [")
+    for line in lines:
+        out.append('    "%s",' % line["name"])
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 每条 line 的电流方向符号：+1 表示生成网支路方向与 OpenDSS Bus1->Bus2 一致，-1 相反。")
+    out.append("pub fn ieee123_full_line_sign() -> Array[Int32] {")
+    out.append("  [")
+    sign_vals = [e["sign"] for e in edges if e["kind"] == "line"]
+    out.append("    " + ", ".join(str(v) for v in sign_vals) + ",")
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+
+    # Base network builder.
+    out.append("///|")
+    out.append("fn ieee123_full_base_net() -> DistNet {")
+    out.append("  let zero = @model.cx(0.0, 0.0)")
+    out.append("  let nodes = [")
+    for i, name in enumerate(bus_names):
+        s = phasor_expr(d["node_s"][name])
+        sh = phasor_expr(d["node_shunt"][name])
+        dl = phasor_expr(d["node_delta"][name])
+        out.append(
+            "    DistNode::make_with_shunt_delta(%d, %s, %s, %s), // %s"
+            % (i, s, sh, dl, name)
+        )
+    out.append("  ]")
+    # Transformer setup expressions.
+    for j, b in enumerate(tx_banks):
+        mat = [[complex(0.0, 0.0) for _ in range(3)] for _ in range(3)]
+        for p in range(3):
+            mat[p][p] = b["phase_z"][p]
+        active = b["active_phases"]
+        k_vals = b["phase_k"]
+        scalar_ratio = k_vals[active[0] - 1] if active else 1.0
+        out.append("  // %s %s -> %s active=%s taps=%s" % (
+            b["kind"], b["from_bus"], b["to_bus"], active, b["taps"]))
+        out.append("  let tx_%d = match TxSpec::new(%s, %s) {" % (
+            j, f(scalar_ratio), z3_expr(mat)))
+        out.append(
+            "    Ok(t) => t.with_phase_ratios(phasor(@model.cx(%s, 0.0), @model.cx(%s, 0.0), @model.cx(%s, 0.0)))"
+            % (f(k_vals[0]), f(k_vals[1]), f(k_vals[2]))
+        )
+        out.append("    Err(_) => TxSpec::disabled()")
+        out.append("  }")
+    out.append("  let edges = [")
+    for ei, e in enumerate(edges):
+        if e["kind"] == "line":
+            line = lines[e["index"]]
+            mat = embed_matrix(line["nodes"], line["z_pu"])
+            sw = switch_expr(line["nodes"])
+            if sw == "Switch::closed()":
+                expr = "DistEdge::make(%d, %d, %s)" % (
+                    bus_index[e["from_bus"]], bus_index[e["to_bus"]], z3_expr(mat))
+            else:
+                expr = "DistEdge::make(%d, %d, %s).with_switch(%s)" % (
+                    bus_index[e["from_bus"]], bus_index[e["to_bus"]], z3_expr(mat), sw)
+            out.append("    %s, // %s" % (expr, line["name"]))
+        else:
+            j = e["index"]
+            b = tx_banks[j]
+            sw = switch_expr(b["active_phases"])
+            expr = "DistEdge::make_tx(%d, %d, tx_%d)" % (
+                bus_index[e["from_bus"]], bus_index[e["to_bus"]], j)
+            if sw != "Switch::closed()":
+                expr += ".with_switch(%s)" % sw
+            out.append("    %s, // %s" % (expr, b["kind"]))
+    out.append("  ]")
+    out.append(
+        "  DistNet::make(nodes, edges, %d, Phasor::balanced(1.0, 0.0))" % root_id
+    )
+    out.append("}")
+    out.append("")
+
+    # Edge charging matrices.
+    out.append("///|")
+    out.append("/// 逐支路 3×3 线路相间充电导纳（与 edges 同序；变压器支路为零）。")
+    out.append("fn ieee123_full_edge_charging() -> Array[Y3] {")
+    out.append("  let zero = @model.cx(0.0, 0.0)")
+    out.append("  [")
+    for ei, e in enumerate(edges):
+        if e["kind"] == "line":
+            line = lines[e["index"]]
+            mat = embed_matrix(line["nodes"], line["y_c_pu"])
+            out.append("    %s, // %s" % (y3_expr(mat), line["name"]))
+        else:
+            out.append("    y3_zero(), // %s" % e["name"])
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 官方 IEEE 123 全模型（三线，132 母线 / 131 支路）：线路充电 CMatrix 3×3 已并入，")
+    out.append("/// 所有 91 条负荷按额定 S 恒功率载入（Model=2/5 的电压特性未接入，见文件头）。")
+    out.append("pub fn case_ieee123_full() -> DistNet {")
+    out.append("  let base = ieee123_full_base_net()")
+    out.append("  with_line_charging_matrix(base, ieee123_full_edge_charging()).unwrap()")
+    out.append("}")
+    out.append("")
+
+    OUT.write_text("\n".join(out), encoding="utf-8")
+    print(f"wrote {OUT}: {len(out)} lines")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
