@@ -2,6 +2,21 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.6] - 2026-12-18
+
+### 新增（Y3 JSON 往返 + 单负荷不平衡子集 cmatrix ON/OFF 双跑）
+
+- `dist/network_io.mbt`：`dist_net_to_json` 在母线 `y_shunt_matrix` 非零时写可选键 `shunt_matrix`（对称 3×3，六元素 `aa/bb/cc/ab/ac/bc` 各为 `{g,b}`），缺键读入为 `y3_zero()`，旧 JSON 继续可读且行为不变；`parse_y3_admittance` 严格拒绝未知矩阵键/元素键、非 `{g,b}`、非有限数；读入保留原有 `shunt` / `load_delta` 字段。矩阵为零（旧算例、无充电变体）不写键，旧档输出形状不变。
+- 回归单测 `dist/network_io_test.mbt` 新增 2 条：含互导纳非零（`ab = -0.0005j` 等）的 3×3 矩阵导出→读回六元素逐项相等（`1e-15`）、逐相 `shunt`/负荷保持、求解电压差 ≤ `1e-9 p.u.`、再导出语义一致、`l115` 生成矩阵往返保真、无充电变体不写键；旧 JSON（无 `shunt_matrix`）读入零矩阵并求解、四种非法矩阵被拒。四后端测试 255 → **257**。
+- `scripts/check_ieee123_imbalance.py`（单负荷不平衡子集 `S66c`，18 母线 / 17 支路）改为 OpenDSS 与本库各跑 cmatrix ON/OFF 一次、同模式配对逐项比对（tol `1e-3` 未改），写 `docs/evidence/2026-12-18-ieee123-cmatrix-io/imbalance.json` 与 `README.md`；ON dump 仍写 `2026-12-16-ieee123-imbalance/{opendss,moonbit}.json`。
+- 实测（tol `1e-3` 未改，ON/OFF 两组均 PASS）：
+  - cmatrix ON：max `|dV|` `1.455e-06 p.u.` @150.3、max `|dI|` `1.013e-05 p.u.` @l64.3、max `|dI0|` `6.113e-07 p.u.` @l115、max `|dVUF|` `4.853e-05 pp` @150；最大 VUF OpenDSS `0.326454 % @66` / MoonBit `0.326429 % @66`（MoonBit 7 次迭代）。
+  - cmatrix OFF：`1.456e-06` @150.3 / `1.826e-06` @l63.3 / `6.088e-07` @l64 / `4.853e-05` @150；最大 VUF OpenDSS `0.326513 %` / MoonBit `0.326487 %` @66。
+  - 接入前 legacy（OpenDSS ON vs 无充电）：`1.174e-05` @66.1 / `8.161e-05` @l115.2 / `6.918e-07` @l65 / `4.853e-05` @150。
+  - ON−OFF 作用量两侧一致：OpenDSS `|dV| 1.194e-05` / `|dI| 8.161e-05 p.u.` / `|dVUF| 5.845e-05 pp`；MoonBit `1.193e-05` / `8.161e-05` / `5.845e-05`。接入后 max `|dV|` 与 max `|dI|` 均降约 8.1 倍；VUF 仍 `<0.5%`，不改变 M1b/0.5% 选择口径。
+- 文档同步：`docs/VERIFICATION.md`（§3.1.6、新增 §3.1.9、§5、§6，测试 257/257）、`docs/SCOPE.md`、`docs/ROADMAP.md`、`README.md`、`README_EN.md`、`DELIVERY.md`、`docs/evidence/2026-12-18-ieee123-cmatrix-io/README.md`；安装锚点 0.6.6，`moon.mod` 0.6.6。
+- 回归（2026-12-18）：17 个 `check_*.py` 全部 exit 0（容差、既有 `KNOWN-DIFFERENCE`、官方 DSS 均未改）；四后端测试 native / js / wasm / wasm-gc 各 257/257；`check-release.ps1` 通过。
+
 ## [0.6.5] - 2026-12-17
 
 ### 新增（IEEE 123 线路相间充电电容 CMatrix 3×3 接入求解器）

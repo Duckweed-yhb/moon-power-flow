@@ -23,6 +23,11 @@ pub fn dist_net_to_json(net : DistNet) -> String {
     if phasor_is_nonzero(node.shunt_admittance()) {
       obj["shunt"] = phasor_admittance_to_json(node.shunt_admittance())
     }
+    if !node.shunt_admittance_matrix().is_zero() {
+      obj["shunt_matrix"] = y3_admittance_to_json(
+        node.shunt_admittance_matrix(),
+      )
+    }
     if phasor_is_nonzero(node.delta_branch_power()) {
       obj["load_delta"] = phasor_power_to_json(node.delta_branch_power())
     }
@@ -203,6 +208,19 @@ pub fn solve_validated(
 fn phasor_is_nonzero(v : Phasor) -> Bool {
   let nz = fn(z : @model.Cx) -> Bool { z.re() != 0.0 || z.im() != 0.0 }
   nz(v.a()) || nz(v.b()) || nz(v.c())
+}
+
+///|
+/// 3x3 并联导纳矩阵导出：六个对称元素各用 g/b（S = G + jB）表示。
+fn y3_admittance_to_json(y : Y3) -> @json.Json {
+  let o : Map[String, @json.Json] = Map([])
+  o["aa"] = complex_admittance_to_json(y.aa())
+  o["bb"] = complex_admittance_to_json(y.bb())
+  o["cc"] = complex_admittance_to_json(y.cc())
+  o["ab"] = complex_admittance_to_json(y.ab())
+  o["ac"] = complex_admittance_to_json(y.ac())
+  o["bc"] = complex_admittance_to_json(y.bc())
+  @json.Json::object(o)
 }
 
 ///|
@@ -436,7 +454,17 @@ fn parse_nodes(j : @json.Json?) -> Result[Array[DistNode], String] {
           Err(e) => return Err(e)
         }
     }
-    nodes.push(DistNode::make_with_shunt_delta(id, load, shunt, delta))
+    let matrix = match o.get("shunt_matrix") {
+      None => y3_zero()
+      Some(_) =>
+        match
+          parse_y3_admittance(o.get("shunt_matrix"), label + ".shunt_matrix") {
+          Ok(y) => y
+          Err(e) => return Err(e)
+        }
+    }
+    let node = DistNode::make_with_shunt_delta(id, load, shunt, delta)
+    nodes.push(node.with_shunt_matrix(shunt, matrix))
   }
   Ok(nodes)
 }
@@ -550,6 +578,51 @@ fn parse_complex_admittance(
       Ok(@model.cx(g, b))
     }
   }
+}
+
+///|
+/// 3x3 并联导纳矩阵解析：六个对称元素各为 {g, b}，缺元素按 0；
+/// 出现 aa/bb/cc/ab/ac/bc 以外的键直接报错。
+fn parse_y3_admittance(j : @json.Json?, label : String) -> Result[Y3, String] {
+  let o = match require_object(j, label) {
+    Ok(o) => o
+    Err(e) => return Err(e)
+  }
+  for k in o.keys() {
+    if !(k == "aa" ||
+      k == "bb" ||
+      k == "cc" ||
+      k == "ab" ||
+      k == "ac" ||
+      k == "bc") {
+      return Err(label + ": unknown matrix key (expected aa/bb/cc/ab/ac/bc)")
+    }
+  }
+  let aa = match parse_complex_admittance(o.get("aa"), label + ".aa") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let bb = match parse_complex_admittance(o.get("bb"), label + ".bb") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let cc = match parse_complex_admittance(o.get("cc"), label + ".cc") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let ab = match parse_complex_admittance(o.get("ab"), label + ".ab") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let ac = match parse_complex_admittance(o.get("ac"), label + ".ac") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  let bc = match parse_complex_admittance(o.get("bc"), label + ".bc") {
+    Ok(z) => z
+    Err(e) => return Err(e)
+  }
+  Ok(y3_symmetric(aa, bb, cc, ab, ac, bc))
 }
 
 ///|

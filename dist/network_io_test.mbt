@@ -446,3 +446,174 @@ test "result json exports metrics with small power balance residual" {
     _ => fail("injection metric missing")
   }
 }
+
+///|
+fn admittance(g : Double, b : Double) -> @json.Json {
+  @json.Json::object(
+    jmap([("g", @json.Json::number(g)), ("b", @json.Json::number(b))]),
+  )
+}
+
+///|
+/// 3x3 相间并联导纳矩阵（含互导纳非零项）经 JSON 写出→读回逐项相等，
+/// 再次导出语义一致、求解电压不变；无充电变体不写 `shunt_matrix` 键。
+test "json round trip preserves 3x3 shunt admittance matrix with mutual terms" {
+  let z = @model.cx(0.01, 0.02)
+  let z3 = @dist.z3_diag(z, z, z)
+  let y_diag = @dist.phasor(
+    @model.cx(0.001, 0.004),
+    @model.cx(0.0, 0.0),
+    @model.cx(0.0, 0.0),
+  )
+  let load = @dist.phasor(
+    @model.cx(0.05, 0.01),
+    @model.cx(0.04, 0.02),
+    @model.cx(0.03, 0.005),
+  )
+  let ymat = @dist.y3_symmetric(
+    @model.cx(0.0, 0.002),
+    @model.cx(0.0, 0.003),
+    @model.cx(0.0, 0.004),
+    @model.cx(0.0, -0.0005),
+    @model.cx(0.0, 0.0002),
+    @model.cx(0.0, 0.0007),
+  )
+  let net = @dist.DistNet::make(
+    [
+      @dist.DistNode::make(1, @dist.Phasor::zero()),
+      @dist.DistNode::make_with_shunt_matrix(2, load, y_diag, ymat),
+    ],
+    [@dist.DistEdge::make(1, 2, z3)],
+    1,
+    @dist.Phasor::balanced(1.0, 0.0),
+  )
+  let json1 = @dist.dist_net_to_json(net)
+  assert_true(json1.contains("\"shunt_matrix\""))
+  let re = match @dist.dist_net_from_json(json1) {
+    Ok(n) => n
+    Err(e) => fail("network with shunt_matrix must parse: " + e)
+  }
+  // 根节点没有矩阵：读回为零矩阵，且旧字段（shunt 相量、load_delta）不受影响。
+  assert_true(re.node_at(0).shunt_admittance_matrix().is_zero())
+  let m = re.node_at(1).shunt_admittance_matrix()
+  let check = fn(
+    tag : String,
+    want : @model.Cx,
+    got : @model.Cx,
+  ) -> Unit raise {
+    if @model.cx_abs(@model.cx_sub(want, got)) > 1.0e-15 {
+      fail(tag + ": matrix entry changed across JSON round trip")
+    }
+  }
+  check("aa", ymat.aa(), m.aa())
+  check("bb", ymat.bb(), m.bb())
+  check("cc", ymat.cc(), m.cc())
+  check("ab", ymat.ab(), m.ab())
+  check("ac", ymat.ac(), m.ac())
+  check("bc", ymat.bc(), m.bc())
+  // 互导纳项确实非零（不是只往返了对角线）。
+  assert_true(@model.cx_abs(m.ab()) > 1.0e-7)
+  assert_true(m.ab().im() < 0.0)
+  // 逐相 shunt 与负荷也保持不变。
+  let yd = re.node_at(1).shunt_admittance()
+  assert_true(@model.cx_abs(@model.cx_sub(yd.a(), y_diag.a())) <= 1.0e-15)
+  let s = re.node_at(1).s()
+  assert_true(@model.cx_abs(@model.cx_sub(s.a(), load.a())) <= 1.0e-15)
+  // 求解结果一致，再次导出语义一致。
+  let r1 = solve_or_fail(net)
+  let r2 = solve_or_fail(re)
+  assert_true(voltage_max_diff(r1.voltages(), r2.voltages()) <= 1.0e-9)
+  let json2 = @dist.dist_net_to_json(re)
+  let doc1 = @json.parse(json1) catch { e => fail(e.to_string()) }
+  let doc2 = @json.parse(json2) catch { e => fail(e.to_string()) }
+  assert_true(json_doc_close(doc1, doc2, 1.0e-12))
+
+  // 生成算例的 l115 充电矩阵（含互容负虚部）同样往返保真。
+  let subset = @dist.case_ieee123_subset()
+  let subset_re = match
+    @dist.dist_net_from_json(@dist.dist_net_to_json(subset)) {
+    Ok(n) => n
+    Err(e) => fail("ieee123 subset json must parse: " + e)
+  }
+  let ms = subset.node_at(2).shunt_admittance_matrix()
+  let mr = subset_re.node_at(2).shunt_admittance_matrix()
+  for
+    pair in [
+      ("subset.aa", ms.aa(), mr.aa()),
+      ("subset.bb", ms.bb(), mr.bb()),
+      ("subset.cc", ms.cc(), mr.cc()),
+      ("subset.ab", ms.ab(), mr.ab()),
+      ("subset.ac", ms.ac(), mr.ac()),
+      ("subset.bc", ms.bc(), mr.bc()),
+    ] {
+    assert_true(@model.cx_abs(@model.cx_sub(pair.1, pair.2)) <= 1.0e-15)
+  }
+  // 无充电变体的矩阵为零：导出时不写 `shunt_matrix` 键，旧档形状不变。
+  let plain_json = @dist.dist_net_to_json(
+    @dist.case_ieee123_subset_no_charging(),
+  )
+  assert_true(!plain_json.contains("\"shunt_matrix\""))
+}
+
+///|
+/// 旧 JSON（没有 `shunt_matrix` 键）继续可读且缺省零矩阵、行为不变；
+/// 非法矩阵（未知键 / 非数字 / 非有限值）走 Err。
+test "legacy json without shunt_matrix reads zero matrix and bad matrix is rejected" {
+  let zero_load = balanced_load(
+    power(0.0, 0.0),
+    power(0.0, 0.0),
+    power(0.0, 0.0),
+  )
+  let load2 = balanced_load(
+    power(0.05, 0.01),
+    power(0.05, 0.01),
+    power(0.05, 0.01),
+  )
+  let legacy = assemble(
+    [node_json(1, zero_load), node_json(2, load2)],
+    [edge_json(1, 2, diagonal_z(0.01, 0.02))],
+    1,
+    None,
+  )
+  let net = match @dist.dist_net_from_json(legacy) {
+    Ok(n) => n
+    Err(e) => fail("legacy json must parse: " + e)
+  }
+  assert_true(net.node_at(0).shunt_admittance_matrix().is_zero())
+  assert_true(net.node_at(1).shunt_admittance_matrix().is_zero())
+  let r = solve_or_fail(net)
+  assert_true(r.iter() > 0)
+  assert_true(r.max_dv() <= 1.0e-9)
+
+  // 非法的 shunt_matrix：未知键、缺 g/b 的相量、非有限数都必须拒绝。
+  let bad_key = @json.Json::object(
+    jmap([("aa", admittance(0.0, 0.001)), ("zz", admittance(0.0, 0.0))]),
+  )
+  let bad_shape = @json.Json::object(jmap([("a", admittance(0.0, 0.001))]))
+  let bad_number = @json.Json::object(jmap([("aa", impedance(0.0, 1.0))]))
+  let inf_matrix = @json.Json::object(jmap([("ab", admittance(1.0e400, 0.0))]))
+  for
+    pair in [
+      ("unknown matrix key", bad_key),
+      ("wrong element key", bad_shape),
+      ("non g/b subkey", bad_number),
+      ("non-finite matrix entry", inf_matrix),
+    ] {
+    let node_bad = @json.Json::object(
+      jmap([
+        ("id", @json.Json::number(2.0)),
+        ("load", load2),
+        ("shunt_matrix", pair.1),
+      ]),
+    )
+    expect_reject(
+      assemble(
+        [node_json(1, zero_load), node_bad],
+        [edge_json(1, 2, diagonal_z(0.01, 0.02))],
+        1,
+        None,
+      ),
+      pair.0,
+    )
+  }
+}

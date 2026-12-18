@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-17（`0.6.5`；M1 进度拆 M1a / M1b；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-18（`0.6.6`；M1 进度拆 M1a / M1b；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -48,7 +48,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 | 5 | 变压器变比 / 相移 / 跨电压基准（`ZoneBase`、`TxNameplate`、逐绕组 %R 求和） | `dist/txbase.mbt`、`dist/txshift.mbt`、`dist/model.mbt` | `dist/txbase_test.mbt`、`dist/txshift_test.mbt`、`dist/tx_test.mbt` | E1：xfm1 两组 35 相 `4.734e-5` / `3.395e-5 p.u.`，逐绕组不等变体 `4.745e-5 p.u.`，634 物理读数 `6.719e-6` / `4.714e-6` / `6.802e-6 kV`（`check_ieee13_xfm1_opendss.py`，§3.1.2、§3.1.3） |
 | 6 | 固定档位调压器支路（星形 / 三角两组剖面） | `dist/cases.mbt`、`dist/model.mbt` | `dist/regulator_test.mbt` | E1：32 相模长 `4.050e-5` / `3.046e-5 p.u.`，相角 `7.930e-4°` / `6.320e-4°`（`check_ieee13_reg_opendss.py`，§3.1） |
 | 7 | 调压器 LDC 控制律（PT/CT 折算、R+jX 补偿、分相独立闭环、控制拍延时 / 最小间隔 / 双向） | `dist/ldc.mbt`、`dist/ldc_loop.mbt` | `dist/ldc_test.mbt`、`dist/ldc_loop_test.mbt` | E2：真实 IEEE 13 剖面停位 a=+8/b=+5/c=+7、9 次求解；加延时 2 拍 / 间隔 2 拍停位不变、求解 9 → 25（`examples/ieee13_ldc_demo`，§3.5）。第五组 OpenDSS RegControl 对照为 `KNOWN-DIFFERENCE`（+9/+6/+9，最大差 2 档 / `1.239e-2 p.u.`），**不作通过性证据**（§3.6） |
-| 8 | 网络模型与结果 JSON/CSV 编解码（含 `y_shunt` / `s_delta` / 逐相变比 / provenance） | `dist/network_io.mbt`、`dist/network_csv.mbt`、`dist/result_csv.mbt`、`dist/provenance.mbt` | `dist/network_io_test.mbt`、`dist/network_csv_test.mbt`、`dist/result_csv_test.mbt`、`dist/provenance_test.mbt` | E2 + E3：xfm1 剖面 JSON 往返偏差由 `5.4e-3 ~ 1.5e-2 p.u.` 修到 `4.4e-16 p.u.`；CSV 往返逐字段相等（`==`），结果 CSV 与 JSON 在 1e-12 容差内一致（§6.1） |
+| 8 | 网络模型与结果 JSON/CSV 编解码（含 `y_shunt` / `shunt_matrix`（0.6.6 起）/ `s_delta` / 逐相变比 / provenance） | `dist/network_io.mbt`、`dist/network_csv.mbt`、`dist/result_csv.mbt`、`dist/provenance.mbt` | `dist/network_io_test.mbt`、`dist/network_csv_test.mbt`、`dist/result_csv_test.mbt`、`dist/provenance_test.mbt` | E2 + E3：xfm1 剖面 JSON 往返偏差由 `5.4e-3 ~ 1.5e-2 p.u.` 修到 `4.4e-16 p.u.`；CSV 往返逐字段相等（`==`），结果 CSV 与 JSON 在 1e-12 容差内一致（§6.1）；0.6.6 相间充电矩阵 `shunt_matrix` 非零才写、缺键零矩阵、含互导纳往返逐项相等（`1e-15`） |
 | 9 | 对称分量 / VUF / 越限与风险汇总指标 | `dist/unbalance.mbt`、`dist/limits.mbt` | `dist/unbalance_test.mbt`、`dist/limits_test.mbt` | E3：解析定义与手算期望写死在测试里（纯计算，§2 例外条款） |
 | 10 | 批量负荷曲线 / 节点级快照 / 风险摘要 | `dist/profile.mbt` | `dist/profile_test.mbt` | E3：步进结果、越限时长换算与 CSV 表头在测试内固定期望 |
 | 11 | 逐支路逐相 N-1 开相筛查 | `dist/contingency.mbt` | `dist/contingency_test.mbt`、`dist/contingency_failure_test.mbt` | E3：测试构造成功 / 未收敛 / 拒绝 / 失电四类场景并断言分级与排序（规格即定义） |
@@ -89,7 +89,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 每条给出：缺什么模块、卡在哪、验收判据、本轮为什么不做。
 
 **M1 IEEE 123（四线制中性线 + 零序通路）**
-- 进度（2026-12-17）：**M1a 已拿到 E1（① + ②③ 平衡子集 + 多负荷不平衡子集；单负荷不平衡子集保留为对照算例），M1b 未做；M1 仍为「后续里程碑」**（状态不升级，不进 §3）。2026-12-17 只读 cmatrix 独立对照（126 条线路 R/X/C 3×3）复核：`dist/` 26 条 / 246 元素修复后最大差 `4.992e-13 p.u.`，唯一真实 bug 为平衡子集生成器 `sw1` 放大 1000 倍（0.6.4 已修并加单测，max |dV| `7.795e-06 → 7.910e-07 p.u.`）；0.5% 缺口归因（OpenDSS 敏感度估算，非实测）主因是全模型其余 82 条负荷 + 拓扑（约 94%），见 `docs/evidence/2026-12-17-ieee123-cmatrix/`。2026-12-17 线路相间充电 CMatrix 3×3 已接入求解器与生成器（`Y3` / `with_line_charging_matrix` / `sweep` 回代 `I_shunt = Y_diag·V + Y3·V`；基准 `Z_base = 3.46112 Ω`，`y_pu = j·2π·60·C·Length·1e-9·Z_base`，pi 两端各半），平衡子集与多负荷子集 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改，见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`）；M1b 全模型仍未做，M1 仍为后续里程碑，不写成部分支持/已完成。
+- 进度（2026-12-18）：**M1a 已拿到 E1（① + ②③ 平衡子集 + 多负荷不平衡子集；单负荷不平衡子集保留为对照算例），M1b 未做；M1 仍为「后续里程碑」**（状态不升级，不进 §3）。2026-12-17 只读 cmatrix 独立对照（126 条线路 R/X/C 3×3）复核：`dist/` 26 条 / 246 元素修复后最大差 `4.992e-13 p.u.`，唯一真实 bug 为平衡子集生成器 `sw1` 放大 1000 倍（0.6.4 已修并加单测，max |dV| `7.795e-06 → 7.910e-07 p.u.`）；0.5% 缺口归因（OpenDSS 敏感度估算，非实测）主因是全模型其余 82 条负荷 + 拓扑（约 94%），见 `docs/evidence/2026-12-17-ieee123-cmatrix/`。2026-12-17 线路相间充电 CMatrix 3×3 已接入求解器与生成器（`Y3` / `with_line_charging_matrix` / `sweep` 回代 `I_shunt = Y_diag·V + Y3·V`；基准 `Z_base = 3.46112 Ω`，`y_pu = j·2π·60·C·Length·1e-9·Z_base`，pi 两端各半），平衡子集与多负荷子集 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改，见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`）；2026-12-18（0.6.6）补齐两个尾巴：`Y3`/`shunt_matrix` 纳入 `dist/network_io.mbt` JSON 往返（非零才写、旧档缺键零矩阵可读，255 → 257 测试中的 2 条新单测），单负荷不平衡子集补齐 cmatrix ON/OFF 双跑（ON 1.455e-06 / 1.013e-05 / 6.113e-07 p.u. / VUF 4.853e-05 pp；OFF 1.456e-06 / 1.826e-06 / 6.088e-07 / 4.853e-05；接入前 1.174e-05 / 8.161e-05 / 6.918e-07 / 4.853e-05，max |dV| 与 max |dI| 降约 8.1×，见 `docs/evidence/2026-12-18-ieee123-cmatrix-io/`），三组官方节点子集口径一致（tol 1e-3 未改）；M1b 全模型仍未做，M1 仍为后续里程碑，不写成部分支持/已完成。
   - 第 1 段（2026-12-16）已交付：`dist/neutral.mbt` 增 `Z4`/`Quad`/`FwNet`，
     `dist/sweep.mbt` 增 `sweep4`（(3+1) 回代，中性点为独立未知量），新增 `dist/sequence.mbt`
     （序分量逆变换、零序电流、`Grounding` 与 `Z0 = Zs + 2Zm + 3(Znn+Zg)`）；两条内部验收
@@ -111,19 +111,19 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
     132 母线 / 126 线路 / 3 迭代、`max |I0| = 56.388417 A @ l115`、`VUF max = 1.143379 % @ 300`）
     与逐项数字见 `docs/evidence/2026-12-16-ieee123-baseline/`；2026-12-17 线路矩阵 cmatrix
     独立对照与 0.5% 缺口归因（估算）见 `docs/evidence/2026-12-17-ieee123-cmatrix/`；0.6.5
-    相间充电 CMatrix 3×3 接入求解器与生成器（ON/OFF 四组 PASS，tol `1e-3` 未改）见
-    `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。
+    相间充电 CMatrix 3×3 接入求解器与生成器（平衡 + 多负荷 ON/OFF 四组 PASS，tol `1e-3` 未改）见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`；0.6.6 把 `Y3` 纳入 `network_io` JSON 往返并补齐单负荷子集 ON/OFF（三组子集口径一致），见 `docs/evidence/2026-12-18-ieee123-cmatrix-io/`。
+    
   - 验收 ②③ 第二组（2026-12-16，E1，官方不平衡子集）：同一份官方三线模型只保留 18 个
     官方母线 / 17 条官方支路（`reg1a` + 16 条三相线路 / 开关）与一个官方单相 spot load
     `S66c`（75 kW + j35 kvar，Wye，Model=1，phase 3，母线 66），其余两侧禁用；两侧对照
     max \|dV\| `1.455e-06 p.u.` @150.3、max \|dI\| `1.013e-05 p.u.` @l64.3、
     max \|dI0\| `6.113e-07 p.u.` @l115、max \|dVUF\| `4.853e-05` 百分点 @150（容差 `1e-3`
-    未变，默认充电开启）；OpenDSS / MoonBit 最大 `VUF` `0.326454 %` / `0.326429 %` @66（差 `2.573e-05`
+    未变，cmatrix ON；0.6.6 补齐 ON/OFF 双跑，OFF 为 `1.456e-06` / `1.826e-06` / `6.088e-07` / `4.853e-05`，接入前 0.6.4 无充电为 `1.174e-05` / `8.161e-05` / `6.918e-07` / `4.853e-05`）；OpenDSS / MoonBit 最大 `VUF` `0.326454 %` / `0.326429 %` @66（OFF `0.326513 %` / `0.326487 %`；差 `2.573e-05`
     百分点），16 条线路 `I0` 两侧均 `0.016794`–`0.016795 p.u.` @ `94.608`–`94.609°`；
     `check_ieee123_imbalance.py` exit 0 PASS。**`VUF` 未达 ≥0.5 % 目标**（单个官方单相
     spot load 最大 75 kW 只能到 0.326 %，是平衡子集 `0.014733 %` 的约 22 倍；未换子集
     凑大，选型规则与原因见证据 README）。仍是官方三线模型 + 官方节点子集，**不是全模型、
-    不是四线制**；证据见 `docs/evidence/2026-12-16-ieee123-imbalance/`。单负荷子集保留为对照算例，不改。
+    不是四线制**；证据见 `docs/evidence/2026-12-16-ieee123-imbalance/` 与 `docs/evidence/2026-12-18-ieee123-cmatrix-io/`。单负荷子集保留为对照算例，不改。
   - 验收 ②③ 第三组（2026-12-16，E1，官方多负荷不平衡子集）：按同一选型规则（Wye / Model=1 /
     三相母线 / 上游全为三相支路 / 不按 VUF 筛），在同相位 phase 1 全部 9 个合格官方单相
     spot load（`S1a, S7a, S42a, S49a, S51a, S52a, S53a, S60a, S63a`，275 kW）上取上游链并集：
@@ -158,7 +158,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   `examples/ieee123_imbalance_demo`、`examples/ieee123_imbalance_multi_demo`），
   **全模型剖面 M1b 未做**。0.6.5 另已接入线路相间充电 CMatrix 3×3（`Y3` /
   `with_line_charging_matrix` / `dist/sweep.mbt`；`dist/charging_matrix_test.mbt` 5 条回归），
-  在两组官方节点子集上 OpenDSS/本库 cmatrix ON/OFF 四组 PASS；这只是已接入的一个模型
+  在平衡与多负荷两组官方节点子集上 OpenDSS/本库 cmatrix ON/OFF 四组 PASS；0.6.6 又把 `Y3` 纳入 `dist/network_io.mbt` JSON 往返（`shunt_matrix` 非零才写、缺键零矩阵）并补齐单负荷子集 cmatrix ON/OFF 双跑（三组子集口径一致）；这只是已接入的一个模型
   能力，**M1b 全模型仍未做，不因此写成部分支持或已完成**。
 - 卡在哪：官方 `IEEE123Master.dss` 是三线模型（`nphases=3`，无中性导体），只能用于 ②③；
   四线制的 ① 参考必须另建显式算例（已建）。M1a 用「官方节点子集」（平衡 + 不平衡）把
@@ -177,7 +177,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   （9 条 phase-1 负荷）三组，仍是官方节点子集，全模型（M1b）未做。2026-12-17 再补：
   线路相间充电 CMatrix 3×3 已接入求解器与生成器，并在平衡 / 多负荷不平衡子集上
   OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改）；仍只是官方节点子集，
-  全模型（M1b）未做，不写成部分支持或已完成。
+  全模型（M1b）未做，不写成部分支持或已完成。2026-12-18 再补：0.6.6 把 `Y3` 纳入 `network_io` JSON 往返并补齐单负荷子集 cmatrix ON/OFF（三组子集口径一致）；仍只是官方节点子集，全模型（M1b）未做，不写成部分支持或已完成。
 - 本轮不做：M1b 全模型搬运与全量对照（代价与逐项缺口见 `docs/ieee123-gap.md`）；本轮不改
   放宽容差、不改既有 `KNOWN-DIFFERENCE`，也不把 M1 升到 §3「已支持」。
 
