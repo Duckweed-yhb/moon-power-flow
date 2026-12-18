@@ -30,6 +30,41 @@ The mooncakes namespace is `Duckweed` while the GitHub repository lives under th
 
 CI (`.github/workflows/ci.yml`) runs `moon fmt --check`, a wasm / wasm-gc / js / native matrix of `check --deny-warn` + `build` + `test`, plus native example runs.
 
+### Bring your own grid
+
+The built-in cases are only an entry point. To solve your own network, go through `dist_net_from_json` then `solve_validated`:
+
+```moonbit
+let net = match @dist.dist_net_from_json(grid_json) {   // grid_json: your JSON text
+  Ok(n) => n
+  Err(e) => { println("invalid grid: " + e); return }
+}
+let solved = match @dist.solve_validated(net, 1.0e-9, 100) {
+  Ok(r) => r
+  Err(e) => { println("solve failed: " + e.describe()); return }
+}
+let v = solved.voltages()                                 // per-phase complex phasors
+let dumped = @dist.power_flow_result_to_json(net, solved)  // results serialise back to JSON
+```
+
+The JSON root carries `"schema": "moon-power-flow/dist-net/1"`, `units` declaring `power` / `voltage` as `pu`, `root_id` for the slack bus, `nodes` with `id` and a three-phase `load` (`p` / `q`, consumption positive), and `edges` with `from` / `to`, a 3x3 complex `z` (`aa`…`bc`, each `r` / `x`), `tx` (`null` when there is no transformer) and a three-phase `switch`. An open phase is that phase's `load` at zero plus `switch` `false`, propagated downstream per phase. Malformed JSON returns a located `Err`; it does not abort.
+
+A complete runnable version lives in `examples/json_io` (inline two-node JSON, no files to edit):
+
+```sh
+moon run examples/json_io --target native
+```
+
+Measured output on this machine (bus 2 carries only phases a and b):
+
+```text
+loaded: nodes=2 edges=1 root=1
+converged in 4 sweeps, max |dV| = 2.115196917136062e-12
+bus 1: a=1 b=0.9999999999999999 c=0.9999999999999999  vuf%=1.1702778228589004e-14
+bus 2: a=0.9987985515155272 b=0.999049090766872 c=0.9999999999999999  vuf%=0.036109983073878825
+result json bytes=820
+```
+
 ## Package layout
 
 ```text
@@ -40,7 +75,8 @@ moon-power-flow/
 ├── solver/     Single-phase GS iteration, convergence criterion, branch complex power flow and losses
 ├── cases/      Built-in single-phase three-bus case and default convergence parameters
 ├── examples/demo/        Single-phase GS demo
-└── examples/dist_demo/   Three-phase backward/forward sweep demo
+├── examples/dist_demo/   Three-phase backward/forward sweep demo
+└── examples/json_io/     Bring-your-own-grid demo: JSON in, solve, JSON out
 ```
 
 ## Units, base values, and tolerances

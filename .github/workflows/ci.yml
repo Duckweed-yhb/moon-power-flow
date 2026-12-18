@@ -106,6 +106,14 @@ jobs:
 
       - name: Run examples/dist_demo (three-phase sweep)
         run: moon run examples/dist_demo --target native
+      # 自带网架：JSON 读入 → 校验 → 求解 → 结果回写 JSON，断言两端都成立。
+      - name: Run examples/json_io (bring your own grid)
+        run: |
+          out=$(moon run examples/json_io --target native)
+          echo "$out"
+          echo "$out" | grep -qF -- "loaded: nodes=2 edges=1 root=1"
+          echo "$out" | grep -qF -- "converged in "
+          echo "$out" | grep -qF -- "result json bytes="
       - name: Run examples/demo (single-phase GS baseline)
         run: moon run examples/demo --target native
       # 规模实测：4 → 5000 节点全部收敛。这一步同时是「性能没有明显退化」的

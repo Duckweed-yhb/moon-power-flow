@@ -43,6 +43,41 @@ for voltage in result.voltages() {
 
 求解前会校验拓扑、节点编号、根节点、阻抗和负荷数据。迭代结果包含母线电压、支路电流、迭代次数与收敛状态。
 
+### 用自己的网架
+
+内置算例只是入口。把自己的网架喂进来走 `dist_net_from_json` → `solve_validated` 两条：
+
+```moonbit
+let net = match @dist.dist_net_from_json(grid_json) {   // grid_json: 你的 JSON 文本
+  Ok(n) => n
+  Err(e) => { println("invalid grid: " + e); return }
+}
+let solved = match @dist.solve_validated(net, 1.0e-9, 100) {
+  Ok(r) => r
+  Err(e) => { println("solve failed: " + e.describe()); return }
+}
+let v = solved.voltages()                                 // 逐母线三相相量
+let dumped = @dist.power_flow_result_to_json(net, solved)  // 结果可再序列化回 JSON
+```
+
+JSON 顶层是 `"schema": "moon-power-flow/dist-net/1"`，`units` 声明 `power` / `voltage` 为 `pu`，`root_id` 指定根母线，`nodes` 每条写 `id` 与三相 `load`（`p` / `q`，消耗为正），`edges` 每条写 `from` / `to` / 3×3 复阻抗 `z`（`aa`…`bc`，各含 `r` / `x`）、`tx`（无变压器写 `null`）与三相 `switch`。缺相就是该相 `load` 为 0 且 `switch` 为 `false`，按相向下游传播。JSON 格式非法时返回带定位的 `Err`，不 abort。
+
+完整可运行版本在 `examples/json_io`（内联一段两节点 JSON，不改文件即可跑）：
+
+```sh
+moon run examples/json_io --target native
+```
+
+本机实测输出（母线 2 只挂 a/b 两相负荷）：
+
+```text
+loaded: nodes=2 edges=1 root=1
+converged in 4 sweeps, max |dV| = 2.115196917136062e-12
+bus 1: a=1 b=0.9999999999999999 c=0.9999999999999999  vuf%=1.1702778228589004e-14
+bus 2: a=0.9987985515155272 b=0.999049090766872 c=0.9999999999999999  vuf%=0.036109983073878825
+result json bytes=820
+```
+
 ## 模型约定
 
 - 三相负荷以“消耗为正”输入；
