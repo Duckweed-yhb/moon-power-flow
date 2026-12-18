@@ -1,0 +1,124 @@
+{
+ "environment": {
+  "opendssdirect": "0.9.4",
+  "python": "3.13.16"
+ },
+ "model": "cases/ieee123/IEEE123Master.dss (official three-wire full model)",
+ "loader": "scripts/ieee123_full_loader.py + scripts/gen_ieee123_full.py",
+ "counts": {
+  "buses": 132,
+  "line_elements": 126,
+  "linecode_lines": 118,
+  "switches": 8,
+  "transformers": 8,
+  "regulators": 7,
+  "regcontrols": 7,
+  "xfm1": 1,
+  "capacitors": 4,
+  "loads": 91,
+  "loads_wye": 84,
+  "loads_delta": 7,
+  "loads_model1": 59,
+  "loads_model2": 17,
+  "loads_model5": 15,
+  "loads_three_phase": 2,
+  "loads_single_phase": 89,
+  "regulator_branches": 4,
+  "transformer_branches": 5,
+  "network_edges": 131,
+  "line_charging_edges": 126
+ },
+ "partial": {
+  "regulators_loaded": 7,
+  "regulator_branches": 4,
+  "regulators_fixed_default_tap": 7,
+  "regulators_dynamic": 0,
+  "regcontrols_loaded": 7,
+  "regcontrols_closed_loop": 0,
+  "loads_loaded": 91,
+  "loads_model1_constant_power": 59,
+  "loads_model2_zip": 17,
+  "loads_model5_zip": 15,
+  "loads_zip_applied": 32,
+  "loads_zip_voltage_sensitive_applied": 32,
+  "xfm1_loaded": 1,
+  "xfm1_delta_delta_modeled": 0,
+  "xfm1_modeled_as_wye_equivalent": 1,
+  "source_series_impedance_modeled": 1,
+  "capacitors_loaded": 4,
+  "switches_loaded": 8,
+  "line_elements_loaded": 126
+ },
+ "opendss_reference": {
+  "converged": true,
+  "iterations": 3,
+  "max_i0_abs_a": 56.38841656493255,
+  "max_i0_at": "l115",
+  "i0_lines_compared": 67,
+  "vuf_max_pct": 1.1433787217826843,
+  "vuf_max_at": "300",
+  "vuf_buses_compared": 71,
+  "root_bus_150_v_pu": {
+   "1": 0.9999897822781194,
+   "2": 0.9999938776441388,
+   "3": 0.9999927965450621
+  }
+ },
+ "moonbit_baseline": {
+  "converged": true,
+  "iterations": 10,
+  "solver_max_dv_pu": 5.890827976693926e-11,
+  "max_i0_abs_a": 58.26958036978921,
+  "max_i0_at": "l115",
+  "vuf_max_pct": 1.1914343398691132,
+  "vuf_max_at": "300",
+  "root_bus_150_v_pu": {
+   "1": 0.999989617451022,
+   "2": 0.9999938807419898,
+   "3": 0.999992803375597
+  },
+  "moonbit_counts_line": {
+   "buses": 132,
+   "line_elements": 126,
+   "linecode_lines": 118,
+   "switches": 8,
+   "regulators": 7,
+   "regcontrols": 7,
+   "loads": 91,
+   "loads_model1": 59,
+   "loads_model2": 17,
+   "loads_model5": 15,
+   "transformers": 8,
+   "xfm1": 1,
+   "capacitors": 4,
+   "network_edges": 131
+  },
+  "moonbit_partial_line": {
+   "regulators_fixed_default_tap": 7,
+   "regulators_dynamic": 0,
+   "regcontrols_closed_loop": 0,
+   "loads_model1_constant_power": 59,
+   "loads_model2_zip": 17,
+   "loads_model5_zip": 15,
+   "loads_zip_applied": 32,
+   "xfm1_delta_delta_modeled": 0,
+   "source_series_impedance_modeled": 1
+  }
+ },
+ "trend_comparison": {
+  "max_dv_pu": 0.016955969189142814,
+  "max_dv_at": "610.1",
+  "max_di_pu": 0.009739913781805866,
+  "max_di_at": "l115.1",
+  "max_dvuf_pp": 0.04919257567830215,
+  "max_dvuf_at": "95",
+  "within_0_5_percent": false,
+  "status_note": "\u8d8b\u52bf\u5bf9\u7167\uff1a\u4ecd\u5728 0.5% \u4e4b\u5916\uff0cM1b \u672a\u5b8c\u6210\uff1b\u4e0d\u662f\u901a\u8fc7\u6027\u8bc1\u636e"
+ },
+ "previous_0_6_7": {
+  "source": "previous evidence docs/evidence/2026-12-18-ieee123-full-load/baseline.json (0.6.7)",
+  "max_dv_pu": 0.020890937912798235,
+  "max_di_pu": 0.050173424351734414,
+  "max_dvuf_pp": 0.14879436655045764
+ }
+}

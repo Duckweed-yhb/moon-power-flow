@@ -109,10 +109,14 @@ pub fn with_line_charging(
         node.s(),
         node.shunt_admittance().add(added[i]),
         node.delta_branch_power(),
-      ),
+      ).with_load_zip(node.load_zip()),
     )
   }
-  Ok(DistNet::make(nodes, net.edges, net.root_id(), net.v_root()))
+  Ok(
+    DistNet::make(nodes, net.edges, net.root_id(), net.v_root()).with_source_impedance(
+      net.source_impedance(),
+    ),
+  )
 }
 
 ///|
@@ -180,5 +184,9 @@ pub fn with_line_charging_matrix(
       ),
     )
   }
-  Ok(DistNet::make(nodes, net.edges, net.root_id(), net.v_root()))
+  Ok(
+    DistNet::make(nodes, net.edges, net.root_id(), net.v_root()).with_source_impedance(
+      net.source_impedance(),
+    ),
+  )
 }

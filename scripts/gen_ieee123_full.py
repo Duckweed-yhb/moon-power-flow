@@ -4,10 +4,12 @@ The data comes from scripts/ieee123_full_loader.py (opendssdirect on
 cases/ieee123/IEEE123Master.dss); no numeric constants are typed by hand here.
 The official DSS files are never modified.
 
-This is M1b stage 1: the full 132-bus model is loaded and solved
-self-consistently.  Components whose physics is not yet in the kernel are
+This is M1b stage 1 + 0.6.8: the full 132-bus model is loaded and solved
+self-consistently with per-load voltage-dependent ZIP models for Model=2/5
+(weights from OpenDSS Model/ZipV readings) and the Vsource series impedance
+at the root bus.  Components whose physics is not yet in the kernel are
 explicitly reported as partial in the generated inventory (RegControl closed
-loop, Model=2/5 ZIP voltage dependence, delta-delta XFM1, source impedance).
+loop, delta-delta XFM1).
 """
 
 from __future__ import annotations
@@ -118,8 +120,10 @@ COUNT_FIELDS = [
     "regulators_fixed_default_tap",
     "regulators_dynamic",
     "regcontrols_closed_loop",
-    "loads_model2_constant_power",
-    "loads_model5_constant_power",
+    "loads_model1_constant_power",
+    "loads_model2_zip",
+    "loads_model5_zip",
+    "loads_zip_applied",
     "xfm1_delta_delta_modeled",
     "source_series_impedance_modeled",
 ]
@@ -148,13 +152,15 @@ def main() -> int:
     out.append("// 含 8 开关 / 8 台变压器（7 台调节器 + XFM1）/ 7 个 RegControl / 91 条负荷 / 4 组电容），")
     out.append("// 由 scripts/ieee123_full_loader.py 通过 opendssdirect 逐元件读取，无手工抄数。")
     out.append("// 口径：三线模型；不是四线制；M1b 阶段 1 只要求载入正确 + 自洽收敛 + 计数一致。")
-    out.append("// 部分接入（详见 docs/evidence/2026-12-18-ieee123-full-load/README.md）：")
+    out.append("// 部分接入（详见 docs/evidence/2026-12-18-ieee123-zip-source/README.md）：")
     out.append("//  - 调节器 7/7 作为 4 条合并变压器支路载入（默认档位 taps=[1,1] 固定，无 RegControl 闭环）；")
     out.append("//  - RegControl 7/7 参数已读入清单，闭环动作 0/7；")
-    out.append("//  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条为恒功率，")
-    out.append("//    Model=2 17 条 + Model=5 15 条按额定 S 恒功率载入，电压敏感 ZIP 特性 0/32 未接入；")
+    out.append("//  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条恒功率，")
+    out.append("//    Model=2 17 条 + Model=5 15 条按 OpenDSS 报告的 Model/ZipV 系数接入")
+    out.append("//    S(V)=S0·(a0+a1·|V|/v0+a2·(|V|/v0)²)，ZIP 电压敏感 32/32 已接入；")
     out.append("//  - XFM1 1/1 载入为星形等值变压器支路（Δ-Δ 接线 / 零序阻断 0/1 未建模）；")
-    out.append("//  - 源串联阻抗（R1=0, X1=0.0001 Ω）未建模，根母线 150 取理想 1.0 p.u.；")
+    out.append("//  - 源串联阻抗（Vsource R1/X1/R0/X0）已按序阻抗公式折算并串入根母线，")
+    out.append("//    根母线 150 电压由 E_source - Z_source·I_source 求得，不再是理想 1.0 p.u.；")
     out.append("//  - 线路 CMatrix 3×3 相间充电已并入（126 条 line 元件，其中 118 条非零）。")
     out.append("")
 
@@ -199,10 +205,12 @@ def main() -> int:
         "regulators_fixed_default_tap": partial["regulators_fixed_default_tap"],
         "regulators_dynamic": partial["regulators_dynamic"],
         "regcontrols_closed_loop": partial["regcontrols_closed_loop"],
-        "loads_model2_constant_power": partial["loads_model2_loaded_as_constant_power"],
-        "loads_model5_constant_power": partial["loads_model5_loaded_as_constant_power"],
-        "xfm1_delta_delta_modeled": partial["xfm1_delta_delta_modelled"],
-        "source_series_impedance_modeled": partial["source_series_impedance_modelled"],
+        "loads_model1_constant_power": partial["loads_model1_constant_power"],
+        "loads_model2_zip": partial["loads_model2_zip"],
+        "loads_model5_zip": partial["loads_model5_zip"],
+        "loads_zip_applied": partial["loads_zip_applied"],
+        "xfm1_delta_delta_modeled": partial["xfm1_delta_delta_modeled"],
+        "source_series_impedance_modeled": partial["source_series_impedance_modeled"],
     }
     for field in COUNT_FIELDS:
         out.append("    %s: %d," % (field, vals[field]))
@@ -217,6 +225,18 @@ def main() -> int:
     for name in bus_names:
         out.append('    "%s",' % name)
     out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 按官方母线名找节点表下标（找不到返回 None）。")
+    out.append("pub fn ieee123_full_bus_index(name : String) -> Int32? {")
+    out.append("  let names = ieee123_full_bus_names()")
+    out.append("  for i, n in names {")
+    out.append("    if n == name {")
+    out.append("      return Some(i)")
+    out.append("    }")
+    out.append("  }")
+    out.append("  None")
     out.append("}")
     out.append("")
     out.append("///|")
@@ -247,10 +267,16 @@ def main() -> int:
         s = phasor_expr(d["node_s"][name])
         sh = phasor_expr(d["node_shunt"][name])
         dl = phasor_expr(d["node_delta"][name])
-        out.append(
-            "    DistNode::make_with_shunt_delta(%d, %s, %s, %s), // %s"
-            % (i, s, sh, dl, name)
-        )
+        z = d["node_zip"][name]
+        a0, a1, a2, v0 = z
+        if a0 == 1.0 and a1 == 0.0 and a2 == 0.0:
+            node_expr = "DistNode::make_with_shunt_delta(%d, %s, %s, %s)" % (i, s, sh, dl)
+        else:
+            node_expr = (
+                "DistNode::make_with_shunt_delta(%d, %s, %s, %s).with_load_zip(LoadZip::new(%s, %s, %s, %s).unwrap())"
+                % (i, s, sh, dl, f(a0), f(a1), f(a2), f(v0))
+            )
+        out.append("    %s, // %s" % (node_expr, name))
     out.append("  ]")
     # Transformer setup expressions.
     for j, b in enumerate(tx_banks):
@@ -293,9 +319,13 @@ def main() -> int:
                 expr += ".with_switch(%s)" % sw
             out.append("    %s, // %s" % (expr, b["kind"]))
     out.append("  ]")
+    source = d["source"]
     out.append(
-        "  DistNet::make(nodes, edges, %d, Phasor::balanced(1.0, 0.0))" % root_id
+        "  DistNet::make(nodes, edges, %d, Phasor::balanced(1.0, 0.0)).with_source_impedance("
+        % root_id
     )
+    out.append("    %s," % z3_expr(source["z_pu"]))
+    out.append("  )")
     out.append("}")
     out.append("")
 
@@ -317,7 +347,7 @@ def main() -> int:
     out.append("")
     out.append("///|")
     out.append("/// 官方 IEEE 123 全模型（三线，132 母线 / 131 支路）：线路充电 CMatrix 3×3 已并入，")
-    out.append("/// 所有 91 条负荷按额定 S 恒功率载入（Model=2/5 的电压特性未接入，见文件头）。")
+    out.append("/// Model=2/5 负荷按 OpenDSS ZIP 系数随电压缩放，源串联阻抗串入根母线（见文件头）。")
     out.append("pub fn case_ieee123_full() -> DistNet {")
     out.append("  let base = ieee123_full_base_net()")
     out.append("  with_line_charging_matrix(base, ieee123_full_edge_charging()).unwrap()")

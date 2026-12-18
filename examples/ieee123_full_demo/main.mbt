@@ -51,10 +51,14 @@ fn main {
     inv.regulators_dynamic().to_string() +
     " regcontrols_closed_loop=" +
     inv.regcontrols_closed_loop().to_string() +
-    " loads_model2_constant_power=" +
-    inv.loads_model2_constant_power().to_string() +
-    " loads_model5_constant_power=" +
-    inv.loads_model5_constant_power().to_string() +
+    " loads_model1_constant_power=" +
+    inv.loads_model1_constant_power().to_string() +
+    " loads_model2_zip=" +
+    inv.loads_model2_zip().to_string() +
+    " loads_model5_zip=" +
+    inv.loads_model5_zip().to_string() +
+    " loads_zip_applied=" +
+    inv.loads_zip_applied().to_string() +
     " xfm1_delta_delta_modeled=" +
     inv.xfm1_delta_delta_modeled().to_string() +
     " source_series_impedance_modeled=" +

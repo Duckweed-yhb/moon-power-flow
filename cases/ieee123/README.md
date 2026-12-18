@@ -45,9 +45,9 @@
   pi 两端各半），平衡子集与多负荷不平衡子集上 OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改；
   多负荷子集 ON max |dV| `5.455e-06`、max |dI| `5.552e-06 p.u.`、max |dVUF| `1.819e-04 pp`），
   证据见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。
-- **M1a 完成（① + 官方节点子集的 ②③）；M1b（全模型 132 母线）阶段 1 已载入并自洽求解，阶段 2 对照未达**，未达 0.5%，M1b 未完成；缺口与代价见
+- **M1a 完成（① + 官方节点子集的 ②③）；M1b（全模型 132 母线）阶段 1 已载入并自洽求解，0.6.8 接入 ZIP 32/32 + 源阻抗 1/1，阶段 2 对照仍未达**，仍在 0.5% 之外，M1b 未完成；缺口与代价见
   `docs/ieee123-gap.md`。SCOPE §5 M1 仍是「后续里程碑」，本目录不把全模型写成「已支持」或「已完成」。
-  0.6.5 接入的相间充电 CMatrix 3×3 只覆盖当前官方节点子集；0.6.7 已用 `scripts/ieee123_full_loader.py` + `gen_ieee123_full.py` 载入全模型（132 母线 / 126 line 含 8 开关 / 8 变压器（7 调节器 + XFM1）/ 7 RegControl / 91 负荷 / 4 电容）并解出 12 迭代自洽基线（max |I0| 63.460822 A@l115、VUF max 1.292173%@300；趋势 max |dV| 2.089094e-2 p.u.@610.1、max |dI| 5.017342e-2 p.u.@l115.1、VUF 差 1.487944e-1 pp@300，未达 0.5%，M1b 未完成；部分接入 RegControl 闭环 0/7、Model=2 17 + Model=5 15 恒功率、XFM1 Δ-Δ 0/1、源阻抗 0/1），证据见 `docs/evidence/2026-12-18-ieee123-full-load/`。
+  0.6.5 接入的相间充电 CMatrix 3×3 只覆盖当前官方节点子集；0.6.7 已用 `scripts/ieee123_full_loader.py` + `gen_ieee123_full.py` 载入全模型（132 母线 / 126 line 含 8 开关 / 8 变压器（7 调节器 + XFM1）/ 7 RegControl / 91 负荷 / 4 电容）并解出 12 迭代自洽基线（max |I0| 63.460822 A@l115、VUF max 1.292173%@300；趋势 max |dV| 2.089094e-2 p.u.@610.1、max |dI| 5.017342e-2 p.u.@l115.1、VUF 差 1.487944e-1 pp@300，未达 0.5%，M1b 未完成；部分接入 RegControl 闭环 0/7、Model=2 17 + Model=5 15 恒功率、XFM1 Δ-Δ 0/1、源阻抗 0/1），证据见 `docs/evidence/2026-12-18-ieee123-full-load/`。2026-12-18（0.6.8）接入 Model=2 17 + Model=5 15 的 ZIP 电压特征 32/32（系数取自 opendssdirect Model/ZipV，Delta `v0=1.732`）与源串联阻抗 1/1（`Z_base=3.46112 Ω`，`z0=z1=z2=j2.889238e-5 p.u.`，根母线 150 不再是理想 1.0），MoonBit 10 迭代、max |I0| 58.269580 A@l115、VUF max 1.191434%@300（OpenDSS 3 迭代 56.388417 A@l115 / 1.143379%@300）；趋势 max |dV| 1.695597e-2 p.u.@610.1、max |dI| 9.739914e-3 p.u.@l115.1、VUF 差 4.919258e-2 pp@95（较 0.6.7 的 2.089094e-2 / 5.017342e-2 / 1.487944e-1 缩小，但仍在 0.5% 之外，M1b 未完成；剩余部分接入 RegControl 闭环 0/7、XFM1 Δ-Δ 0/1），证据见 `docs/evidence/2026-12-18-ieee123-zip-source/`。
 
 口径铁律（写给下一位，避免混说）：
 

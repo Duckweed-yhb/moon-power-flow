@@ -1,5 +1,8 @@
 # IEEE 123 全模型 M1b 阶段 1：全量载入 + 自洽求解基线（0.6.7，2026-12-18）
 
+> 0.6.8 更新（ZIP 32/32 + 源串联阻抗 1/1 接入后的新趋势与根母线电压）见
+> [`../2026-12-18-ieee123-zip-source/README.md`](../2026-12-18-ieee123-zip-source/README.md)。
+
 **一句话**：用 `scripts/ieee123_full_loader.py` 从官方 `cases/ieee123/IEEE123Master.dss`
 逐元件读取全模型（`opendssdirect 0.9.4`，不手抄任何数字、不改官方 DSS），
 `scripts/gen_ieee123_full.py` 生成 `dist/ieee123_full.mbt`，本库解出 132 母线 / 131 支路

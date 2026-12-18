@@ -16,7 +16,7 @@
   123 混写。
 - 不得用 IEEE 33 或星形等效代替（SCOPE §5 M1 验收 ④）。
 - M1 在 SCOPE §5 拆成 **M1a**（① + 官方节点子集 ②③，**已完成并拿到 E1**）与
-  **M1b**（全模型 132 母线，**未做**）。对外能力状态仍取三态里的「后续里程碑」，
+  **M1b**（全模型 132 母线：0.6.7 阶段 1 已载入并自洽求解，0.6.8 阶段 2 第一块接入 ZIP 32/32 + 源阻抗 1/1，趋势仍非通过、未完成）。对外能力状态仍取三态里的「后续里程碑」，
   不升「已支持」。
 
 ## 1. 官方模型清点（只读文件，注释行不计）
@@ -44,13 +44,13 @@
 | # | 元件 / 能力 | 本库现状（证据） | 缺什么（M1b） | 补齐代价（粗估） |
 |---|---|---|---|---|
 | 1 | 三线线路与 3×3 线阻抗矩阵（118 条线码线路，含 1/2 相） | **支持**：3×3 复阻抗矩阵、逐相状态与缺相传播；IEEE 13 星形 / 三角 / 固定档位 / xfm1 四组对照 E1 已过（§3.1）。单/两相支路用 3×3 补零 + `Switch::open_phase` 表达（IEEE 13 已有两相支路） | 118 条线路 + 29 个线码的 DSS→`DistNet` 生成脚本（`rmatrix`/`xmatrix` 每英里值 × `Length` 换算到 p.u.；1/2 相矩阵嵌入 3×3）；132 母线拓扑（含两个 `_OPEN` 备用母线） | 低–中：约 1–2 人日（生成器 + 逐支路核对；求解器不用改） |
-| 2 | 线路充电 C 矩阵 | **支持（0.6.5 已接入）**：`dist/model.mbt` 增 `Y3` 3×3 对称复导纳矩阵与 `DistNode.y_shunt_matrix`；`dist/charging.mbt` 的 `with_line_charging_matrix` 按 pi 模型折半把含相间互容的 CMatrix 并入两端母线；`dist/sweep.mbt` 回代 `I_shunt = Y_diag·V + Y3·V`。官方 123 的平衡子集 / 多负荷不平衡子集上 OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改，见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`）；`dist/charging_matrix_test.mbt` 锁定 `l115` 电容导纳值；IEEE 13 的逐相对角 `with_line_charging` 旧路径不变 | **全模型 M1b 仍未做**：118 条线码线路 / 132 母线整体搬运尚未做（充电模型已在 0.6.5 接入，但全模型对照不能拿子集代替；不写成部分支持或已完成） | 充电模型与三线子集对照已完成（0.6.5）；全模型数据搬运另计，见第 1、8 项 |
+| 2 | 线路充电 C 矩阵 | **支持（0.6.5 已接入）**：`dist/model.mbt` 增 `Y3` 3×3 对称复导纳矩阵与 `DistNode.y_shunt_matrix`；`dist/charging.mbt` 的 `with_line_charging_matrix` 按 pi 模型折半把含相间互容的 CMatrix 并入两端母线；`dist/sweep.mbt` 回代 `I_shunt = Y_diag·V + Y3·V`。官方 123 的平衡子集 / 多负荷不平衡子集上 OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol `1e-3` 未改，见 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`）；`dist/charging_matrix_test.mbt` 锁定 `l115` 电容导纳值；IEEE 13 的逐相对角 `with_line_charging` 旧路径不变 | **全模型搬运已于 0.6.7 完成（132 母线 / 118 线码线路 + 8 开关），充电模型在 0.6.8 全模型求解中生效**；M1b 仍非完成（0.6.8 趋势未达 0.5%，不能拿子集代替，不写成部分支持或已完成） | 充电模型与三线子集对照已完成（0.6.5）；全模型数据搬运另计，见第 1、8 项 |
 | 3 | 8 个开关 `Sw1`..`Sw8` | **已覆盖的机制**：短线路可当小阻抗支路；逐相 `Switch::open_phase` 与开相传播有单测（IEEE 13 的 `603/604/605/606/607` 已用开相开关表达） | 逐个映射：`Sw1`..`Sw6` 作常合短线路；`Sw7`/`Sw8` 按官方口径保留备用母线或置开（并说明与 `300_OPEN`/`94_OPEN` 电压口径一致）；基线里两条常开开关是「短线路接到备用母线」，不是 `open` 元件 | 低：约 0.5 人日 |
-| 4 | 调压器（7 台调节器 + 7 个 `RegControl`，4 组 bank） | **部分**：固定档位 / 逐相变比 E1（IEEE 13 reg 两组 32 相 PASS）；LDC 控制律 E2（真实剖面停位 a=+8/b=+5/c=+7、9 次求解）；第五组对照是 `KNOWN-DIFFERENCE`（2 档 / 1.239e-2 p.u.，回归上界，不作通过证据） | 官方 123 的 7 台调节器（`reg1a` 3 相 5000 kVA 4.16/4.16、`reg2a..reg4c` 单相 2000 kVA 2.402/2.402，`XHL=.01`、`%LoadLoss=.00001`）与 7 个 `RegControl` 的 ldb 参数（`vreg/band/ptratio/ctprim/R/X`）映射；控制动态两侧同口径有一个已知环境障碍：本机 `opendssdirect` 0.9.4 **静默拒绝 `controlmode=on`**（IEEE 13 台账与 123 基线都记录），只能 `controlmode=off` 或 `static` 后对照固定/静态停位；真秒级动态属 M2 | 中：约 2–3 人日建模 + 1–2 人日对照（控制动态另算 M2） |
-| 5 | `XFM1`（150 kVA，Δ-Δ，4.16/0.48 kV，XHL 2.72%，`%r=0.635×2`） | **部分**：跨基准 `ZoneBase`、`TxNameplate::from_windings`、`TxSpec::from_nameplate` 与相移已有 E1（IEEE 13 xfm1 星形 / 三角 / 逐绕组 %R 不等三个变体，35 相 PASS，634 物理读数 3 相）；但那是**星形等值支路**口径，官方 13 的 xfm1 是 wye-wye，123 的 `XFM1` 是 **Δ-Δ** | Δ-Δ 接线组（线电压驱动、零序阻断）与三线制下 `XFM1` 的建模；漏抗 0.48 kV 侧基准归算（`V_B2=4.16`? 不，侧基准 0.48 kV 与 4.16 kV 两个电压区，容量 150 kVA 自身基准归算到 5000 kVA 网络基准乘 33.33） | 中–高：约 3–5 人日（接线 / 零序表达 + 单测 + 对照） |
+| 4 | 调压器（7 台调节器 + 7 个 `RegControl`，4 组 bank） | **部分**：固定档位 / 逐相变比 E1（IEEE 13 reg 两组 32 相 PASS）；LDC 控制律 E2（真实剖面停位 a=+8/b=+5/c=+7、9 次求解）；第五组对照是 `KNOWN-DIFFERENCE`（2 档 / 1.239e-2 p.u.，回归上界，不作通过证据） | 官方 123 的 7 台调节器（`reg1a` 3 相 5000 kVA 4.16/4.16、`reg2a..reg4c` 单相 2000 kVA 2.402/2.402，`XHL=.01`、`%LoadLoss=.00001`）与 7 个 `RegControl` 的 ldb 参数（`vreg/band/ptratio/ctprim/R/X`）映射；控制动态两侧同口径有一个已知环境障碍：本机 `opendssdirect` 0.9.4 **静默拒绝 `controlmode=on`**（IEEE 13 台账与 123 基线都记录），只能 `controlmode=off` 或 `static` 后对照固定/静态停位；真秒级动态属 M2 | 中：约 2–3 人日建模 + 1–2 人日对照（控制动态另算 M2）。**0.6.7 已载入 7/7（固定默认档 taps=[1,1]、4 条合并支路，参数 7/7 入清单）；0.6.8 仍 0/7 闭环（本轮不碰）** |
+| 5 | `XFM1`（150 kVA，Δ-Δ，4.16/0.48 kV，XHL 2.72%，`%r=0.635×2`） | **部分**：跨基准 `ZoneBase`、`TxNameplate::from_windings`、`TxSpec::from_nameplate` 与相移已有 E1（IEEE 13 xfm1 星形 / 三角 / 逐绕组 %R 不等三个变体，35 相 PASS，634 物理读数 3 相）；但那是**星形等值支路**口径，官方 13 的 xfm1 是 wye-wye，123 的 `XFM1` 是 **Δ-Δ** | Δ-Δ 接线组（线电压驱动、零序阻断）与三线制下 `XFM1` 的建模；漏抗 0.48 kV 侧基准归算（`V_B2=4.16`? 不，侧基准 0.48 kV 与 4.16 kV 两个电压区，容量 150 kVA 自身基准归算到 5000 kVA 网络基准乘 33.33） | 中–高：约 3–5 人日（接线 / 零序表达 + 单测 + 对照）。**0.6.7 已载入为星形等值支路（1/1），Δ-Δ 0/1；0.6.8 本轮不碰** |
 | 6 | 4 组并联电容 | **支持**：`DistNode` 逐相对地 `y_shunt`，IEEE 13 cap1/cap2 已入解算并与 OpenDSS 对照 PASS（§3.1） | `C83`（三相对称 600 kvar@4.16 kV）、`C88a`/`C90b`/`C92c`（单相 50 kvar@2.402 kV）按母线相映射 | 低：约 0.5 人日 |
-| 7 | 91 条负荷（89 单相 + 2 三相；84 Wye + 7 Delta；Model 1/2/5） | **部分**：恒功率星形 `load` 与三角 `s_delta` 有 E1（IEEE 13 基线 / 三角变体）；ZIP 有实现但只有解析单测、无外部 E1（SCOPE §5 M6） | 91 条负荷逐条映射（1/2 相节点、Wye/Delta、Model）；官方 `Model=2` 17 条与 `Model=5` 15 条是电压敏感（ZIP）负荷——要照原样解必须先补 M6（ZIP 的外部对照）；若不补 M6，只能两侧统一展平为恒功率（model=1）并明确写进对照口径，**不得**把展平后的结果说成「按官方 model 求解」 | 中–高：约 2–3 人日映射 + M6 约 2–4 人日 |
-| 8 | 132 母线拓扑与 4.16 kV 源 | **支持**：单源辐射前推回代、3×3 支路、根电压给定 | 132 母线（含 `300_OPEN`/`94_OPEN`）、118+8 支路、与官方同口径的源（`4.16 kV`、`pu=1.0`、短阻 1e-4 Ω 量级）；全量对照脚本与容差（不能直接把 1e-3 子集容差套到全模型，需重新定口径） | 中：约 1–2 人日；依赖上表其余条目 |
+| 7 | 91 条负荷（89 单相 + 2 三相；84 Wye + 7 Delta；Model 1/2/5） | **部分**：恒功率星形 `load` 与三角 `s_delta` 有 E1（IEEE 13 基线 / 三角变体）；ZIP 有实现但只有解析单测、无外部 E1（SCOPE §5 M6） | 91 条负荷逐条映射（1/2 相节点、Wye/Delta、Model）；官方 `Model=2` 17 条与 `Model=5` 15 条是电压敏感（ZIP）负荷——要照原样解必须先补 M6（ZIP 的外部对照）；若不补 M6，只能两侧统一展平为恒功率（model=1）并明确写进对照口径，**不得**把展平后的结果说成「按官方 model 求解」 | 中–高：约 2–3 人日映射 + M6 约 2–4 人日。**0.6.7 已逐条映射 91/91；0.6.8 按 opendssdirect 报告的 Model（官方 91 条 ZipV 全零）接入 Model=2 17 + Model=5 15 共 32/32，Model=1 59 恒功率** |
+| 8 | 132 母线拓扑与 4.16 kV 源 | **支持**：单源辐射前推回代、3×3 支路、根电压给定 | 132 母线（含 `300_OPEN`/`94_OPEN`）、118+8 支路、与官方同口径的源（`4.16 kV`、`pu=1.0`、短阻 1e-4 Ω 量级）；全量对照脚本与容差（不能直接把 1e-3 子集容差套到全模型，需重新定口径） | 中：约 1–2 人日；依赖上表其余条目。**0.6.7 已载入 132 母线拓扑；0.6.8 已接入源串联阻抗 1/1（R1/X1/R0/X0 序→相折算，根母线 150 不再理想 1.0）** |
 | 9 | 四线制中性线（M1 的原始关键词） | **第 1 段内核已交付**（`Z4`/`Quad`/`FwNet`、`sweep4`、`sequence.mbt`）；① 显式四线制参考 3 母线 × 4 导体 PASS（max \|dV\| 2.864e-05、max \|dI\| 1.262e-04 p.u.，tol 3e-4） | 官方 123 模型**本身是三线**（`nphases=4`/`phases=4` 全文 0 次），没有中性导体可对照；四线制的 ① 只能另建算例（已建）。全模型 123 不提供四线制参考，不能拿三线 123 冒充四线制 | 不在 M1b 范围；口径见证据 README |
 
 ## 3. 为什么走路线 A，不走路线 B
@@ -72,6 +72,7 @@
   ⑤官方 123 没有中性导体，**不能**作为四线制证据。任何「只搬数据不动模型」的说法都会
   把已知差异藏进容差里，本轮不放宽容差、不这么做。
 - 2026-12-18（0.6.7）起：**M1a 完成；M1b 阶段 1 已载入并自洽求解，阶段 2 对照未达**（未达 0.5%，M1b 未完成）。全模型已通过 `scripts/ieee123_full_loader.py` 从官方 DSS 载入 132 母线 / 126 line 元件（118 线码 + 8 开关）/ 8 变压器（7 调节器 + XFM1）/ 7 RegControl / 91 负荷 / 4 电容，MoonBit 12 迭代（solver max |dV| 7.079e-11 p.u.）、max |I0| 63.460822 A@l115、VUF max 1.292173%@300；OpenDSS 参考 3 迭代 56.388417 A@l115 / 1.143379%@300；趋势 max |dV| 2.089094e-2 p.u.@610.1、max |dI| 5.017342e-2 p.u.@l115.1、VUF 差 1.487944e-1 pp@300。**部分接入**：RegControl 闭环 0/7、Model=2 17 + Model=5 15 按额定 S 恒功率（ZIP 0/32）、XFM1 星形等值（Δ-Δ 0/1）、源串联阻抗 0/1；阶段 2 的 0.5% 对照、M6 ZIP 证据与上述未接入项仍未完成。在完成之前，IEEE 123 全模型仍是 **SCOPE §5 M1 的后续里程碑**，不得写成「已支持」或「已完成」。
+- 2026-12-18（0.6.8）起：**M1b 阶段 2 第一块 ZIP 32/32 + 源阻抗 1/1 已接入，趋势差值缩小但仍在 0.5% 之外，M1b 未完成**。系数与 R1/X1 逐项取自 opendssdirect；`S(V)=S0·(a0+a1·|V|/v0+a2·(|V|/v0)²)`（Delta `v0=kV/kvbase_ln≈1.732`）；源 `Z_base=4.16²/5=3.46112 Ω`、`z0=z1=z2=j2.889238e-5 p.u.`、`V_150=E_source−Z_source·I_source`；`tol=1e-10` 未改，MoonBit 10 迭代（solver max |dV| 5.890828e-11 p.u.）、max |I0| 58.269580 A@l115、VUF max 1.191434%@300（OpenDSS 3 迭代 56.388417 A@l115 / 1.143379%@300）；根母线 150 三相 0.999989617/0.999993881/0.999992803；趋势 max |dV| 1.695597e-2 p.u.@610.1、max |dI| 9.739914e-3 p.u.@l115.1、VUF 差 4.919258e-2 pp@95（0.6.7：2.089094e-2 / 5.017342e-2 / 1.487944e-1）。**剩余部分接入**：RegControl 闭环 0/7、XFM1 Δ-Δ 0/1（本轮不碰）；证据 `docs/evidence/2026-12-18-ieee123-zip-source/`。
 
 ## 4. 相关文件
 
@@ -99,8 +100,9 @@
   `0.5 %` 目标：跨相位加满 15 条合格负荷反而降到 `0.341140 % @63`（负序抵消），其余 74 条
   官方单相负荷被排除（Delta 7 / Model=2或5 24 / 单相上游链或单相母线 43）；继续提高只能
   改选型规则或进 M1b 全模型（全模型 `1.143379 % @300`）。
-- 验证记录：`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §3.1.7 / §3.1.8 / §3.1.9 / §3.1.10 / §5 / §6（2026-12-18 全量重跑）。
+- 验证记录：`docs/VERIFICATION.md` §3.1.4 / §3.1.5 / §3.1.7 / §3.1.8 / §3.1.9 / §3.1.10 / §3.1.11 / §5 / §6（2026-12-18 全量重跑）。
 - 全模型 M1b 阶段 1（2026-12-18，0.6.7）：`scripts/ieee123_full_loader.py` + `gen_ieee123_full.py` → `dist/ieee123_full.mbt`；`scripts/check_ieee123_full.py` → `docs/evidence/2026-12-18-ieee123-full-load/`（`baseline.json`、`opendss_elements.json`、`README.md`）；部分接入计数见 `baseline.json` 的 `partial`。
+- 全模型 M1b 阶段 2 第一块 ZIP + 源阻抗（2026-12-18，0.6.8）：`dist/model.mbt`（`LoadZip` / `source_z`）、`dist/zip.mbt`、`dist/delta.mbt`、`dist/sweep.mbt`、`dist/charging.mbt`；`scripts/ieee123_full_loader.py`（Model/ZipV 系数、`v0_pu`、源序→相阻抗）与 `gen_ieee123_full.py` 重新生成 `dist/ieee123_full.mbt`；证据 `docs/evidence/2026-12-18-ieee123-zip-source/`（`baseline.json` 含 `previous_0_6_7`，`opendss_elements.json`，`README.md`）。
 - 线路矩阵 cmatrix 独立对照与 0.5% 缺口归因（2026-12-17，0.6.4）：`scripts/audit_ieee123_cmatrix.py` →
   `docs/evidence/2026-12-17-ieee123-cmatrix/`（126 条线路 R/X/C 导出；`dist/` 26 条 / 246 元素修复后
   最大差 `4.992e-13 p.u.`；平衡子集生成器 `sw1` 放大 1000 倍 bug 已修；归因为 OpenDSS 敏感度估算，
@@ -109,5 +111,5 @@
   `dist/charging.mbt`（`with_line_charging_matrix`）、`dist/sweep.mbt`（`I_shunt = Y_diag·V + Y3·V`）、
   `scripts/gen_ieee123_*.py` 写入 p.u. 导纳、`dist/charging_matrix_test.mbt` 5 条回归；
   平衡子集与多负荷不平衡子集 OpenDSS/本库 cmatrix ON/OFF 四组 PASS（tol 1e-3 未改），
-  证据 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。仍只是官方节点子集，M1b 全模型当时未做（0.6.7 阶段 1 已载入并自洽求解，阶段 2 对照未达）。
+  证据 `docs/evidence/2026-12-17-ieee123-cmatrix-solver/`。仍只是官方节点子集，M1b 全模型当时未做（0.6.7 阶段 1 已载入并自洽求解；0.6.8 接入 ZIP 32/32 + 源阻抗 1/1，趋势仍非通过、阶段 2 对照未达）。
 - 范围与状态：`docs/SCOPE.md` §5 M1（M1a / M1b 拆分与四条验收原文）。

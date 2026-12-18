@@ -1,8 +1,8 @@
 ///|
 /// IEEE 123 全模型载入计数：官方模型 132 母线 / 126 line 元件（118 线码 + 8 开关）/
 /// 8 台变压器（7 台调节器 + XFM1）/ 7 个 RegControl / 91 条负荷 / 4 组电容。
-/// 缺任何一类都失败；部分接入项（RegControl 闭环、Model=2/5 ZIP、XFM1 Δ-Δ、源阻抗）
-/// 也必须如实计数，不能悄悄写成已接入。
+/// 缺任何一类都失败；0.6.8 起 Model=2/5 已按 ZIP 电压特性接入、源串联阻抗已串入根母线；
+/// 仍为部分接入的项（RegControl 闭环、XFM1 Δ-Δ）也必须如实计数。
 test "ieee123 full: element counts match official DSS" {
   let inv = @dist.ieee123_full_counts()
   assert_eq(inv.buses(), 132)
@@ -30,10 +30,12 @@ test "ieee123 full: element counts match official DSS" {
   assert_eq(inv.regulators_fixed_default_tap(), 7)
   assert_eq(inv.regulators_dynamic(), 0)
   assert_eq(inv.regcontrols_closed_loop(), 0)
-  assert_eq(inv.loads_model2_constant_power(), 17)
-  assert_eq(inv.loads_model5_constant_power(), 15)
+  assert_eq(inv.loads_model1_constant_power(), 59)
+  assert_eq(inv.loads_model2_zip(), 17)
+  assert_eq(inv.loads_model5_zip(), 15)
+  assert_eq(inv.loads_zip_applied(), 32)
   assert_eq(inv.xfm1_delta_delta_modeled(), 0)
-  assert_eq(inv.source_series_impedance_modeled(), 0)
+  assert_eq(inv.source_series_impedance_modeled(), 1)
   let net = @dist.case_ieee123_full()
   assert_eq(net.node_count(), 132)
   assert_eq(net.edge_count(), 131)
@@ -70,4 +72,107 @@ test "ieee123 full: loads and solves self-consistently" {
     assert_true(!i.b().re().is_nan() && !i.b().im().is_nan())
     assert_true(!i.c().re().is_nan() && !i.c().im().is_nan())
   }
+}
+
+///|
+/// 2 节点恒阻抗低压场景的求解辅助。
+fn solve_low_voltage_case(net : @dist.DistNet) -> @dist.SweepOk raise {
+  let topo = match @dist.build_topology(net) {
+    Ok(t) => t
+    Err(e) => fail(e.describe())
+  }
+  match @dist.sweep(net, topo, 1.0e-12, 100) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+}
+
+///|
+/// ZIP 系数解析：从生成全模型的三类代表负荷读取系数，Model=1 恒功率、
+/// Model=2 恒阻抗、Model=5 恒电流（系数来自 OpenDSS 报告的 Model/ZipV）。
+test "ieee123 full: load model ZIP coefficients parsed (Model 1/2/5)" {
+  let net = @dist.case_ieee123_full()
+  // S1a at bus 1: Model=1 -> (1, 0, 0)
+  let i1 = match @dist.ieee123_full_bus_index("1") {
+    Some(i) => i
+    None => fail("missing bus 1")
+  }
+  let z1 = net.node_at(i1).load_zip()
+  assert_true(z1.a0() == 1.0 && z1.a1() == 0.0 && z1.a2() == 0.0)
+  assert_true(z1.is_constant_power())
+  // S100c at bus 100: Model=2 -> (0, 0, 1)
+  let i2 = match @dist.ieee123_full_bus_index("100") {
+    Some(i) => i
+    None => fail("missing bus 100")
+  }
+  let z2 = net.node_at(i2).load_zip()
+  assert_true(z2.a0() == 0.0 && z2.a1() == 0.0 && z2.a2() == 1.0)
+  assert_true(z2.v0() > 0.999 && z2.v0() < 1.0)
+  // S10a at bus 10: Model=5 -> (0, 1, 0)
+  let i5 = match @dist.ieee123_full_bus_index("10") {
+    Some(i) => i
+    None => fail("missing bus 10")
+  }
+  let z5 = net.node_at(i5).load_zip()
+  assert_true(z5.a0() == 0.0 && z5.a1() == 1.0 && z5.a2() == 0.0)
+  assert_true(z5.v0() > 0.999 && z5.v0() < 1.0)
+}
+
+///|
+/// 恒阻抗负荷在电压下降时功率随之下降：构造 1→2 两节点低压场景，
+/// 根电压从 1.0 降到 0.8，比较同一恒阻抗负荷的端电压与有效功率方向。
+test "constant-impedance load power decreases at lower voltage" {
+  let z = @model.cx(0.01, 0.02)
+  let zero = @model.cx(0.0, 0.0)
+  let zip = @dist.LoadZip::new(0.0, 0.0, 1.0, 1.0).unwrap()
+  let make = fn(root_mag : Double) -> @dist.DistNet {
+    let nodes = [
+      @dist.DistNode::make(1, @dist.Phasor::zero()),
+      @dist.DistNode::make(2, @dist.phasor(@model.cx(0.10, 0.02), zero, zero)).with_load_zip(
+        zip,
+      ),
+    ]
+    let edges = [@dist.DistEdge::make(1, 2, @dist.z3_diag(z, z, z))]
+    @dist.DistNet::make(nodes, edges, 1, @dist.Phasor::balanced(root_mag, 0.0))
+  }
+  let rn = solve_low_voltage_case(make(1.0))
+  let rl = solve_low_voltage_case(make(0.8))
+  let vn = @model.cx_abs(rn.voltages()[1].a())
+  let vl = @model.cx_abs(rl.voltages()[1].a())
+  assert_true(vl < vn)
+  // 有效负荷功率 S_eff = S0 * (|V|/V0)^2（恒阻抗）
+  let pn = 0.10 * zip.scale_at(vn)
+  let pl = 0.10 * zip.scale_at(vl)
+  assert_true(pn <= 0.10)
+  assert_true(pl < pn)
+  assert_true(pl < 0.10)
+  // 回代电流方向与功率下降一致。
+  assert_true(
+    @model.cx_abs(rl.branch_currents()[0].a()) <
+    @model.cx_abs(rn.branch_currents()[0].a()),
+  )
+}
+
+///|
+/// 源串联阻抗接入后根母线电压低于 1.0（Vsource R1/X1 折算并串入根母线）。
+test "ieee123 full: source impedance makes root bus voltage below 1.0" {
+  let net = @dist.case_ieee123_full()
+  assert_true(!net.source_impedance().is_zero())
+  let topo = match @dist.build_topology(net) {
+    Ok(t) => t
+    Err(e) => fail(e.describe())
+  }
+  let r = match @dist.sweep(net, topo, 1.0e-10, 300) {
+    Ok(x) => x
+    Err(e) => fail(e.describe())
+  }
+  let idx = match @dist.ieee123_full_bus_index("150") {
+    Some(i) => i
+    None => fail("missing bus 150")
+  }
+  let v150 = r.voltages()[idx]
+  assert_true(@model.cx_abs(v150.a()) < 1.0)
+  assert_true(@model.cx_abs(v150.b()) < 1.0)
+  assert_true(@model.cx_abs(v150.c()) < 1.0)
+  assert_true(@model.cx_abs(v150.a()) > 0.999)
 }

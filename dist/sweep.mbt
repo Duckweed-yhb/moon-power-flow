@@ -195,7 +195,12 @@ fn sweep_with_zip(
     for u in rev {
       if u != root {
         let node = net.node_at(u)
-        let i_load = load_current(node.s().apply_switch(supplied[u]), v[u], zip)
+        let i_load = load_current(
+          node.s().apply_switch(supplied[u]),
+          v[u],
+          zip,
+          node.load_zip(),
+        )
         // 并联导纳电流 I_shunt = Y_shunt · V（电容 B>0 时电流超前电压 90°，
         // 向网络发出无功）。与负荷电流一样按取用方向汇总到上游支路；断开相置零。
         let y_shunt = node.shunt_admittance().apply_switch(supplied[u])
@@ -207,10 +212,11 @@ fn sweep_with_zip(
         let i_shunt_matrix = y_shunt_matrix.mul(v[u])
         // 三角支路负荷：线电压驱动支路电流，再差流换算成三相线注入；与星形
         // 负荷、并联导纳同一取用方向汇总，断开相置零。
-        let i_delta = delta_line_current(
-          net.node_at(u).delta_branch_power(),
+        let i_delta = delta_line_current_model(
+          node.delta_branch_power(),
           v[u],
           supplied[u],
+          node.load_zip(),
         )
         let mut total = i_load.add(i_shunt).add(i_shunt_matrix).add(i_delta)
         for ch in children[u] {
@@ -236,6 +242,32 @@ fn sweep_with_zip(
     }
     // 2. 前推：根到叶子，同时统计收敛偏差
     let mut max_dv = 0.0
+    // 源串联阻抗：V_root = E_source - Z_source · I_source（I_source 为根节点出口电流之和）。
+    // 默认 Z_source 全零时根电压保持 v_root 不变（旧行为）。
+    let source_z = net.source_impedance()
+    if !source_z.is_zero() {
+      let mut i_source = Phasor::zero()
+      for ch in children[root] {
+        let ce = net.edge_at(parent_edge[ch])
+        let i_ch = i_branch[parent_edge[ch]]
+        i_source = i_source.add(
+          if ce.tx().enabled() {
+            tx_primary_current(ce.tx(), i_ch)
+          } else {
+            i_ch
+          },
+        )
+      }
+      let v_new = v_root.sub(source_z.mul(i_source))
+      let dv = v_new.sub(v[root]).max_abs()
+      if dv.is_nan() || dv.is_inf() {
+        return Err(SweepErr::NonFinite(iter))
+      }
+      if dv > max_dv {
+        max_dv = dv
+      }
+      v[root] = v_new
+    }
     for u in order {
       if u != root {
         let pe = parent_edge[u]
@@ -425,15 +457,16 @@ pub fn sweep4(
           @model.cx_sub(vq.c(), vn),
         )
         let node = net.node_at(u)
-        let i_load = load_current(node.s(), v_pn, None)
+        let i_load = load_current(node.s(), v_pn, None, node.load_zip())
         let i_shunt = phasor_mul(node.shunt_admittance(), v_pn).add(
           node.shunt_admittance_matrix().mul(v_pn),
         )
         // 三角负荷只看线电压（与中性点无关），复用三相版的差流换算。
-        let i_delta = delta_line_current(
+        let i_delta = delta_line_current_model(
           node.delta_branch_power(),
           phasor(vq.a(), vq.b(), vq.c()),
           Switch::closed(),
+          node.load_zip(),
         )
         let tot = i_load.add(i_shunt).add(i_delta)
         let i_n = @model.cx_neg(

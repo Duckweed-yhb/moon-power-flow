@@ -5,13 +5,15 @@
 // 含 8 开关 / 8 台变压器（7 台调节器 + XFM1）/ 7 个 RegControl / 91 条负荷 / 4 组电容），
 // 由 scripts/ieee123_full_loader.py 通过 opendssdirect 逐元件读取，无手工抄数。
 // 口径：三线模型；不是四线制；M1b 阶段 1 只要求载入正确 + 自洽收敛 + 计数一致。
-// 部分接入（详见 docs/evidence/2026-12-18-ieee123-full-load/README.md）：
+// 部分接入（详见 docs/evidence/2026-12-18-ieee123-zip-source/README.md）：
 //  - 调节器 7/7 作为 4 条合并变压器支路载入（默认档位 taps=[1,1] 固定，无 RegControl 闭环）；
 //  - RegControl 7/7 参数已读入清单，闭环动作 0/7；
-//  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条为恒功率，
-//    Model=2 17 条 + Model=5 15 条按额定 S 恒功率载入，电压敏感 ZIP 特性 0/32 未接入；
+//  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条恒功率，
+//    Model=2 17 条 + Model=5 15 条按 OpenDSS 报告的 Model/ZipV 系数接入
+//    S(V)=S0·(a0+a1·|V|/v0+a2·(|V|/v0)²)，ZIP 电压敏感 32/32 已接入；
 //  - XFM1 1/1 载入为星形等值变压器支路（Δ-Δ 接线 / 零序阻断 0/1 未建模）；
-//  - 源串联阻抗（R1=0, X1=0.0001 Ω）未建模，根母线 150 取理想 1.0 p.u.；
+//  - 源串联阻抗（Vsource R1/X1/R0/X0）已按序阻抗公式折算并串入根母线，
+//    根母线 150 电压由 E_source - Z_source·I_source 求得，不再是理想 1.0 p.u.；
 //  - 线路 CMatrix 3×3 相间充电已并入（126 条 line 元件，其中 118 条非零）。
 
 ///|
@@ -41,8 +43,10 @@ pub struct Ieee123FullCounts {
   regulators_fixed_default_tap : Int32
   regulators_dynamic : Int32
   regcontrols_closed_loop : Int32
-  loads_model2_constant_power : Int32
-  loads_model5_constant_power : Int32
+  loads_model1_constant_power : Int32
+  loads_model2_zip : Int32
+  loads_model5_zip : Int32
+  loads_zip_applied : Int32
   xfm1_delta_delta_modeled : Int32
   source_series_impedance_modeled : Int32
 }
@@ -176,17 +180,25 @@ pub fn Ieee123FullCounts::regcontrols_closed_loop(
 }
 
 ///|
-pub fn Ieee123FullCounts::loads_model2_constant_power(
+pub fn Ieee123FullCounts::loads_model1_constant_power(
   self : Ieee123FullCounts,
 ) -> Int32 {
-  self.loads_model2_constant_power
+  self.loads_model1_constant_power
 }
 
 ///|
-pub fn Ieee123FullCounts::loads_model5_constant_power(
-  self : Ieee123FullCounts,
-) -> Int32 {
-  self.loads_model5_constant_power
+pub fn Ieee123FullCounts::loads_model2_zip(self : Ieee123FullCounts) -> Int32 {
+  self.loads_model2_zip
+}
+
+///|
+pub fn Ieee123FullCounts::loads_model5_zip(self : Ieee123FullCounts) -> Int32 {
+  self.loads_model5_zip
+}
+
+///|
+pub fn Ieee123FullCounts::loads_zip_applied(self : Ieee123FullCounts) -> Int32 {
+  self.loads_zip_applied
 }
 
 ///|
@@ -230,10 +242,12 @@ pub fn ieee123_full_counts() -> Ieee123FullCounts {
     regulators_fixed_default_tap: 7,
     regulators_dynamic: 0,
     regcontrols_closed_loop: 0,
-    loads_model2_constant_power: 17,
-    loads_model5_constant_power: 15,
+    loads_model1_constant_power: 59,
+    loads_model2_zip: 17,
+    loads_model5_zip: 15,
+    loads_zip_applied: 32,
     xfm1_delta_delta_modeled: 0,
-    source_series_impedance_modeled: 0,
+    source_series_impedance_modeled: 1,
   }
 }
 
@@ -253,6 +267,18 @@ pub fn ieee123_full_bus_names() -> Array[String] {
     "84", "85", "86", "87", "88", "89", "9", "90", "91", "92", "93", "94", "94_open",
     "95", "96", "97", "98", "99", "9r",
   ]
+}
+
+///|
+/// 按官方母线名找节点表下标（找不到返回 None）。
+pub fn ieee123_full_bus_index(name : String) -> Int32? {
+  let names = ieee123_full_bus_names()
+  for i, n in names {
+    if n == name {
+      return Some(i)
+    }
+  }
+  None
 }
 
 ///|
@@ -300,13 +326,13 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.012, 0.006), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 10
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 10
     DistNode::make_with_shunt_delta(
       2,
       phasor(zero, zero, @model.cx(0.024, 0.012)),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 100
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 100
     DistNode::make_with_shunt_delta(
       3,
       Phasor::zero(),
@@ -366,7 +392,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 11
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 11
     DistNode::make_with_shunt_delta(
       13,
       Phasor::zero(),
@@ -384,13 +410,13 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.012, 0.006), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 112
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 112
     DistNode::make_with_shunt_delta(
       16,
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 113
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 113
     DistNode::make_with_shunt_delta(
       17,
       phasor(@model.cx(0.012, 0.006), zero, zero),
@@ -510,7 +536,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 20
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 20
     DistNode::make_with_shunt_delta(
       37,
       Phasor::zero(),
@@ -522,7 +548,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, @model.cx(0.024, 0.012), zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 22
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 22
     DistNode::make_with_shunt_delta(
       39,
       Phasor::zero(),
@@ -570,13 +596,13 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 28
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 28
     DistNode::make_with_shunt_delta(
       47,
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 29
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 29
     DistNode::make_with_shunt_delta(
       48,
       Phasor::zero(),
@@ -618,13 +644,13 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 33
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 33
     DistNode::make_with_shunt_delta(
       55,
       phasor(zero, zero, @model.cx(0.024, 0.012)),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 34
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 34
     DistNode::make_with_shunt_delta(
       56,
       Phasor::zero(),
@@ -642,13 +668,13 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 37
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 37
     DistNode::make_with_shunt_delta(
       59,
       phasor(zero, @model.cx(0.012, 0.006), zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 38
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 38
     DistNode::make_with_shunt_delta(
       60,
       phasor(zero, @model.cx(0.012, 0.006), zero),
@@ -684,7 +710,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, @model.cx(0.024, 0.012), zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 43
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 43
     DistNode::make_with_shunt_delta(
       66,
       Phasor::zero(),
@@ -696,7 +722,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.012, 0.006), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 45
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 45
     DistNode::make_with_shunt_delta(
       68,
       Phasor::zero(),
@@ -718,7 +744,7 @@ fn ieee123_full_base_net() -> DistNet {
       ),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 47
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 1.0).unwrap()), // 47
     DistNode::make_with_shunt_delta(
       71,
       phasor(
@@ -728,7 +754,7 @@ fn ieee123_full_base_net() -> DistNet {
       ),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 48
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 1.0).unwrap()), // 48
     DistNode::make_with_shunt_delta(
       72,
       phasor(
@@ -744,7 +770,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, zero, @model.cx(0.012, 0.006)),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 5
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 5
     DistNode::make_with_shunt_delta(
       74,
       phasor(zero, zero, @model.cx(0.024, 0.012)),
@@ -780,7 +806,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.012, 0.006), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 55
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 55
     DistNode::make_with_shunt_delta(
       80,
       phasor(zero, @model.cx(0.012, 0.006), zero),
@@ -798,7 +824,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, @model.cx(0.012, 0.006), zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 58
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 58
     DistNode::make_with_shunt_delta(
       83,
       phasor(zero, @model.cx(0.012, 0.006), zero),
@@ -810,7 +836,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, zero, @model.cx(0.024, 0.012)),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 6
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 6
     DistNode::make_with_shunt_delta(
       85,
       phasor(@model.cx(0.012, 0.006), zero, zero),
@@ -840,7 +866,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, zero, @model.cx(0.024, 0.012)),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 62
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 62
     DistNode::make_with_shunt_delta(
       90,
       phasor(@model.cx(0.024, 0.012), zero, zero),
@@ -852,7 +878,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, @model.cx(0.045, 0.021), zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 64
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 64
     DistNode::make_with_shunt_delta(
       92,
       Phasor::zero(),
@@ -862,7 +888,7 @@ fn ieee123_full_base_net() -> DistNet {
         @model.cx(0.021, 0.015),
         @model.cx(0.042, 0.03),
       ),
-    ), // 65
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 1.7320508075688772).unwrap()), // 65
     DistNode::make_with_shunt_delta(
       93,
       phasor(zero, zero, @model.cx(0.045, 0.021)),
@@ -922,7 +948,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, zero, @model.cx(0.024, 0.012)),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 74
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 74
     DistNode::make_with_shunt_delta(
       103,
       phasor(zero, zero, @model.cx(0.024, 0.012)),
@@ -938,7 +964,7 @@ fn ieee123_full_base_net() -> DistNet {
         @model.cx(0.042, 0.03),
         @model.cx(0.042, 0.03),
       ),
-    ), // 76
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 1.7320508075688772).unwrap()), // 76
     DistNode::make_with_shunt_delta(
       105,
       phasor(zero, @model.cx(0.024, 0.012), zero),
@@ -956,7 +982,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(@model.cx(0.024, 0.012), zero, zero),
       Phasor::zero(),
       Phasor::zero(),
-    ), // 79
+    ).with_load_zip(LoadZip::new(0.0, 0.0, 1.0, 0.9992600812897368).unwrap()), // 79
     DistNode::make_with_shunt_delta(
       108,
       Phasor::zero(),
@@ -1034,7 +1060,7 @@ fn ieee123_full_base_net() -> DistNet {
       phasor(zero, @model.cx(0.024, 0.012), zero),
       phasor(zero, @model.cx(0.0, 0.02999443289348801), zero),
       Phasor::zero(),
-    ), // 90
+    ).with_load_zip(LoadZip::new(0.0, 1.0, 0.0, 0.9992600812897368).unwrap()), // 90
     DistNode::make_with_shunt_delta(
       121,
       Phasor::zero(),
@@ -2718,7 +2744,16 @@ fn ieee123_full_base_net() -> DistNet {
     ), // regulator_bank
     DistEdge::make_tx(88, 87, tx_4), // xfm1
   ]
-  DistNet::make(nodes, edges, 24, Phasor::balanced(1.0, 0.0))
+  DistNet::make(nodes, edges, 24, Phasor::balanced(1.0, 0.0)).with_source_impedance(
+    z3_symmetric(
+      @model.cx(0.0, 2.8892381656804732e-5),
+      @model.cx(0.0, 2.8892381656804732e-5),
+      @model.cx(0.0, 2.8892381656804732e-5),
+      @model.cx(-3.3881317890172014e-21, -1.1293772630057337e-21),
+      @model.cx(-3.3881317890172014e-21, -1.1293772630057337e-21),
+      @model.cx(-3.3881317890172014e-21, -1.1293772630057337e-21),
+    ),
+  )
 }
 
 ///|
@@ -3688,7 +3723,7 @@ fn ieee123_full_edge_charging() -> Array[Y3] {
 
 ///|
 /// 官方 IEEE 123 全模型（三线，132 母线 / 131 支路）：线路充电 CMatrix 3×3 已并入，
-/// 所有 91 条负荷按额定 S 恒功率载入（Model=2/5 的电压特性未接入，见文件头）。
+/// Model=2/5 负荷按 OpenDSS ZIP 系数随电压缩放，源串联阻抗串入根母线（见文件头）。
 pub fn case_ieee123_full() -> DistNet {
   let base = ieee123_full_base_net()
   with_line_charging_matrix(base, ieee123_full_edge_charging()).unwrap()

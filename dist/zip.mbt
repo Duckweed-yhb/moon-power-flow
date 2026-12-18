@@ -59,10 +59,30 @@ pub fn load_demand_power_zip(
 }
 
 ///|
-/// 回代阶段用的负荷电流：I = conj(S_eff / V)。`zip` 为 None 时是恒功率。
-fn load_current(s : Phasor, v : Phasor, zip : @model.Zip?) -> Phasor {
-  match zip {
-    None => s.map_div(v).conj()
-    Some(z) => zip_adjust_load(s, v, z).map_div(v).conj()
+/// 回代阶段用的负荷电流：I = conj(S_eff / V)。
+/// 节点自带 `LoadZip` 非恒功率时按 `S0·(a0+a1·|V|/v0+a2·(|V|/v0)²)` 逐相缩放；
+/// 默认恒功率时保持旧行为（`zip` 为 None 即恒功率，否则全局 `Zip`）。
+fn load_current(
+  s : Phasor,
+  v : Phasor,
+  zip : @model.Zip?,
+  model : LoadZip,
+) -> Phasor {
+  if !model.is_constant_power() {
+    let fa = model.scale_at(@model.cx_abs(v.a()))
+    let fb = model.scale_at(@model.cx_abs(v.b()))
+    let fc = model.scale_at(@model.cx_abs(v.c()))
+    phasor(
+      @model.cx_scale(s.a(), fa),
+      @model.cx_scale(s.b(), fb),
+      @model.cx_scale(s.c(), fc),
+    )
+    .map_div(v)
+    .conj()
+  } else {
+    match zip {
+      None => s.map_div(v).conj()
+      Some(z) => zip_adjust_load(s, v, z).map_div(v).conj()
+    }
   }
 }

@@ -6,8 +6,8 @@ loader (132 buses / 126 line elements incl. 8 switches / 8 transformers =
 7 regulators + XFM1 / 7 RegControls / 91 loads / 4 capacitors), runs the
 generated MoonBit case, and writes:
 
-  docs/evidence/2026-12-18-ieee123-full-load/baseline.json
-  docs/evidence/2026-12-18-ieee123-full-load/README.md (human summary)
+  docs/evidence/2026-12-18-ieee123-zip-source/baseline.json
+  docs/evidence/2026-12-18-ieee123-zip-source/README.md (human summary)
 
 Stage 1 requires only "loaded correctly + self-consistent convergence +
 element counts match the official DSS".  It is NOT the 0.5% comparison:
@@ -34,7 +34,13 @@ import ieee123_full_loader as L  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTDIR = L.OUTDIR
 BASELINE_JSON = OUTDIR / "baseline.json"
-NOT_PASS_NOTE = "趋势对照，未达 0.5%，M1b 未完成；不是通过性证据"
+PREV_BASELINE_JSON = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-full-load" / "baseline.json"
+NOT_PASS_NOTE = "趋势对照：仍在 0.5% 之外，M1b 未完成；不是通过性证据"
+PREV_TREND_FALLBACK = {
+    "max_dv_pu": 2.0890937912798235e-02,
+    "max_di_pu": 5.0173424351734414e-02,
+    "max_dvuf_pp": 1.4879436655045764e-01,
+}
 
 
 def _finite_complex(z: complex) -> bool:
@@ -169,6 +175,22 @@ def main() -> int:
         if got_py != want or got_mb != want:
             print("count mismatch %s: python=%s moonbit=%s want=%s" % (key, got_py, got_mb, want), file=sys.stderr)
             return 1
+    required_partial = {
+        "loads_model1_constant_power": 59,
+        "loads_model2_zip": 17,
+        "loads_model5_zip": 15,
+        "loads_zip_applied": 32,
+        "source_series_impedance_modeled": 1,
+        "regulators_dynamic": 0,
+        "regcontrols_closed_loop": 0,
+        "xfm1_delta_delta_modeled": 0,
+    }
+    for key, want in required_partial.items():
+        got_py = partial.get(key)
+        got_mb = moon["partial"].get(key)
+        if got_py != want or got_mb != want:
+            print("partial mismatch %s: python=%s moonbit=%s want=%s" % (key, got_py, got_mb, want), file=sys.stderr)
+            return 1
 
     # MoonBit baseline over the same official sets as the OpenDSS baseline.
     mb_i0 = []
@@ -221,6 +243,22 @@ def main() -> int:
         if d > max_dvuf:
             max_dvuf, at_dvuf = d, name
 
+    previous = dict(PREV_TREND_FALLBACK)
+    previous_source = "previous evidence docs/evidence/2026-12-18-ieee123-full-load/baseline.json (0.6.7)"
+    if PREV_BASELINE_JSON.exists():
+        try:
+            prev_doc = json.loads(PREV_BASELINE_JSON.read_text(encoding="utf-8"))
+            prev_trend = prev_doc.get("trend_comparison", {})
+            previous = {
+                "max_dv_pu": float(prev_trend.get("max_dv_pu", previous["max_dv_pu"])),
+                "max_di_pu": float(prev_trend.get("max_di_pu", previous["max_di_pu"])),
+                "max_dvuf_pp": float(prev_trend.get("max_dvuf_pp", previous["max_dvuf_pp"])),
+            }
+        except Exception:
+            pass
+    root_bus_name = "150"
+    mb_root_v = moon["buses"].get(root_bus_name, {})
+    odss_root_v = odss_buses.get(root_bus_name, {})
     baseline = {
         "environment": {
             "opendssdirect": getattr(dss, "__version__", "unknown"),
@@ -239,6 +277,9 @@ def main() -> int:
             "vuf_max_pct": odss_vuf_max,
             "vuf_max_at": odss_vuf_max_bus,
             "vuf_buses_compared": len(odss_3phase_buses),
+            "root_bus_150_v_pu": {
+                str(k): abs(v) for k, v in sorted(odss_root_v.items())
+            },
         },
         "moonbit_baseline": {
             "converged": True,
@@ -248,6 +289,9 @@ def main() -> int:
             "max_i0_at": mb_i0_at,
             "vuf_max_pct": mb_vuf_max,
             "vuf_max_at": mb_vuf_max_bus,
+            "root_bus_150_v_pu": {
+                str(k): abs(v) for k, v in sorted(mb_root_v.items())
+            },
             "moonbit_counts_line": moon["counts"],
             "moonbit_partial_line": moon["partial"],
         },
@@ -260,6 +304,12 @@ def main() -> int:
             "max_dvuf_at": at_dvuf,
             "within_0_5_percent": False,
             "status_note": NOT_PASS_NOTE,
+        },
+        "previous_0_6_7": {
+            "source": previous_source,
+            "max_dv_pu": previous["max_dv_pu"],
+            "max_di_pu": previous["max_di_pu"],
+            "max_dvuf_pp": previous["max_dvuf_pp"],
         },
     }
     OUTDIR.mkdir(parents=True, exist_ok=True)
@@ -276,8 +326,11 @@ def main() -> int:
         baseline["opendss_reference"]["iterations"],
         odss_i0_max_a, odss_i0_at, odss_vuf_max, odss_vuf_max_bus,
     ))
-    print("[trend comparison] max |dV|=%.6e pu @ %s; max |dI|=%.6e pu @ %s; max |dVUF|=%.6e pp @ %s" % (
+    print("[trend comparison new 0.6.8] max |dV|=%.6e pu @ %s; max |dI|=%.6e pu @ %s; max |dVUF|=%.6e pp @ %s" % (
         max_dv, at_dv, max_di, at_di, max_dvuf, at_dvuf,
+    ))
+    print("[trend comparison previous 0.6.7] max |dV|=%.6e pu; max |dI|=%.6e pu; max |dVUF|=%.6e pp" % (
+        previous["max_dv_pu"], previous["max_di_pu"], previous["max_dvuf_pp"],
     ))
     print("M1b stage 1 load + self-consistent solve OK; " + NOT_PASS_NOTE)
     print("wrote " + str(BASELINE_JSON))

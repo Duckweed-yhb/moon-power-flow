@@ -213,6 +213,90 @@ pub fn Z3::mul(self : Z3, i : Phasor) -> Phasor {
 }
 
 ///|
+/// 该 3x3 阻抗矩阵是否全零。
+pub fn Z3::is_zero(self : Z3) -> Bool {
+  let nz = fn(z : @model.Cx) -> Bool { z.re() != 0.0 || z.im() != 0.0 }
+  !(nz(self.aa) ||
+  nz(self.bb) ||
+  nz(self.cc) ||
+  nz(self.ab) ||
+  nz(self.ac) ||
+  nz(self.bc))
+}
+
+///|
+/// 负荷电压静特性：`S(V) = S0 · (a0 + a1·(|V|/v0) + a2·(|V|/v0)²)`。
+/// `a0/a1/a2` 分别对应恒功率 / 恒电流 / 恒阻抗；`v0` 为额定电压（p.u.）。
+pub struct LoadZip {
+  a0 : Double
+  a1 : Double
+  a2 : Double
+  v0 : Double
+}
+
+///|
+/// 构造负荷电压静特性；系数需为非负有限数，`v0` 需为正有限数。
+pub fn LoadZip::new(
+  a0 : Double,
+  a1 : Double,
+  a2 : Double,
+  v0 : Double,
+) -> Result[LoadZip, String] {
+  if a0.is_nan() || a0 < 0.0 || a0 > 1.0e308 {
+    return Err("load zip: a0 must be a non-negative finite number")
+  }
+  if a1.is_nan() || a1 < 0.0 || a1 > 1.0e308 {
+    return Err("load zip: a1 must be a non-negative finite number")
+  }
+  if a2.is_nan() || a2 < 0.0 || a2 > 1.0e308 {
+    return Err("load zip: a2 must be a non-negative finite number")
+  }
+  if v0.is_nan() || v0 <= 0.0 || v0 > 1.0e308 {
+    return Err("load zip: v0 must be a positive finite number")
+  }
+  Ok({ a0, a1, a2, v0, })
+}
+
+///|
+/// 默认恒功率特性（旧行为）。
+pub fn LoadZip::constant_power() -> LoadZip {
+  { a0: 1.0, a1: 0.0, a2: 0.0, v0: 1.0, }
+}
+
+///|
+pub fn LoadZip::a0(self : LoadZip) -> Double {
+  self.a0
+}
+
+///|
+pub fn LoadZip::a1(self : LoadZip) -> Double {
+  self.a1
+}
+
+///|
+pub fn LoadZip::a2(self : LoadZip) -> Double {
+  self.a2
+}
+
+///|
+pub fn LoadZip::v0(self : LoadZip) -> Double {
+  self.v0
+}
+
+///|
+/// 按电压模长缩放负荷功率：`a0 + a1·(|V|/v0) + a2·(|V|/v0)²`。
+pub fn LoadZip::scale_at(self : LoadZip, v_mag : Double) -> Double {
+  let r = v_mag / self.v0
+  self.a0 + self.a1 * r + self.a2 * r * r
+}
+
+///|
+/// 是否为默认恒功率（未设置电压相关特性）。
+pub fn LoadZip::is_constant_power(self : LoadZip) -> Bool {
+  self.a0 == 1.0 && self.a1 == 0.0 && self.a2 == 0.0
+}
+
+///|
 /// 对称 3x3 复导纳矩阵（并联充电导纳；含相间互导纳 Y_ab = Y_ba 等）。
 /// 只存上三角六个元素；用于线路 pi 模型的 CMatrix 3x3 折算结果。
 pub struct Y3 {
@@ -394,6 +478,7 @@ pub struct DistNode {
   y_shunt : Phasor
   y_shunt_matrix : Y3
   s_delta : Phasor
+  load_zip : LoadZip
 }
 
 ///|
@@ -405,6 +490,7 @@ pub fn DistNode::make(id : Int32, s : Phasor) -> DistNode {
     y_shunt: Phasor::zero(),
     y_shunt_matrix: y3_zero(),
     s_delta: Phasor::zero(),
+    load_zip: LoadZip::constant_power(),
   }
 }
 
@@ -415,7 +501,14 @@ pub fn DistNode::make_with_shunt(
   s : Phasor,
   y_shunt : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt, y_shunt_matrix: y3_zero(), s_delta: Phasor::zero(), }
+  {
+    id,
+    s,
+    y_shunt,
+    y_shunt_matrix: y3_zero(),
+    s_delta: Phasor::zero(),
+    load_zip: LoadZip::constant_power(),
+  }
 }
 
 ///|
@@ -425,7 +518,14 @@ pub fn DistNode::make_with_delta(
   s : Phasor,
   s_delta : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt: Phasor::zero(), y_shunt_matrix: y3_zero(), s_delta, }
+  {
+    id,
+    s,
+    y_shunt: Phasor::zero(),
+    y_shunt_matrix: y3_zero(),
+    s_delta,
+    load_zip: LoadZip::constant_power(),
+  }
 }
 
 ///|
@@ -436,7 +536,14 @@ pub fn DistNode::make_with_shunt_delta(
   y_shunt : Phasor,
   s_delta : Phasor,
 ) -> DistNode {
-  { id, s, y_shunt, y_shunt_matrix: y3_zero(), s_delta, }
+  {
+    id,
+    s,
+    y_shunt,
+    y_shunt_matrix: y3_zero(),
+    s_delta,
+    load_zip: LoadZip::constant_power(),
+  }
 }
 
 ///|
@@ -447,7 +554,14 @@ pub fn DistNode::make_with_shunt_matrix(
   y_shunt : Phasor,
   y_shunt_matrix : Y3,
 ) -> DistNode {
-  { id, s, y_shunt, y_shunt_matrix, s_delta: Phasor::zero(), }
+  {
+    id,
+    s,
+    y_shunt,
+    y_shunt_matrix,
+    s_delta: Phasor::zero(),
+    load_zip: LoadZip::constant_power(),
+  }
 }
 
 ///|
@@ -457,13 +571,39 @@ pub fn DistNode::with_shunt_matrix(
   y_shunt : Phasor,
   y_shunt_matrix : Y3,
 ) -> DistNode {
-  { id: self.id, s: self.s, y_shunt, y_shunt_matrix, s_delta: self.s_delta, }
+  {
+    id: self.id,
+    s: self.s,
+    y_shunt,
+    y_shunt_matrix,
+    s_delta: self.s_delta,
+    load_zip: self.load_zip,
+  }
 }
 
 ///|
 /// 3x3 并联导纳矩阵（含相间互导纳，p.u.）。
 pub fn DistNode::shunt_admittance_matrix(self : DistNode) -> Y3 {
   self.y_shunt_matrix
+}
+
+///|
+/// 复制母线并替换负荷电压静特性，其余字段不变。
+pub fn DistNode::with_load_zip(self : DistNode, load_zip : LoadZip) -> DistNode {
+  {
+    id: self.id,
+    s: self.s,
+    y_shunt: self.y_shunt,
+    y_shunt_matrix: self.y_shunt_matrix,
+    s_delta: self.s_delta,
+    load_zip,
+  }
+}
+
+///|
+/// 该母线的负荷电压静特性（默认恒功率）。
+pub fn DistNode::load_zip(self : DistNode) -> LoadZip {
+  self.load_zip
 }
 
 ///|
@@ -747,6 +887,7 @@ pub struct DistNet {
   edges : Array[DistEdge]
   root_id : Int32
   v_root : Phasor
+  source_z : Z3
 }
 
 ///|
@@ -758,7 +899,26 @@ pub fn DistNet::make(
   root_id : Int32,
   v_root : Phasor,
 ) -> DistNet {
-  { nodes, edges, root_id, v_root, }
+  let zero = @model.cx(0.0, 0.0)
+  { nodes, edges, root_id, v_root, source_z: z3_diag(zero, zero, zero), }
+}
+
+///|
+/// 复制网络并设置源串联阻抗（接在理想源与根母线之间，3x3 p.u.）。
+pub fn DistNet::with_source_impedance(self : DistNet, source_z : Z3) -> DistNet {
+  {
+    nodes: self.nodes,
+    edges: self.edges,
+    root_id: self.root_id,
+    v_root: self.v_root,
+    source_z,
+  }
+}
+
+///|
+/// 源串联阻抗（默认全零，即根母线为理想 1.0 p.u.）。
+pub fn DistNet::source_impedance(self : DistNet) -> Z3 {
+  self.source_z
 }
 
 ///|

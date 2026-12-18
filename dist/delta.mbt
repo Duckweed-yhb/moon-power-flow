@@ -29,12 +29,38 @@ fn branch_current(s : @model.Cx, v_branch : @model.Cx) -> @model.Cx {
 ///|
 /// 三角支路负荷换算到三相线电流（取用方向），`sw` 为逐相供电状态。
 pub fn delta_line_current(s_delta : Phasor, v : Phasor, sw : Switch) -> Phasor {
+  delta_line_current_model(s_delta, v, sw, LoadZip::constant_power())
+}
+
+///|
+/// 带电压静特性的三角支路负荷（逐线电压模长按 `model.scale_at` 缩放）。
+pub fn delta_line_current_model(
+  s_delta : Phasor,
+  v : Phasor,
+  sw : Switch,
+  model : LoadZip,
+) -> Phasor {
   let v_ab = @model.cx_sub(v.a(), v.b())
   let v_bc = @model.cx_sub(v.b(), v.c())
   let v_ca = @model.cx_sub(v.c(), v.a())
-  let i_ab = branch_current(s_delta.a(), v_ab)
-  let i_bc = branch_current(s_delta.b(), v_bc)
-  let i_ca = branch_current(s_delta.c(), v_ca)
+  let s_ab = if model.is_constant_power() {
+    s_delta.a()
+  } else {
+    @model.cx_scale(s_delta.a(), model.scale_at(@model.cx_abs(v_ab)))
+  }
+  let s_bc = if model.is_constant_power() {
+    s_delta.b()
+  } else {
+    @model.cx_scale(s_delta.b(), model.scale_at(@model.cx_abs(v_bc)))
+  }
+  let s_ca = if model.is_constant_power() {
+    s_delta.c()
+  } else {
+    @model.cx_scale(s_delta.c(), model.scale_at(@model.cx_abs(v_ca)))
+  }
+  let i_ab = branch_current(s_ab, v_ab)
+  let i_bc = branch_current(s_bc, v_bc)
+  let i_ca = branch_current(s_ca, v_ca)
   let ia = @model.cx_sub(i_ab, i_ca)
   let ib = @model.cx_sub(i_bc, i_ab)
   let ic = @model.cx_sub(i_ca, i_bc)

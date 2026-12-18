@@ -27,7 +27,7 @@ import opendssdirect as dss
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MASTER = ROOT / "cases" / "ieee123" / "IEEE123Master.dss"
-OUTDIR = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-full-load"
+OUTDIR = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-zip-source"
 
 S_BASE_KVA = 5000.0
 V_BASE_KV = 4.16
@@ -238,7 +238,29 @@ def extract_capacitors(bus_meta: dict[str, dict]) -> list[dict]:
     return out
 
 
-def extract_loads() -> list[dict]:
+def _zip_coefficients(model: int, zipv_raw: list[float]) -> tuple[float, float, float, str]:
+    """Read OpenDSS ZIP weighting factors; map Model 1/2/5 when ZIPV is all zero.
+
+    OpenDSS only fills Loads.ZipV() for Model=8 (ZIPV); on the official IEEE 123
+    loads (Model=1/2/5) opendssdirect 0.9.4 reports [0,0,0,0,0,0,0].  When
+    OpenDSS reports nonzero P weights we use them verbatim.  Otherwise the
+    exact OpenDSS Model laws apply (Model=1 constant P, Model=2 constant Z,
+    Model=5 constant I); the model code itself is read from opendssdirect.
+    """
+    p = [float(x) for x in zipv_raw[0:3]] if len(zipv_raw) >= 3 else [0.0, 0.0, 0.0]
+    q = [float(x) for x in zipv_raw[3:6]] if len(zipv_raw) >= 6 else [0.0, 0.0, 0.0]
+    if any(abs(x) > 1.0e-12 for x in p):
+        if any(abs(p[i] - q[i]) > 1.0e-9 for i in range(3)):
+            raise RuntimeError("load ZipV P/Q weights differ; single-coefficient model cannot represent")
+        return p[0], p[1], p[2], "opendss_zipv"
+    mapping = {1: (1.0, 0.0, 0.0), 2: (0.0, 0.0, 1.0), 5: (0.0, 1.0, 0.0)}
+    if model not in mapping:
+        raise RuntimeError("load Model=%d has no ZipV weights and is not a supported 1/2/5 model" % model)
+    a0, a1, a2 = mapping[model]
+    return a0, a1, a2, "opendss_model_%d" % model
+
+
+def extract_loads(bus_meta: dict[str, dict]) -> list[dict]:
     elems = list(dss.Circuit.AllElementNames())
     names = sorted(el.split(".", 1)[1].lower() for el in elems if el.lower().startswith("load."))
     out = []
@@ -251,6 +273,7 @@ def extract_loads() -> list[dict]:
         kv = float(dss.Loads.kV())
         kw = float(dss.Loads.kW())
         kvar = float(dss.Loads.kvar())
+        zipv_raw = [float(x) for x in dss.Loads.ZipV()]
         bn = list(dss.CktElement.BusNames())
         if not bn:
             raise RuntimeError("load %s has no bus" % name)
@@ -264,6 +287,17 @@ def extract_loads() -> list[dict]:
                 raise RuntimeError("load %s wye with unexpected nodes: %s" % (name, nodes))
         p_pu = kw * 3.0 / (phases * S_BASE_KVA)
         q_pu = kvar * 3.0 / (phases * S_BASE_KVA)
+        base_ln = float(bus_meta[bus]["kvbase_ln"])
+        if delta:
+            # 三角负荷电压基准是线电压：本库 |v_ab| 为相基准标幺，额定幅值
+            # √3；OpenDSS 的 kV 也是线电压。故 V0 = kV·√3/(√3·kvbase_ln)
+            # = kV / kvbase_ln（相基准下 ≈√3）。
+            v0_pu = kv / base_ln
+        elif phases == 3:
+            v0_pu = (kv / math.sqrt(3.0)) / base_ln
+        else:
+            v0_pu = kv / base_ln
+        a0, a1, a2, coeff_source = _zip_coefficients(model, zipv_raw)
         out.append({
             "name": name,
             "bus": bus,
@@ -277,6 +311,12 @@ def extract_loads() -> list[dict]:
             "kvar": kvar,
             "p_pu": p_pu,
             "q_pu": q_pu,
+            "zipv_raw": zipv_raw,
+            "zip_coeff_source": coeff_source,
+            "a0": a0,
+            "a1": a1,
+            "a2": a2,
+            "v0_pu": v0_pu,
         })
     return out
 
@@ -366,16 +406,36 @@ def extract_regcontrols(transformer_names: list[str]) -> list[dict]:
 
 
 def extract_source() -> dict:
+    basekv = _parse_single_float(_query("vsource.source.basekv"))
+    pu = _parse_single_float(_query("vsource.source.pu"))
+    r1 = _parse_single_float(_query("vsource.source.r1"))
+    x1 = _parse_single_float(_query("vsource.source.x1"))
+    r0 = _parse_single_float(_query("vsource.source.r0"))
+    x0 = _parse_single_float(_query("vsource.source.x0"))
+    # 源序阻抗到网络基准：Z_base = V_LL_base^2 / (S_base/1000) = 4.16^2/5 = 3.46112 Ω
+    z_base = basekv * basekv / (S_BASE_KVA / 1000.0)
+    z0 = complex(r0, x0) / z_base
+    z1 = complex(r1, x1) / z_base
+    z2 = z1
+    a = cmath.rect(1.0, 2.0 * math.pi / 3.0)
+    a2 = a * a
+    zaa = (z0 + z1 + z2) / 3.0
+    zab = (z0 + a2 * z1 + a * z2) / 3.0
+    z_pu = [[zaa, zab, zab], [zab, zaa, zab], [zab, zab, zaa]]
     return {
         "name": "source",
-        "basekv": _parse_single_float(_query("vsource.source.basekv")),
-        "pu": _parse_single_float(_query("vsource.source.pu")),
-        "r1": _parse_single_float(_query("vsource.source.r1")),
-        "x1": _parse_single_float(_query("vsource.source.x1")),
-        "r0": _parse_single_float(_query("vsource.source.r0")),
-        "x0": _parse_single_float(_query("vsource.source.x0")),
+        "basekv": basekv,
+        "pu": pu,
+        "r1": r1,
+        "x1": x1,
+        "r0": r0,
+        "x0": x0,
         "bus1": _query("vsource.source.bus1").lower(),
         "phases": int(_parse_single_float(_query("vsource.source.phases"))),
+        "z_base_ohm": z_base,
+        "z0_pu": z0,
+        "z1_pu": z1,
+        "z_pu": z_pu,
     }
 
 
@@ -445,7 +505,7 @@ def extract_all() -> dict:
     bus_names, buses = extract_buses()
     bus_meta = {b["name"]: b for b in buses}
     lines = extract_lines(bus_meta)
-    loads = extract_loads()
+    loads = extract_loads(bus_meta)
     capacitors = extract_capacitors(bus_meta)
     transformers = extract_transformers(bus_meta)
     transformer_names = [t["name"] for t in transformers]
@@ -560,9 +620,14 @@ def extract_all() -> dict:
     node_s = {name: [complex(0.0, 0.0) for _ in range(3)] for name in bus_names}
     node_delta = {name: [complex(0.0, 0.0) for _ in range(3)] for name in bus_names}
     node_shunt = {name: [complex(0.0, 0.0) for _ in range(3)] for name in bus_names}
+    node_zip = {}
     for ld in loads:
         s = complex(ld["p_pu"], ld["q_pu"])
         bus = ld["bus"]
+        coeff = (ld["a0"], ld["a1"], ld["a2"], ld["v0_pu"])
+        if bus in node_zip and node_zip[bus] != coeff:
+            raise RuntimeError("bus %s has mixed load voltage models: %s vs %s" % (bus, node_zip[bus], coeff))
+        node_zip[bus] = coeff
         if ld["delta"]:
             pair = tuple(sorted(ld["nodes"]))
             comp = { (1, 2): 0, (2, 3): 1, (1, 3): 2 }.get(pair)
@@ -583,6 +648,9 @@ def extract_all() -> dict:
         for node in cap["nodes"]:
             p = node - 1
             node_shunt[cap["bus"]][p] += y
+    for name in bus_names:
+        if name not in node_zip:
+            node_zip[name] = (1.0, 0.0, 0.0, 1.0)
 
     load_stats = {
         "loads": len(loads),
@@ -619,13 +687,14 @@ def extract_all() -> dict:
         "regcontrols_closed_loop": 0,
         "loads_loaded": len(loads),
         "loads_model1_constant_power": load_stats["loads_model1"],
-        "loads_model2_loaded_as_constant_power": load_stats["loads_model2"],
-        "loads_model5_loaded_as_constant_power": load_stats["loads_model5"],
-        "loads_zip_voltage_sensitive_applied": 0,
+        "loads_model2_zip": load_stats["loads_model2"],
+        "loads_model5_zip": load_stats["loads_model5"],
+        "loads_zip_applied": load_stats["loads_model2"] + load_stats["loads_model5"],
+        "loads_zip_voltage_sensitive_applied": load_stats["loads_model2"] + load_stats["loads_model5"],
         "xfm1_loaded": len(xfm1s),
-        "xfm1_delta_delta_modelled": 0,
-        "xfm1_modelled_as_wye_equivalent": len(xfm1s),
-        "source_series_impedance_modelled": 0,
+        "xfm1_delta_delta_modeled": 0,
+        "xfm1_modeled_as_wye_equivalent": len(xfm1s),
+        "source_series_impedance_modeled": 1,
         "capacitors_loaded": len(capacitors),
         "switches_loaded": len(switches),
         "line_elements_loaded": len(lines),
@@ -658,6 +727,7 @@ def extract_all() -> dict:
         "node_s": node_s,
         "node_delta": node_delta,
         "node_shunt": node_shunt,
+        "node_zip": node_zip,
     }
 
 

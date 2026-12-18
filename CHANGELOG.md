@@ -2,6 +2,20 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.8] - 2026-12-18
+
+### 新增（IEEE 123 全模型 M1b 阶段 2 第一块：Model=2/5 ZIP 电压特性 + 源串联阻抗）
+
+- `dist/model.mbt` 新增 `LoadZip`（`a0/a1/a2/v0`，非负有限且 `v0>0`，`scale_at(|V|)=a0+a1·|V|/v0+a2·(|V|/v0)²`，`is_constant_power()`）；`DistNode` 增 `load_zip`（构造器默认恒功率，`with_load_zip` / `load_zip()`，`with_shunt_matrix` 保留）；`DistNet` 增 `source_z : Z3`（默认零，`with_source_impedance` / `source_impedance()`）。
+- `dist/zip.mbt` 回代 `load_current` 对非恒功率节点按逐相 `|V|` 缩放 `S0` 再算 `conj(S/V)`；`dist/delta.mbt` 新增 `delta_line_current_model`（按 `|v_ab|/|v_bc|/|v_ca|` 逐支路缩放）；`dist/sweep.mbt` 回代接入 `node.load_zip()`，前推每轮按 `V_root = E_source − Z_source·I_source` 更新根母线电压（`I_source` 为根出口支路电流之和并经 `tx_primary_current` 折算），计入 `max_dV`，零源阻抗保持旧行为；`sweep4` 也接 `load_zip`（无源阻抗）；`dist/charging.mbt` 的 `with_line_charging` / `with_line_charging_matrix` 保留 `load_zip` 与 `source_impedance`。
+- `scripts/ieee123_full_loader.py`：逐条读 `Loads.Model()` 与 `Loads.ZipV()`；官方 91 条负荷 `ZipV` 全零（仅 Model=8 用），按 Model 映射 1→`(1,0,0)`、2→`(0,0,1)`、5→`(0,1,0)`（`zip_coeff_source = opendss_model_*`；`ZipV` 非零则原样用其 P 权重并要求 P/Q 一致）；`v0_pu` 按接线折算（Wye 单相 `kV/kvbase_ln`、Wye 三相 `(kV/√3)/kvbase_ln`、Delta 单相 `kV/kvbase_ln ≈ 1.732`，本库 `|v_ab|` 为相基准标幺）；同母线系数不一致报错。`extract_source` 增 `z_base_ohm = 4.16²/5 = 3.46112 Ω`、`z0/z1/z_pu`，按 `z0=(R0+jX0)/Z_base`、`z1=z2=(R1+jX1)/Z_base`、`zaa=(z0+z1+z2)/3`、`zab=(z0+a²·z1+a·z2)/3` 由序阻抗转相矩阵（本算例 `z0=z1=z2=j2.889238e-5 p.u.`，`zaa` 同值、`zab≈0`）。`partial` 增 `loads_model1_constant_power=59`、`loads_model2_zip=17`、`loads_model5_zip=15`、`loads_zip_applied=32`、`loads_zip_voltage_sensitive_applied=32`、`xfm1_delta_delta_modeled=0`、`xfm1_modeled_as_wye_equivalent=1`、`source_series_impedance_modeled=1`；返回增 `node_zip`。
+- `scripts/gen_ieee123_full.py` 重新生成 `dist/ieee123_full.mbt`：非恒功率母线生成 `.with_load_zip(LoadZip::new(a0,a1,a2,v0).unwrap())`，`DistNet::make(...).with_source_impedance(z3)`；计数增 `loads_model1_constant_power / loads_model2_zip / loads_model5_zip / loads_zip_applied / xfm1_delta_delta_modeled / source_series_impedance_modeled`。
+- 单测 `dist/ieee123_full_test.mbt` 更新计数断言并新增 3 条：`ieee123 full: load model ZIP coefficients parsed (Model 1/2/5)`（母线 1/100/10 分别为 Model=1/2/5，`v0∈(0.999,1.0)`）、`constant-impedance load power decreases at lower voltage`（1→2 两节点根 1.0 vs 0.8，恒阻抗有效功率与支路电流均下降）、`ieee123 full: source impedance makes root bus voltage below 1.0`（`source_impedance` 非零，母线 150 三相模长 `(0.999,1.0)`）；四后端测试 259 → **262**。
+- 全模型实测（`scripts/check_ieee123_full.py`，`controlmode=off`，tol `1e-10` 未改）：MoonBit **10 迭代**（solver max |dV| `5.890828e-11 p.u.`）、max |I0| `58.269580 A @ l115`、VUF max `1.191434 % @ 300`；OpenDSS 参考 3 迭代、`56.388417 A @ l115`、`1.143379 % @ 300`。根母线 150 两侧电压（0.6.8 MoonBit / OpenDSS）：`0.999989617 / 0.999993881 / 0.999992803` vs `0.999989782 / 0.999993878 / 0.999992797`，不再是理想 1.0 p.u.。
+- 趋势对照（只报差值，**仍在 0.5% 之外，M1b 未完成**，不写成已通过）：`max |dV| 1.695597e-02 p.u. @ 610.1`、`max |dI| 9.739914e-03 p.u. @ l115.1`、`VUF 差 4.919258e-02 百分点 @ 95`；较 0.6.7（`2.089094e-02 / 5.017342e-02 / 1.487944e-01`，位置 `610.1 / l115.1 / 300`）均缩小，但仍未达 0.5%（最大电压差位置 610.1 与 XFM1 Δ-Δ 未建模对应）。**部分接入更新**：ZIP 电压敏感 32/32、源阻抗 1/1 已接入；仍部分接入 `RegControl` 闭环 0/7（7/7 参数已入清单，调节器固定默认档位）与 `XFM1` Δ-Δ 0/1（星形等值）；本轮不碰这两项。
+- 文档与证据：`docs/evidence/2026-12-18-ieee123-zip-source/{baseline.json,opendss_elements.json,README.md}`（ZIP 与源阻抗公式、系数来源、新旧对照、根母线电压、部分接入表、复现命令）；`docs/VERIFICATION.md`（新增 §3.1.11、头部与 §5/§6 同步 262/262 与全模型更新）；`docs/SCOPE.md`、`docs/ROADMAP.md`、`README.md`、`README_EN.md`、`DELIVERY.md`、`docs/ieee123-gap.md`、`cases/ieee123/README.md` 同步；安装锚点 0.6.8，`moon.mod` 0.6.8。
+- 回归（2026-12-18）：18 个 `check_*.py` 全部 exit 0（容差、既有 `KNOWN-DIFFERENCE`、官方 DSS 均未改）；四后端测试 native / js / wasm / wasm-gc 各 262/262；`check-release.ps1` 通过。
+
 ## [0.6.7] - 2026-12-18
 
 ### 新增（IEEE 123 全模型 M1b 阶段 1：全量载入 + 自洽求解基线，部分接入）
