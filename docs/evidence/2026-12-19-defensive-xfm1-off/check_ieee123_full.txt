@@ -1,0 +1,11 @@
+official counts: {"buses": 132, "capacitors": 4, "line_charging_edges": 126, "line_elements": 126, "linecode_lines": 118, "loads": 91, "loads_delta": 7, "loads_model1": 59, "loads_model2": 17, "loads_model5": 15, "loads_single_phase": 89, "loads_three_phase": 2, "loads_wye": 84, "network_edges": 131, "regcontrols": 7, "regulator_branches": 4, "regulators": 7, "switches": 8, "transformer_branches": 5, "transformers": 8, "xfm1": 1}
+partial: {"capacitors_loaded": 4, "line_elements_loaded": 126, "loads_loaded": 91, "loads_model1_constant_power": 59, "loads_model2_zip": 17, "loads_model5_zip": 15, "loads_zip_applied": 32, "loads_zip_voltage_sensitive_applied": 32, "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)", "regcontrol_windings": [2], "regcontrols_closed_loop": 7, "regcontrols_delay_sec": [15.0], "regcontrols_loaded": 7, "regcontrols_tap_delay_sec": [2.0], "regulator_branches": 4, "regulators_dynamic": 7, "regulators_fixed_default_tap": 0, "regulators_loaded": 7, "source_series_impedance_modeled": 1, "switches_loaded": 8, "xfm1_connection": "delta-delta", "xfm1_delta_delta_modeled": 1, "xfm1_loaded": 1, "xfm1_modeled_as_wye_equivalent": 0, "xfm1_zero_sequence_blocked": 1}
+[moonbit baseline] iterations=10 solver max |dV|=1.373e-11 pu max |I0|=58.849010 A @ l115 VUF max=1.061458 % @ 160
+[opendss reference] iterations=18 max |I0|=58.851012 A @ sw1 VUF max=1.061497 % @ 160
+[trend comparison new 0.6.9] max |dV|=5.486210e-06 pu @ 83.1; max |dI|=2.412898e-05 pu @ l115.3; max |dVUF|=1.555525e-04 pp @ 300
+[trend comparison previous 0.6.8] max |dV|=1.695597e-02 pu; max |dI|=9.739914e-03 pu; max |dVUF|=4.919258e-02 pp
+[regcontrol taps] moonbit={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6} opendss={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6}
+M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): PASS
+[defensive fixed-tap XFM1-only vs OpenDSS controlmode=off] max |dV|=2.464782e-03 pu @ 114.1; max |dI|=9.739914e-03 pu @ l115.1; max |dVUF|=4.919258e-02 pp @ 95
+defensive fixed-tap XFM1-only criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-xfm1-regcontrol\baseline.json

@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-19（`0.6.9`；M1 进度拆 M1a / M1b；M1b 达标并移入 §3 第 14 项；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-19（`0.6.10`；IEEE 123 两种口径并列达标；新增 §3 第 15 项 IEEE 34 Mod 2；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -54,7 +54,8 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 | 11 | 逐支路逐相 N-1 开相筛查 | `dist/contingency.mbt` | `dist/contingency_test.mbt`、`dist/contingency_failure_test.mbt` | E3：测试构造成功 / 未收敛 / 拒绝 / 失电四类场景并断言分级与排序（规格即定义） |
 | 12 | 规模与内存基准（不是性能承诺） | `examples/scale_demo`、`examples/bench_memory`、`examples/bench_wallclock` | —（基准程序本身） | E2：4→5000 节点迭代数恒为 5；单次峰值 RSS `6.621 / 6.637 / 6.645 / 6.824 / 11.754 MiB`，底噪 `7.234 MiB`（§4.1–§4.2） |
 | 13 | 三算例同输入同解对照（IEEE 33 / CIGRE MV / Kerber） | `dist/case33.mbt`、`dist/cigre_mv.mbt`、`dist/kerber.mbt` | `dist/case33_test.mbt`、`dist/cigre_mv_test.mbt`、`dist/kerber_test.mbt` | E1：逐母线最大差 `2.247e-9` / `1.406e-8` / `8.943e-10 p.u.`，口径见 §4 |
-| 14 | IEEE 123 全模型（三线，132 母线；M1b：XFM1 Δ-Δ 零序阻断 + RegControl 7/7 闭环 + Model=2/5 ZIP + 源串联阻抗 + CMatrix 3×3） | `dist/ieee123_full.mbt`、`dist/regcontrol.mbt`、`dist/txshift.mbt`、`dist/zip.mbt`、`dist/sweep.mbt`、`dist/model.mbt` | `dist/ieee123_full_test.mbt`、`dist/regcontrol_test.mbt`、`dist/txshift_test.mbt`、`dist/zip_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `5.486210e-06 p.u.@83.1`（≤5e-3 达标）、max \|dI\| `2.412898e-05 p.u.@l115.3`、VUF 差 `1.555525e-04` 百分点@300；7 抽头 `6/0/2/0/10/4/6` 与 OpenDSS 逐项一致；`scripts/check_ieee123_full.py`；`docs/VERIFICATION.md` §3.1.12、证据 `docs/evidence/2026-12-19-xfm1-regcontrol/` |
+| 14 | IEEE 123 全模型（三线，132 母线；M1b：XFM1 Δ-Δ 零序阻断 + RegControl 7/7 闭环 + Model=2/5 ZIP + 源串联阻抗 + CMatrix 3×3） | `dist/ieee123_full.mbt`、`dist/regcontrol.mbt`、`dist/txshift.mbt`、`dist/zip.mbt`、`dist/sweep.mbt`、`dist/model.mbt` | `dist/ieee123_full_test.mbt`、`dist/regcontrol_test.mbt`、`dist/txshift_test.mbt`、`dist/zip_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `5.486210e-06 p.u.@83.1`（≤5e-3 达标）、max \|dI\| `2.412898e-05 p.u.@l115.3`、VUF 差 `1.555525e-04` 百分点@300；7 抽头 `6/0/2/0/10/4/6` 与 OpenDSS 逐项一致；`scripts/check_ieee123_full.py`；`docs/VERIFICATION.md` §3.1.12、证据 `docs/evidence/2026-12-19-xfm1-regcontrol/`；0.6.10 防御性固定档位口径 max \|dV\| `2.464782e-03 p.u.@114.1`（同判据 ≤5e-3 达标），两种口径并列见 §3.1.12 与 `docs/evidence/2026-12-19-defensive-xfm1-off/` |
+| 15 | IEEE 34 全模型（三线，Mod 2，56 母线；三电压等级 69/24.9/4.16 kV；SubXF Δ-Y + XFM1 Y-Y + 6 台单相调节器 / 6 RegControl 闭环；CMatrix 3×3 + ZIP 18 条 + Δ 负荷 20 条） | `dist/ieee34.mbt`、`dist/regcontrol.mbt`（`run_regcontrol_opendss_static`） | `dist/ieee34_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `1.730434e-05 p.u.@890.1`（≤5e-3 达标）、max \|dI\| `2.950491e-03 p.u.@l5.1`、max \|dVUF\| `1.564627e-04 pp@888`；6 最终抽头 `13/5/5/12/12/12` 与 OpenDSS 逐项一致；`scripts/check_ieee34_opendss.py`；`docs/VERIFICATION.md` §3.1.13、证据 `docs/evidence/2026-12-19-ieee34/` |
 
 ## 4. 三算例同解的唯一口径表
 
@@ -183,6 +184,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   全模型（M1b）当时未做；2026-12-18 再补：0.6.6 把 `Y3` 纳入 `network_io` JSON 往返并补齐单负荷子集 cmatrix ON/OFF（三组子集口径一致）；2026-12-18 0.6.7 已把**全模型 M1b 阶段 1 载入并自洽求解（部分接入），阶段 2 对照未达**（未达 0.5%，M1b 未完成）；2026-12-18 0.6.8 接入 ZIP 32/32 与源阻抗 1/1（阶段 2 第一块），趋势差值缩小但仍在 0.5% 之外；2026-12-19 0.6.9 接入 XFM1 Δ-Δ 1/1 与 RegControl 7/7，两侧 `controlmode=static` 同口径下 max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3（M1b 达标），7 抽头逐项一致，M1 完成并移入 §3 第 14 项。
 - 本轮（0.6.9）已做 M1b 达标：XFM1 Δ-Δ 1/1、RegControl 7/7、ZIP 32/32、源阻抗 1/1 全量接入（同口径 `controlmode=static`，max |dV| 5.486e-6 p.u.@83.1 ≤5e-3）；剩余非本轮：真秒级 Delay/TapDelay（M2）；本轮不改
   放宽容差、不改既有 `KNOWN-DIFFERENCE`，也不把 M1 升到 §3「已支持」。
+- 2026-12-19（0.6.10）：IEEE 123 两种口径并列达标（口径 A 闭环 `controlmode=static` max |dV| 5.486210e-06 p.u.@83.1；口径 B 防御性 `controlmode=off` + 仅补 XFM1 Δ-Δ + 固定 tap=1 max |dV| 2.464782e-03 p.u.@114.1，均 ≤5e-3；口径 B 的 max |dI|/VUF 仍是 0.6.8 残差，结论严格限定为 max |dV| 判据）；第二非 123 算例 IEEE 34 Mod 2 已纳入 §3 第 15 项；IEEE 123 第二参照保持 OpenDSS（pandapower 不能表达 123 的逐项清单见 `docs/PANDAPOWER-123.md`），已有 IEEE 33 / IEEE 13 pandapower 对照口径不变。
 
 **M2 调压器真秒级时序与分接头机械约束**
 - 缺：`Delay=15 s` / `TapDelay=2 s` 的真实时间轴、分接头动作次数与机械寿命约束。

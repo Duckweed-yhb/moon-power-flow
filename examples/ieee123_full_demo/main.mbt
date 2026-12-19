@@ -64,24 +64,55 @@ fn main {
     " source_series_impedance_modeled=" +
     inv.source_series_impedance_modeled().to_string(),
   )
-  let run = match @dist.case_ieee123_full_regulated(100) {
-    Ok(x) => x
-    Err(e) => {
-      println("err regcontrol " + e.describe())
-      return
-    }
+  let fixed = match @env.get_env_var("IEEE123_FIXED_TAP") {
+    Some(v) => v == "1"
+    None => false
   }
-  let r = run.result()
-  println("metric iterations " + r.iter().to_string())
-  println("metric max_dv " + r.max_dv().to_string())
-  println("metric control_iters " + run.control_iters().to_string())
-  println(
-    "metric control_converged " +
-    (if run.converged() { 1 } else { 0 }).to_string(),
-  )
-  println("metric control_sweeps " + run.sweep_count().to_string())
-  for spec in run.specs() {
-    println("tap " + spec.name() + " " + spec.tap().to_string())
+  let r = if fixed {
+    let net = @dist.case_ieee123_full()
+    let topo = match @dist.build_topology(net) {
+      Ok(t) => t
+      Err(e) => {
+        println("err topology " + e.describe())
+        return
+      }
+    }
+    let solved = match @dist.sweep(net, topo, 1.0e-10, 300) {
+      Ok(x) => x
+      Err(e) => {
+        println("err sweep " + e.describe())
+        return
+      }
+    }
+    println("metric iterations " + solved.iter().to_string())
+    println("metric max_dv " + solved.max_dv().to_string())
+    println("metric control_iters 0")
+    println("metric control_converged 0")
+    println("metric control_sweeps 0")
+    println("metric fixed_tap_xfm1_only 1")
+    solved
+  } else {
+    let run = match @dist.case_ieee123_full_regulated(100) {
+      Ok(x) => x
+      Err(e) => {
+        println("err regcontrol " + e.describe())
+        return
+      }
+    }
+    let r = run.result()
+    println("metric iterations " + r.iter().to_string())
+    println("metric max_dv " + r.max_dv().to_string())
+    println("metric control_iters " + run.control_iters().to_string())
+    println(
+      "metric control_converged " +
+      (if run.converged() { 1 } else { 0 }).to_string(),
+    )
+    println("metric control_sweeps " + run.sweep_count().to_string())
+    println("metric fixed_tap_xfm1_only 0")
+    for spec in run.specs() {
+      println("tap " + spec.name() + " " + spec.tap().to_string())
+    }
+    r
   }
   let names = @dist.ieee123_full_bus_names()
   for i, name in names {

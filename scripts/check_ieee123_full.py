@@ -21,6 +21,7 @@ from __future__ import annotations
 import cmath
 import json
 import math
+import os
 import pathlib
 import subprocess
 import sys
@@ -33,6 +34,7 @@ import ieee123_full_loader as L  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTDIR = L.OUTDIR
+DEFENSIVE_DIR = ROOT / "docs" / "evidence" / "2026-12-19-defensive-xfm1-off"
 BASELINE_JSON = OUTDIR / "baseline.json"
 PREV_BASELINE_JSON = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-zip-source" / "baseline.json"
 PREV_TREND_FALLBACK = {
@@ -56,6 +58,38 @@ def vuf_percent(per_node: dict[int, complex]) -> float:
     if abs(v1) <= 1e-12:
         return 0.0
     return abs(v2) / abs(v1) * 100.0
+
+
+def collect_buses(bus_names: list[str]) -> dict[str, dict[int, complex]]:
+    out: dict[str, dict[int, complex]] = {}
+    for name in bus_names:
+        dss.Circuit.SetActiveBus(name)
+        nodes = [int(n) for n in dss.Bus.Nodes()]
+        vm = dss.Bus.puVmagAngle()
+        per: dict[int, complex] = {}
+        for idx, node in enumerate(nodes):
+            per[node] = cmath.rect(vm[2 * idx], math.radians(vm[2 * idx + 1]))
+        out[name] = per
+    return out
+
+
+def collect_lines(data: dict) -> tuple[dict[str, dict[int, complex]], list[str]]:
+    out: dict[str, dict[int, complex]] = {}
+    i0_names: list[str] = []
+    for line in data["lines"]:
+        name = line["name"]
+        dss.Circuit.SetActiveElement("line." + name)
+        ncond = int(dss.CktElement.NumConductors())
+        order = [int(x) for x in dss.CktElement.NodeOrder()]
+        magang = dss.CktElement.CurrentsMagAng()
+        per: dict[int, complex] = {}
+        for idx in range(ncond):
+            node = order[idx]
+            per[node] = cmath.rect(magang[2 * idx], math.radians(magang[2 * idx + 1])) / L.I_BASE_A
+        out[name] = per
+        if ncond == 3 and all(k in per for k in (1, 2, 3)):
+            i0_names.append(name)
+    return out, i0_names
 
 
 def parse_moon(stdout: str) -> dict:
@@ -106,6 +140,16 @@ def main() -> int:
     counts = meta["counts"]
     partial = meta["partial"]
     bus_names = [b["name"] for b in data["buses"]]
+
+    # ---- Defensive reference: OpenDSS controlmode=off, fixed default taps [1,1] ----
+    # L.extract_all() compiles the official model with controlmode=off and solves it;
+    # snapshot that state before switching to static for the closed-loop comparison.
+    odss_off_buses = collect_buses(bus_names)
+    odss_off_lines, odss_off_i0_names = collect_lines(data)
+    odss_off_3phase_buses = [
+        name for name in bus_names if all(k in odss_off_buses[name] for k in (1, 2, 3))
+    ]
+    odss_off_vuf = {name: vuf_percent(odss_off_buses[name]) for name in odss_off_3phase_buses}
 
     # ---- OpenDSS reference: same closed-loop mode (controlmode=static) ----
     try:
@@ -177,6 +221,30 @@ def main() -> int:
     moon = parse_moon(proc.stdout)
     if not moon["buses"] or not moon["lines"] or "iterations" not in moon["metrics"]:
         print("moon output incomplete (missing voltages/currents/metrics)", file=sys.stderr)
+        return 1
+
+    # ---- Defensive MoonBit run: fixed default taps, RegControl bypassed, XFM1 only ----
+    env_fixed = os.environ.copy()
+    env_fixed["IEEE123_FIXED_TAP"] = "1"
+    try:
+        proc_fixed = subprocess.run(
+            ["moon", "run", "examples/ieee123_full_demo", "--target", "native"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=env_fixed,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print("fixed moon run spawn failed: " + str(exc), file=sys.stderr)
+        return 1
+    if proc_fixed.returncode != 0:
+        print("fixed moon run failed:\n" + proc_fixed.stdout + proc_fixed.stderr, file=sys.stderr)
+        return 1
+    moon_fixed = parse_moon(proc_fixed.stdout)
+    if (
+        not moon_fixed["buses"]
+        or not moon_fixed["lines"]
+        or int(moon_fixed["metrics"].get("fixed_tap_xfm1_only", 0)) != 1
+    ):
+        print("fixed moon output incomplete or wrong mode", file=sys.stderr)
         return 1
 
     # Required count assertions on both sides (loader and generated MoonBit inventory).
@@ -274,6 +342,58 @@ def main() -> int:
         if d > max_dvuf:
             max_dvuf, at_dvuf = d, name
 
+    # ---- Defensive fixed-tap XFM1-only comparison (OpenDSS controlmode=off) ----
+    fixed_max_dv = fixed_max_di = 0.0
+    fixed_at_dv = fixed_at_di = ""
+    for name in bus_names:
+        for node, want in odss_off_buses[name].items():
+            got = moon_fixed["buses"].get(name, {}).get(node)
+            if got is None or not _finite_complex(got):
+                print("fixed moon output missing/nonfinite bus %s node %d" % (name, node), file=sys.stderr)
+                return 1
+            d = abs(got - want)
+            if d > fixed_max_dv:
+                fixed_max_dv, fixed_at_dv = d, "%s.%d" % (name, node)
+    for line in data["lines"]:
+        name = line["name"]
+        for node, want in odss_off_lines[name].items():
+            got = moon_fixed["lines"].get(name, {}).get(node)
+            if got is None or not _finite_complex(got):
+                print("fixed moon output missing/nonfinite line %s node %d" % (name, node), file=sys.stderr)
+                return 1
+            d = abs(got - want)
+            if d > fixed_max_di:
+                fixed_max_di, fixed_at_di = d, "%s.%d" % (name, node)
+    fixed_vuf = {}
+    for name in odss_off_3phase_buses:
+        per = moon_fixed["buses"].get(name, {})
+        if not all(k in per for k in (1, 2, 3)):
+            print("fixed moon output missing bus %s phases" % name, file=sys.stderr)
+            return 1
+        fixed_vuf[name] = vuf_percent(per)
+    fixed_max_dvuf = 0.0
+    fixed_at_dvuf = ""
+    for name in odss_off_3phase_buses:
+        d = abs(fixed_vuf[name] - odss_off_vuf[name])
+        if d > fixed_max_dvuf:
+            fixed_max_dvuf, fixed_at_dvuf = d, name
+    fixed_field = {
+        "mode": "OpenDSS controlmode=off, RegControl bypassed, fixed default regulator taps [1,1]; MoonBit case_ieee123_full() base net with XFM1 delta-delta/zero-sequence blocking + ZIP 32/32 + source impedance",
+        "regcontrol_active": False,
+        "max_dv_pu": fixed_max_dv,
+        "max_dv_at": fixed_at_dv,
+        "max_di_pu": fixed_max_di,
+        "max_di_at": fixed_at_di,
+        "max_dvuf_pp": fixed_max_dvuf,
+        "max_dvuf_at": fixed_at_dvuf,
+        "within_0_5_percent": fixed_max_dv <= 5.0e-3,
+        "status_note": (
+            "fixed-tap XFM1-only: max|dV| <= 5e-3 p.u. (0.5%%), max|dV|=%.6e p.u." % fixed_max_dv
+            if fixed_max_dv <= 5.0e-3
+            else "fixed-tap XFM1-only: max|dV| > 5e-3 p.u. (0.5%%), max|dV|=%.6e p.u." % fixed_max_dv
+        ),
+    }
+
     previous = dict(PREV_TREND_FALLBACK)
     previous_source = "previous evidence docs/evidence/2026-12-18-ieee123-zip-source/baseline.json (0.6.8)"
     if PREV_BASELINE_JSON.exists():
@@ -352,6 +472,7 @@ def main() -> int:
                 else "max|dV| > 5e-3 p.u. (0.5%%), max|dV|=%.6e p.u." % max_dv
             ),
         },
+        "defensive_fixed_tap_xfm1_only": fixed_field,
         "previous_0_6_8": {
             "source": previous_source,
             "max_dv_pu": previous["max_dv_pu"],
@@ -361,6 +482,10 @@ def main() -> int:
     }
     OUTDIR.mkdir(parents=True, exist_ok=True)
     BASELINE_JSON.write_text(json.dumps(baseline, indent=1), encoding="utf-8")
+    DEFENSIVE_DIR.mkdir(parents=True, exist_ok=True)
+    (DEFENSIVE_DIR / "moonbit_static_closed_loop.txt").write_text(proc.stdout, encoding="utf-8")
+    (DEFENSIVE_DIR / "moonbit_fixed_tap_xfm1_only.txt").write_text(proc_fixed.stdout, encoding="utf-8")
+    (DEFENSIVE_DIR / "fixed_tap_xfm1_only.json").write_text(json.dumps(fixed_field, indent=1), encoding="utf-8")
 
     print("official counts: " + json.dumps(counts, sort_keys=True))
     print("partial: " + json.dumps(partial, sort_keys=True))
@@ -381,6 +506,10 @@ def main() -> int:
     ))
     print("[regcontrol taps] moonbit=" + json.dumps(moon["taps"], sort_keys=True) + " opendss=" + json.dumps(odss_taps, sort_keys=True))
     print("M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): %s" % ("PASS" if max_dv <= 5.0e-3 else "NOT PASS"))
+    print("[defensive fixed-tap XFM1-only vs OpenDSS controlmode=off] max |dV|=%.6e pu @ %s; max |dI|=%.6e pu @ %s; max |dVUF|=%.6e pp @ %s" % (
+        fixed_max_dv, fixed_at_dv, fixed_max_di, fixed_at_di, fixed_max_dvuf, fixed_at_dvuf,
+    ))
+    print("defensive fixed-tap XFM1-only criterion (max|dV| <=5e-3 pu): %s" % ("PASS" if fixed_max_dv <= 5.0e-3 else "NOT PASS"))
     print("wrote " + str(BASELINE_JSON))
     return 0
 

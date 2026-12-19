@@ -563,3 +563,196 @@ pub fn run_regcontrol(
     max_steps_reached,
   })
 }
+
+///|
+/// OpenDSS `controlmode=static` 控制队列口径的多控制器闭环。
+///
+/// 与 `run_regcontrol` 的区别：
+/// - 抽头步数按 OpenDSS `RegControl.Sample` 的静态口径推导：
+///   `BoostNeeded = (Vreg − Vcomp)·PTRatio / BaseVoltage`（p.u.），
+///   `Pending = Round(BoostNeeded / step)` 档；`AtLeastOneTap` 实际每拍动作
+///   `trunc(0.7·|Pending|)` 档（至少 1 档，至多 16 档）；
+/// - 每个控制器按 OpenDSS 记录的 `Delay` 秒（`delay_sec`）排队，每轮只执行队列中
+///   “最近”的一组控制器（`ControlQueue.DoNearestActions`，静态模式不推进时间）。
+///   延时相同的控制器同拍动作；延时 15 s / 30 s 两组按先后顺序动作。
+///
+/// 这复现了 IEEE 34 Mod 2（reg1 Delay=15 / reg2 Delay=30）的 OpenDSS 静态终态；
+/// `run_regcontrol` 保持控制拍口径不变（同延时 123 与合成场景继续使用）。
+pub fn run_regcontrol_opendss_static(
+  net : DistNet,
+  topo : Topology,
+  specs : Array[RegControlSpec],
+  zone : ZoneBase,
+  tol : Double,
+  max_iter : Int32,
+  max_control_steps : Int32,
+) -> Result[RegControlRun, RegControlErr] {
+  if max_control_steps <= 0 {
+    return Err(Control("max_control_steps must be positive"))
+  }
+  if specs.length() == 0 {
+    return Err(Control("regcontrol: at least one control spec is required"))
+  }
+  for s in specs {
+    if s.edge_index() >= net.edge_count() {
+      return Err(
+        Control("regcontrol " + s.name() + ": edge_index out of range"),
+      )
+    }
+    if !net.edge_at(s.edge_index()).tx().enabled() {
+      return Err(
+        Control("regcontrol " + s.name() + ": edge is not a transformer branch"),
+      )
+    }
+  }
+  let active : Array[RegControlSpec] = []
+  for s in specs {
+    active.push(s)
+  }
+  let n = active.length()
+  let in_band : Array[Bool] = []
+  let stopped : Array[LdcStatus] = []
+  let v_comp : Array[Double] = []
+  let moves : Array[Int32] = []
+  let armed : Array[Bool] = []
+  let queued_at : Array[Double] = []
+  let pending : Array[Int32] = []
+  for _ in 0..<n {
+    in_band.push(false)
+    stopped.push(LdcStatus::InBand)
+    v_comp.push(0.0)
+    moves.push(0)
+    armed.push(false)
+    queued_at.push(0.0)
+    pending.push(0)
+  }
+  let mut sweeps = 0
+  let mut latest_net = net
+  let mut latest_solved : SweepOk? = None
+  let mut converged = false
+  let mut max_steps_reached = false
+  while sweeps < max_control_steps {
+    let net_now = regcontrol_apply_taps(net, active)
+    let solved = match sweep(net_now, topo, tol, max_iter) {
+      Ok(x) => x
+      Err(e) => return Err(Sweep(e))
+    }
+    sweeps += 1
+    latest_net = net_now
+    latest_solved = Some(solved)
+    // Sample all controls: update compensated voltage and pending tap action.
+    for p in 0..<n {
+      let (status, mag) = match
+        regcontrol_evaluate(net_now, solved, active[p], zone) {
+        Ok(x) => x
+        Err(e) => return Err(e)
+      }
+      v_comp[p] = mag
+      stopped[p] = status
+      in_band[p] = status is InBand
+      let dir = match status {
+        RaiseTap => 1
+        LowerTap => -1
+        _ => 0
+      }
+      if dir == 0 {
+        armed[p] = false
+        pending[p] = 0
+      } else {
+        let comp = active[p].compensator()
+        let target = comp.v_reg()
+        let base_pt = zone.phase_voltage_kv() * 1000.0 / comp.pt_ratio()
+        let boost = (target - mag) / base_pt
+        let mut inc = regcontrol_round_near(boost / active[p].step())
+        if inc == 0 {
+          inc = dir
+        }
+        let mag_inc = if inc >= 0 { inc } else { -inc }
+        let mut count = (0.7 * mag_inc.to_double()).to_int()
+        if count == 0 {
+          count = 1
+        }
+        let max_change = 16
+        if count > max_change {
+          count = max_change
+        }
+        pending[p] = if inc > 0 { count } else { -count }
+        if !armed[p] {
+          armed[p] = true
+          queued_at[p] = active[p].delay_sec()
+        }
+      }
+    }
+    // DoNearestActions: execute the armed group with the nearest queued time.
+    let mut min_t = 0.0
+    let mut any = false
+    for p in 0..<n {
+      if armed[p] && (!any || queued_at[p] < min_t) {
+        min_t = queued_at[p]
+        any = true
+      }
+    }
+    if !any {
+      converged = true
+      break
+    }
+    if sweeps >= max_control_steps {
+      max_steps_reached = true
+      break
+    }
+    for p in 0..<n {
+      if armed[p] && (queued_at[p] - min_t).abs() <= 1.0e-12 {
+        let d = pending[p]
+        let mut applied = 0
+        if d > 0 {
+          for _ in 0..<d {
+            let before = active[p].tap()
+            active[p] = active[p].with_compensator(
+              active[p].compensator().raise_tap(),
+            )
+            if active[p].tap() == before {
+              break
+            }
+            applied += 1
+          }
+        } else if d < 0 {
+          for _ in 0..<-d {
+            let before = active[p].tap()
+            active[p] = active[p].with_compensator(
+              active[p].compensator().lower_tap(),
+            )
+            if active[p].tap() == before {
+              break
+            }
+            applied += 1
+          }
+        }
+        if applied > 0 {
+          moves[p] += applied
+        }
+        armed[p] = false
+        pending[p] = 0
+      }
+    }
+  }
+  if !converged && sweeps >= max_control_steps {
+    max_steps_reached = true
+  }
+  let final_solved = match latest_solved {
+    Some(x) => x
+    None => return Err(Control("regcontrol: no sweep produced a result"))
+  }
+  Ok({
+    network: latest_net,
+    result: final_solved,
+    specs: active,
+    in_band,
+    stopped,
+    v_comp,
+    sweeps,
+    control_iters: sweeps,
+    moves,
+    converged,
+    max_steps_reached,
+  })
+}

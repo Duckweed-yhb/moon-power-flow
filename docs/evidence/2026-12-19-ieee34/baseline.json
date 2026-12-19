@@ -1,0 +1,114 @@
+{
+ "environment": {
+  "opendssdirect": "0.9.4",
+  "python": "3.13.16"
+ },
+ "model": "cases/ieee34/ieee34Mod2.dss (official IEEE 34 Mod 2, 56 buses)",
+ "loader": "scripts/ieee34_loader.py + scripts/gen_ieee34.py",
+ "reference_mode_note": "MoonBit and OpenDSS both run the six RegControls closed loop (controlmode=static); initial taps are the OpenDSS load-time tap numbers.",
+ "counts": {
+  "buses": 56,
+  "lines": 51,
+  "transformers": 8,
+  "regulators": 6,
+  "regcontrols": 6,
+  "capacitors": 2,
+  "regulator_banks": 2,
+  "transformer_branches": 4,
+  "network_edges": 55,
+  "line_charging_edges": 51,
+  "loads": 38,
+  "loads_wye": 18,
+  "loads_delta": 20,
+  "loads_model1": 20,
+  "loads_model2": 11,
+  "loads_model5": 7,
+  "loads_three_phase": 5,
+  "loads_single_phase": 33
+ },
+ "partial": {
+  "loads_model1_constant_power": 20,
+  "loads_model2_zip": 11,
+  "loads_model5_zip": 7,
+  "loads_zip_applied": 18,
+  "regulators_fixed_default_tap": 0,
+  "regulators_dynamic": 6,
+  "regcontrols_closed_loop": 6,
+  "source_series_impedance_modeled": 1,
+  "station_transformers_delta_wye": 1,
+  "station_transformers_wye_wye": 1
+ },
+ "opendss_reference": {
+  "converged": true,
+  "control_mode": "static (RegControl closed loop)",
+  "iterations": 35,
+  "control_iterations": 9,
+  "regcontrol_taps": {
+   "creg1a": 13,
+   "creg1b": 5,
+   "creg1c": 5,
+   "creg2a": 12,
+   "creg2b": 12,
+   "creg2c": 12
+  },
+  "threephase_buses": 41
+ },
+ "moonbit_baseline": {
+  "converged": true,
+  "iterations": 16,
+  "control_iters": 9,
+  "control_converged": true,
+  "regcontrol_taps": {
+   "creg1a": 13,
+   "creg1b": 5,
+   "creg1c": 5,
+   "creg2a": 12,
+   "creg2b": 12,
+   "creg2c": 12
+  },
+  "regcontrol_taps_match_opendss": true,
+  "solver_max_dv_pu": 2.969678633433607e-11,
+  "moonbit_counts_line": {
+   "buses": 56,
+   "lines": 51,
+   "transformers": 8,
+   "regulators": 6,
+   "regcontrols": 6,
+   "loads": 38,
+   "loads_model1": 20,
+   "loads_model2": 11,
+   "loads_model5": 7,
+   "capacitors": 2,
+   "loads_wye": 18,
+   "loads_delta": 20,
+   "loads_three_phase": 5,
+   "loads_single_phase": 33,
+   "regulator_banks": 2,
+   "transformer_branches": 4,
+   "network_edges": 55,
+   "line_charging_edges": 51
+  },
+  "moonbit_partial_line": {
+   "regulators_fixed_default_tap": 0,
+   "regulators_dynamic": 6,
+   "regcontrols_closed_loop": 6,
+   "loads_model1_constant_power": 20,
+   "loads_model2_zip": 11,
+   "loads_model5_zip": 7,
+   "loads_zip_applied": 18,
+   "source_series_impedance_modeled": 1,
+   "station_transformers_delta_wye": 1,
+   "station_transformers_wye_wye": 1
+  }
+ },
+ "comparison": {
+  "max_dv_pu": 1.7304338326087414e-05,
+  "max_dv_at": "890.1",
+  "max_di_pu": 0.0029504909167718312,
+  "max_di_at": "l5.1",
+  "max_dvuf_pp": 0.00015646273883807016,
+  "max_dvuf_at": "888",
+  "within_0_5_percent": true,
+  "status_note": "IEEE 34 Mod 2: max|dV| <= 5e-3 p.u. (0.5%), max|dV|=1.730434e-05 p.u."
+ }
+}

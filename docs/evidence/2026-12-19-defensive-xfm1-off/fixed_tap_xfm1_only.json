@@ -1,0 +1,12 @@
+{
+ "mode": "OpenDSS controlmode=off, RegControl bypassed, fixed default regulator taps [1,1]; MoonBit case_ieee123_full() base net with XFM1 delta-delta/zero-sequence blocking + ZIP 32/32 + source impedance",
+ "regcontrol_active": false,
+ "max_dv_pu": 0.0024647822346133192,
+ "max_dv_at": "114.1",
+ "max_di_pu": 0.009739913781805866,
+ "max_di_at": "l115.1",
+ "max_dvuf_pp": 0.04919257567830215,
+ "max_dvuf_at": "95",
+ "within_0_5_percent": true,
+ "status_note": "fixed-tap XFM1-only: max|dV| <= 5e-3 p.u. (0.5%), max|dV|=2.464782e-03 p.u."
+}

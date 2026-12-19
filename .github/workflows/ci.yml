@@ -87,6 +87,12 @@ jobs:
       # M1a ②③ 第三组：官方多负荷不平衡子集（9 条 phase-1 单相负荷），仍不是全模型、不是四线制。
       - name: Compare IEEE 123 official-node multi-load imbalance subset with OpenDSS
         run: python3 scripts/check_ieee123_imbalance_multi.py
+      # M1b 全模型：闭环 controlmode=static + 防御性固定档位口径（0.6.10），写 baseline 与证据目录。
+      - name: Compare IEEE 123 full model with OpenDSS (two modes)
+        run: python3 scripts/check_ieee123_full.py
+      # 第二非 123 算例：IEEE 34 Mod 2（三线、三电压等级），两侧 controlmode=static，判据沿用 max |dV| <= 5e-3。
+      - name: Compare IEEE 34 Mod 2 feeder with OpenDSS
+        run: python3 scripts/check_ieee34_opendss.py
       # 从停位反推 RegControl 的补偿标尺（CTRating 在本构建未暴露，不假装读到）
       - name: Derive the RegControl compensation scale from the stop position
         run: python3 scripts/derive_regcontrol_ct_scale.py

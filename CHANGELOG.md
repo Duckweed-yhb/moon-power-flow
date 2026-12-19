@@ -2,6 +2,19 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.10] - 2026-12-19
+
+### 新增（IEEE 123 两种口径并列 + 第二非 123 算例 IEEE 34 Mod 2 + 第二参照说明）
+
+- `examples/ieee123_full_demo/main.mbt` / `moon.pkg`：支持 `IEEE123_FIXED_TAP=1` 环境变量分支（`case_ieee123_full()` + `sweep`，RegControl 旁路、调节器固定默认档位 tap=1，XFM1 仍为 Δ-Δ），输出 `metric fixed_tap_xfm1_only 1`；默认仍走 `case_ieee123_full_regulated(100)` 闭环。`scripts/check_ieee123_full.py` 在 `L.extract_all()` 的 `controlmode=off` 状态快照 OpenDSS 母线与线路，并新增第二次 MoonBit 运行与比较；`docs/evidence/2026-12-19-xfm1-regcontrol/baseline.json` 新增 `defensive_fixed_tap_xfm1_only` 字段（`mode`、`regcontrol_active:false`、三值+位置、`within_0_5_percent`、`status_note`），历史字段 `previous_0_6_8`、`trend_comparison` 不变；原始输出落 `docs/evidence/2026-12-19-defensive-xfm1-off/{README.md,moonbit_static_closed_loop.txt,moonbit_fixed_tap_xfm1_only.txt,fixed_tap_xfm1_only.json,check_ieee123_full.txt,check_ieee13_xfm1_opendss.txt}`。两种口径并列：闭环 `controlmode=static` max |dV| `5.486210e-06 p.u.@83.1`，防御性固定档位（`controlmode=off`、仅补 XFM1 Δ-Δ、RegControl 旁路 tap=1）max |dV| `2.464782e-03 p.u.@114.1`，**两种口径下 max |dV| 均 ≤5e-3 达标，达标不依赖闭环调压口径**；口径 B 的 max |dI| `9.739914e-03 p.u.@l115.1` 与 VUF 差 `4.919258e-02 pp@95` 仍是 0.6.8 残差，结论严格限定为 max |dV| 判据。
+- 第二参照说明 `docs/PANDAPOWER-123.md`：逐项列出 pandapower 3.5.6 不能表达 IEEE 123 的元件（3×3 相阻抗/相间充电矩阵、单/两相线路与逐相开断、单相/两相负荷与逐相 ZIP、中性点/零序通路、单相调节器组 + PT/CT/R/X/Vreg/Band 的 RegControl 闭环、分相电容、跨基准 Δ-Δ 零序阻断、源端序阻抗），说明 IEEE 123 第二参照保持 OpenDSS；已有 pandapower 对照保留 IEEE 33（第一层同解，逐母线 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`）与 IEEE 13（第二层 `KNOWN-DIFFERENCE`，`1.236e-2 p.u. / 0.548°`），README/README_EN 补充说明；未缩小算例、未放宽容差。
+- 第二非 123 算例 IEEE 34（Mod 2）：`cases/ieee34/` 搬入官方 `tshort/OpenDSS` `Distrib/IEEETestCases/34Bus/` 文件（`ieee34Mod2.dss` 为主，含 `ieee34Mod1.dss`、`IEEELineCodes.DSS`、Run 脚本与母线坐标，附 `cases/ieee34/README.md`）；`scripts/ieee34_loader.py` 通过 opendssdirect 逐元件读取（不改官方 DSS，Linux 大小写敏感时暂存 `IEEELineCodes.dss` 别名），`scripts/gen_ieee34.py` 生成 `dist/ieee34.mbt`（56 母线 / 51 线路 / 8 变压器（SubXF Δ-Y、XFM1 Y-Y + 6 台单相调节器合并 2 支路）/ 6 RegControl / 38 负荷 / 2 电容；三电压等级 69 / 24.9 / 4.16 kV；`case_ieee34()`、`ieee34_counts()`、`ieee34_bus_names()`、`ieee34_line_names()`、`ieee34_line_sign()`、`ieee34_regcontrol_specs()`、`case_ieee34_regulated(max_control_steps)`），`examples/ieee34_demo` 供对照脚本解析；`scripts/check_ieee34_opendss.py` 两侧同口径 OpenDSS `controlmode=static`。
+- `dist/regcontrol.mbt` 新增 `run_regcontrol_opendss_static`：按 OpenDSS `RegControl.Sample` 静态口径（`BoostNeeded=(Vreg−Vcomp)·PTRatio/BaseVoltage`、`AtLeastOneTap` 的 `trunc(0.7·|Pending|)` 档、`MaxTapChange=16`）计算待动作档位，并按 `delay_sec` 最近组队列（`DoNearestActions`，静态模式不推进时间）执行；`case_ieee34_regulated` 使用该函数；既有 `run_regcontrol` 控制拍口径不变。
+- 单测新增 4 条（四后端 269 → **273**）：`dist/ieee34_test.mbt`（元素计数、自洽求解、RegControl 闭环、SubXF Δ-Y/零序阻断/相移与 XFM1 Y-Y 不阻断）。
+- IEEE 34 对照结果（`scripts/check_ieee34_opendss.py`；判据沿用 IEEE 123 的 max |dV| ≤5e-3 p.u.，容差未改）：6 个 RegControl 最终抽头 `creg1a=13, creg1b=5, creg1c=5, creg2a=12, creg2b=12, creg2c=12` 与 OpenDSS 逐项一致；max |dV| `1.730434e-05 p.u.@890.1`、max |dI| `2.950491e-03 p.u.@l5.1`、max |dVUF| `1.564627e-04 pp@888`；**PASS**。MoonBit 16 迭代/控制 9 轮（solver max |dV| `2.969679e-11 p.u.`），OpenDSS 35 迭代/ControlIterations 9。
+- 证据与文档：`docs/evidence/2026-12-19-ieee34/{baseline.json,moonbit_static_closed_loop.txt,README.md}`；`docs/VERIFICATION.md` 新增 §2 数据源行、§3.1.12 两口径并列、§3.1.13 IEEE 34、§5 容差行、§6 重跑表；`docs/SCOPE.md` 增 §3 第 15 项 IEEE 34 与版本校准；`docs/ROADMAP.md`、`DELIVERY.md`、`docs/ieee123-gap.md`、`cases/ieee123/README.md`、`README.md`、`README_EN.md` 同步；安装锚点 0.6.10，`moon.mod` 0.6.10。
+- 回归：19 个 `check_*.py` 全部 exit 0（既有 18 个 + `check_ieee34_opendss.py`；容差、既有 `KNOWN-DIFFERENCE`、官方 DSS 均未改）；四后端测试 native / js / wasm / wasm-gc 各 273/273；`check-release.ps1` 通过。
+
 ## [0.6.9] - 2026-12-19
 
 ### 新增（IEEE 123 全模型 M1b 达标：XFM1 Δ-Δ 相量映射/零序阻断 + RegControl 7/7 闭环）

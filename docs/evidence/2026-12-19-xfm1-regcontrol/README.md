@@ -27,6 +27,10 @@ creg4a=10, creg4b=4, creg4c=6`。
 @ `610.1` 降到 `2.464782e-03 p.u.` @ `114.1`（max |dI| / VUF 不变，因 XFM1 下游
 无负荷）；随后 7/7 RegControl 与 OpenDSS `static` 并进后得到上表最终值。
 
+> 0.6.10（2026-12-19）已将这条防御性口径提升为正式结论（与上表并列达标），
+> 见 `docs/evidence/2026-12-19-defensive-xfm1-off/README.md` 与本目录 `baseline.json`
+> 新增字段 `defensive_fixed_tap_xfm1_only`（历史字段不改）。
+
 ## XFM1 Δ-Δ 相量映射与零序阻断
 
 从 `opendssdirect` 读到的 `XFM1`：`buses=[61s, 610]`、`conns=[delta, delta]`、

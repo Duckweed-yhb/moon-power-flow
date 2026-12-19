@@ -1,0 +1,6 @@
+IEEE 13 xfm1 cross-base [wye]: PASS (35 phases, max |dV|=4.734e-05 pu, max |dang|=1.020e-03 deg; tol 0.0003 pu / 0.02 deg)
+634 physical readout [wye]: PASS (max |dkV|=6.719e-06 kV LN, tol 3e-05 kV)
+IEEE 13 xfm1 cross-base [delta]: PASS (35 phases, max |dV|=3.395e-05 pu, max |dang|=7.148e-04 deg; tol 0.0003 pu / 0.02 deg)
+634 physical readout [delta]: PASS (max |dkV|=4.714e-06 kV LN, tol 3e-05 kV)
+IEEE 13 xfm1 cross-base [wye-asym-winding]: PASS (35 phases, max |dV|=4.745e-05 pu, max |dang|=1.023e-03 deg; tol 0.0003 pu / 0.02 deg)
+634 physical readout [wye-asym-winding]: PASS (max |dkV|=6.802e-06 kV LN, tol 3e-05 kV)
