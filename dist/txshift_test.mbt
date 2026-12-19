@@ -198,3 +198,105 @@ test "transformer phase shifts repeat exactly at a full turn" {
     assert_true((@model.cx_abs(actual.a()) - 1.0).abs() < 1.0e-12)
   }
 }
+
+///|
+fn dd_blocked_tx(ratio : Double) -> @dist.TxSpec raise {
+  let z = @model.cx(0.01, 0.02)
+  let base = match @dist.TxSpec::new(ratio, @dist.z3_diag(z, z, z)) {
+    Ok(t) => t
+    Err(e) => fail(e)
+  }
+  base.with_zero_sequence_blocked(true)
+}
+
+///|
+/// Delta-delta voltage mapping: zero-sequence component is blocked, positive/
+/// negative sequence components are scaled by the transformer ratio, and
+/// line-to-line voltages (zero-sequence-free) are preserved up to that ratio.
+test "delta-delta voltage mapping blocks zero sequence and preserves line-to-line voltage" {
+  let tx = dd_blocked_tx(1.0)
+  assert_true(tx.zero_sequence_blocked())
+  let common = @model.cx(0.08, -0.05)
+  let va = @model.cx_add(@model.cx_polar(1.02, 0.0), common)
+  let vb = @model.cx_add(@model.cx_polar(0.97, -2.05), common)
+  let vc = @model.cx_add(@model.cx_polar(1.03, 2.12), common)
+  let v = @dist.phasor(va, vb, vc)
+  let out = @dist.tx_secondary_voltage(tx, v)
+  let expected = @dist.zero_sequence_block(v)
+  assert_true(
+    txs_near(@model.cx_abs(@model.cx_sub(out.a(), expected.a())), 0.0, 1.0e-12),
+  )
+  assert_true(
+    txs_near(@model.cx_abs(@model.cx_sub(out.b(), expected.b())), 0.0, 1.0e-12),
+  )
+  assert_true(
+    txs_near(@model.cx_abs(@model.cx_sub(out.c(), expected.c())), 0.0, 1.0e-12),
+  )
+  let sum = @model.cx_add(@model.cx_add(out.a(), out.b()), out.c())
+  assert_true(txs_near(@model.cx_abs(sum), 0.0, 1.0e-12))
+  // Line-to-line voltages are unaffected by removing the common-mode term.
+  let in_ab = @model.cx_sub(v.a(), v.b())
+  let out_ab = @model.cx_sub(out.a(), out.b())
+  assert_true(
+    txs_near(@model.cx_abs(@model.cx_sub(out_ab, in_ab)), 0.0, 1.0e-12),
+  )
+  // Pure zero-sequence input produces no secondary voltage.
+  let zero_only = @dist.Phasor::uniform(common)
+  let blocked = @dist.tx_secondary_voltage(tx, zero_only)
+  assert_true(@model.cx_abs(blocked.a()) < 1.0e-12)
+  assert_true(@model.cx_abs(blocked.b()) < 1.0e-12)
+  assert_true(@model.cx_abs(blocked.c()) < 1.0e-12)
+  // With ratio 0.5 the same map scales the zero-sequence-free part by 0.5.
+  let tx_half = dd_blocked_tx(0.5)
+  let half = @dist.tx_secondary_voltage(tx_half, v)
+  let half_ab = @model.cx_sub(half.a(), half.b())
+  let scaled_ab = @model.cx_scale(in_ab, 0.5)
+  assert_true(
+    txs_near(@model.cx_abs(@model.cx_sub(half_ab, scaled_ab)), 0.0, 1.0e-12),
+  )
+}
+
+///|
+/// Delta-delta current path: zero-sequence current is blocked and complex
+/// power is conserved across the transformer for arbitrary unbalanced phasors.
+test "delta-delta current map blocks zero sequence and conserves complex power" {
+  let tx = dd_blocked_tx(1.25)
+  let c = @model.cx(-0.06, 0.04)
+  let v = @dist.phasor(
+    @model.cx_add(@model.cx_polar(1.01, 0.05), c),
+    @model.cx_add(@model.cx_polar(0.96, -2.04), c),
+    @model.cx_add(@model.cx_polar(1.04, 2.15), c),
+  )
+  let i = @dist.phasor(
+    @model.cx_add(@model.cx_polar(0.40, 0.12), @model.cx(0.03, 0.02)),
+    @model.cx_add(@model.cx_polar(0.32, -1.95), @model.cx(0.03, 0.02)),
+    @model.cx_add(@model.cx_polar(0.36, 2.20), @model.cx(0.03, 0.02)),
+  )
+  let v_sec = @dist.tx_secondary_voltage(tx, v)
+  let i_pri = @dist.tx_primary_current(tx, i)
+  let sum_i = @model.cx_add(@model.cx_add(i_pri.a(), i_pri.b()), i_pri.c())
+  assert_true(txs_near(@model.cx_abs(sum_i), 0.0, 1.0e-12))
+  let p_sec = @model.cx_add(
+    @model.cx_add(
+      @model.cx_mul(v_sec.a(), @model.cx_conj(i.a())),
+      @model.cx_mul(v_sec.b(), @model.cx_conj(i.b())),
+    ),
+    @model.cx_mul(v_sec.c(), @model.cx_conj(i.c())),
+  )
+  let p_pri = @model.cx_add(
+    @model.cx_add(
+      @model.cx_mul(v.a(), @model.cx_conj(i_pri.a())),
+      @model.cx_mul(v.b(), @model.cx_conj(i_pri.b())),
+    ),
+    @model.cx_mul(v.c(), @model.cx_conj(i_pri.c())),
+  )
+  assert_true(
+    txs_near(@model.cx_abs(@model.cx_sub(p_sec, p_pri)), 0.0, 1.0e-10),
+  )
+  // Pure zero-sequence current is blocked completely.
+  let z_only = @dist.Phasor::uniform(@model.cx(0.2, -0.1))
+  let z_pri = @dist.tx_primary_current(tx, z_only)
+  assert_true(@model.cx_abs(z_pri.a()) < 1.0e-12)
+  assert_true(@model.cx_abs(z_pri.b()) < 1.0e-12)
+  assert_true(@model.cx_abs(z_pri.c()) < 1.0e-12)
+}

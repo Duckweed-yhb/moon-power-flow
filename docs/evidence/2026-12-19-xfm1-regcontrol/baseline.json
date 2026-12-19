@@ -1,0 +1,160 @@
+{
+ "environment": {
+  "opendssdirect": "0.9.4",
+  "python": "3.13.16"
+ },
+ "model": "cases/ieee123/IEEE123Master.dss (official three-wire full model)",
+ "loader": "scripts/ieee123_full_loader.py + scripts/gen_ieee123_full.py",
+ "reference_mode_note": "0.6.9 compares MoonBit and OpenDSS with the same RegControl closed-loop mode (controlmode=static; opendssdirect 0.9.4 silently rejects controlmode=on). previous_0_6_8 values were measured with controlmode=off (fixed default taps).",
+ "counts": {
+  "buses": 132,
+  "line_elements": 126,
+  "linecode_lines": 118,
+  "switches": 8,
+  "transformers": 8,
+  "regulators": 7,
+  "regcontrols": 7,
+  "xfm1": 1,
+  "capacitors": 4,
+  "loads": 91,
+  "loads_wye": 84,
+  "loads_delta": 7,
+  "loads_model1": 59,
+  "loads_model2": 17,
+  "loads_model5": 15,
+  "loads_three_phase": 2,
+  "loads_single_phase": 89,
+  "regulator_branches": 4,
+  "transformer_branches": 5,
+  "network_edges": 131,
+  "line_charging_edges": 126
+ },
+ "partial": {
+  "regulators_loaded": 7,
+  "regulator_branches": 4,
+  "regulators_fixed_default_tap": 0,
+  "regulators_dynamic": 7,
+  "regcontrols_loaded": 7,
+  "regcontrols_closed_loop": 7,
+  "regcontrols_delay_sec": [
+   15.0
+  ],
+  "regcontrols_tap_delay_sec": [
+   2.0
+  ],
+  "regcontrol_windings": [
+   2
+  ],
+  "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)",
+  "loads_loaded": 91,
+  "loads_model1_constant_power": 59,
+  "loads_model2_zip": 17,
+  "loads_model5_zip": 15,
+  "loads_zip_applied": 32,
+  "loads_zip_voltage_sensitive_applied": 32,
+  "xfm1_loaded": 1,
+  "xfm1_delta_delta_modeled": 1,
+  "xfm1_modeled_as_wye_equivalent": 0,
+  "xfm1_connection": "delta-delta",
+  "xfm1_zero_sequence_blocked": 1,
+  "source_series_impedance_modeled": 1,
+  "capacitors_loaded": 4,
+  "switches_loaded": 8,
+  "line_elements_loaded": 126
+ },
+ "opendss_reference": {
+  "converged": true,
+  "control_mode": "static (RegControl closed loop; controlmode=on rejected by opendssdirect 0.9.4)",
+  "iterations": 18,
+  "control_iterations": 6,
+  "regcontrol_taps": {
+   "creg1a": 6,
+   "creg2a": 0,
+   "creg3a": 2,
+   "creg3c": 0,
+   "creg4a": 10,
+   "creg4b": 4,
+   "creg4c": 6
+  },
+  "max_i0_abs_a": 58.851012204189445,
+  "max_i0_at": "sw1",
+  "i0_lines_compared": 67,
+  "vuf_max_pct": 1.0614969717608702,
+  "vuf_max_at": "160",
+  "vuf_buses_compared": 71,
+  "root_bus_150_v_pu": {
+   "1": 0.9999899731629689,
+   "2": 0.999994169620038,
+   "3": 0.999993120686652
+  }
+ },
+ "moonbit_baseline": {
+  "converged": true,
+  "iterations": 10,
+  "control_iters": 5,
+  "control_converged": true,
+  "regcontrol_taps": {
+   "creg1a": 6,
+   "creg2a": 0,
+   "creg3a": 2,
+   "creg3c": 0,
+   "creg4a": 10,
+   "creg4b": 4,
+   "creg4c": 6
+  },
+  "regcontrol_taps_match_opendss": true,
+  "solver_max_dv_pu": 1.3730556169927322e-11,
+  "max_i0_abs_a": 58.8490103093855,
+  "max_i0_at": "l115",
+  "vuf_max_pct": 1.0614579467677512,
+  "vuf_max_at": "160",
+  "root_bus_150_v_pu": {
+   "1": 0.9999899733724735,
+   "2": 0.9999941696314113,
+   "3": 0.9999931203297303
+  },
+  "moonbit_counts_line": {
+   "buses": 132,
+   "line_elements": 126,
+   "linecode_lines": 118,
+   "switches": 8,
+   "regulators": 7,
+   "regcontrols": 7,
+   "loads": 91,
+   "loads_model1": 59,
+   "loads_model2": 17,
+   "loads_model5": 15,
+   "transformers": 8,
+   "xfm1": 1,
+   "capacitors": 4,
+   "network_edges": 131
+  },
+  "moonbit_partial_line": {
+   "regulators_fixed_default_tap": 0,
+   "regulators_dynamic": 7,
+   "regcontrols_closed_loop": 7,
+   "loads_model1_constant_power": 59,
+   "loads_model2_zip": 17,
+   "loads_model5_zip": 15,
+   "loads_zip_applied": 32,
+   "xfm1_delta_delta_modeled": 1,
+   "source_series_impedance_modeled": 1
+  }
+ },
+ "trend_comparison": {
+  "max_dv_pu": 5.4862095616975955e-06,
+  "max_dv_at": "83.1",
+  "max_di_pu": 2.4128977752612595e-05,
+  "max_di_at": "l115.3",
+  "max_dvuf_pp": 0.00015555246061949024,
+  "max_dvuf_at": "300",
+  "within_0_5_percent": true,
+  "status_note": "max|dV| <= 5e-3 p.u. (0.5%), max|dV|=5.486210e-06 p.u."
+ },
+ "previous_0_6_8": {
+  "source": "previous evidence docs/evidence/2026-12-18-ieee123-zip-source/baseline.json (0.6.8)",
+  "max_dv_pu": 0.016955969189142814,
+  "max_di_pu": 0.009739913781805866,
+  "max_dvuf_pp": 0.04919257567830215
+ }
+}

@@ -27,14 +27,14 @@ test "ieee123 full: element counts match official DSS" {
   assert_eq(inv.network_edges(), 131)
   assert_eq(inv.line_charging_edges(), 126)
   // 部分接入的诚实计数。
-  assert_eq(inv.regulators_fixed_default_tap(), 7)
-  assert_eq(inv.regulators_dynamic(), 0)
-  assert_eq(inv.regcontrols_closed_loop(), 0)
+  assert_eq(inv.regulators_fixed_default_tap(), 0)
+  assert_eq(inv.regulators_dynamic(), 7)
+  assert_eq(inv.regcontrols_closed_loop(), 7)
   assert_eq(inv.loads_model1_constant_power(), 59)
   assert_eq(inv.loads_model2_zip(), 17)
   assert_eq(inv.loads_model5_zip(), 15)
   assert_eq(inv.loads_zip_applied(), 32)
-  assert_eq(inv.xfm1_delta_delta_modeled(), 0)
+  assert_eq(inv.xfm1_delta_delta_modeled(), 1)
   assert_eq(inv.source_series_impedance_modeled(), 1)
   let net = @dist.case_ieee123_full()
   assert_eq(net.node_count(), 132)
@@ -72,6 +72,33 @@ test "ieee123 full: loads and solves self-consistently" {
     assert_true(!i.b().re().is_nan() && !i.b().im().is_nan())
     assert_true(!i.c().re().is_nan() && !i.c().im().is_nan())
   }
+}
+
+///|
+/// XFM1 必须是 Δ-Δ 且启用零序阻断（全模型里仅此一台变压器阻断零序）。
+test "ieee123 full: XFM1 is delta-delta with zero-sequence blocking" {
+  let net = @dist.case_ieee123_full()
+  let idx_61s = match @dist.ieee123_full_bus_index("61s") {
+    Some(i) => i
+    None => fail("missing bus 61s")
+  }
+  let idx_610 = match @dist.ieee123_full_bus_index("610") {
+    Some(i) => i
+    None => fail("missing bus 610")
+  }
+  let mut blocking = 0
+  let mut found = false
+  for k in 0..<net.edge_count() {
+    let e = net.edge_at(k)
+    if e.tx().enabled() && e.tx().zero_sequence_blocked() {
+      blocking += 1
+    }
+    if e.from_id() == idx_61s && e.to_id() == idx_610 {
+      found = e.tx().enabled() && e.tx().zero_sequence_blocked()
+    }
+  }
+  assert_eq(blocking, 1)
+  assert_true(found)
 }
 
 ///|

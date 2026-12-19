@@ -64,23 +64,25 @@ fn main {
     " source_series_impedance_modeled=" +
     inv.source_series_impedance_modeled().to_string(),
   )
-  let net = @dist.case_ieee123_full()
-  let topo = match @dist.build_topology(net) {
-    Ok(t) => t
-    Err(e) => {
-      println("err topology " + e.describe())
-      return
-    }
-  }
-  let r = match @dist.sweep(net, topo, 1.0e-10, 300) {
+  let run = match @dist.case_ieee123_full_regulated(100) {
     Ok(x) => x
     Err(e) => {
-      println("err sweep " + e.describe())
+      println("err regcontrol " + e.describe())
       return
     }
   }
+  let r = run.result()
   println("metric iterations " + r.iter().to_string())
   println("metric max_dv " + r.max_dv().to_string())
+  println("metric control_iters " + run.control_iters().to_string())
+  println(
+    "metric control_converged " +
+    (if run.converged() { 1 } else { 0 }).to_string(),
+  )
+  println("metric control_sweeps " + run.sweep_count().to_string())
+  for spec in run.specs() {
+    println("tap " + spec.name() + " " + spec.tap().to_string())
+  }
   let names = @dist.ieee123_full_bus_names()
   for i, name in names {
     let v = r.voltages()[i]

@@ -57,6 +57,10 @@ pub fn dist_net_to_json(net : DistNet) -> String {
             @json.Json::number(r.c().re()),
           ])
       }
+      // Δ-Δ / 零序阻断：仅开启时写键，旧档输出不变。
+      if tx.zero_sequence_blocked() {
+        tx_obj["zero_seq_blocked"] = @json.Json::boolean(true)
+      }
       obj["tx"] = @json.Json::object(tx_obj)
     } else {
       obj["tx"] = @json.Json::null()
@@ -841,11 +845,30 @@ fn parse_tx(j : @json.Json?, label : String) -> Result[TxSpec, String] {
           if deg.is_nan() || deg.is_inf() {
             return Err(label + ".shift_deg must be a finite number")
           }
-          apply_phase_ratio(tx.with_phase_shift(deg), o, label)
+          apply_tx_flags(tx.with_phase_shift(deg), o, label)
         }
         _ => Err(label + ".shift_deg must be a number")
       }
-    None => apply_phase_ratio(tx, o, label)
+    None => apply_tx_flags(tx, o, label)
+  }
+}
+
+///|
+/// 读逐相变比与 Δ-Δ 零序阻断可选键。
+fn apply_tx_flags(
+  tx : TxSpec,
+  o : Map[String, @json.Json],
+  label : String,
+) -> Result[TxSpec, String] {
+  let tx1 = match apply_phase_ratio(tx, o, label) {
+    Ok(t) => t
+    Err(e) => return Err(e)
+  }
+  match o.get("zero_seq_blocked") {
+    None => Ok(tx1)
+    Some(@json.Json::True) => Ok(tx1.with_zero_sequence_blocked(true))
+    Some(@json.Json::False) => Ok(tx1.with_zero_sequence_blocked(false))
+    _ => Err(label + ".zero_seq_blocked must be a boolean")
   }
 }
 

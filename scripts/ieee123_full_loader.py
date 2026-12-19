@@ -27,7 +27,7 @@ import opendssdirect as dss
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MASTER = ROOT / "cases" / "ieee123" / "IEEE123Master.dss"
-OUTDIR = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-zip-source"
+OUTDIR = ROOT / "docs" / "evidence" / "2026-12-19-xfm1-regcontrol"
 
 S_BASE_KVA = 5000.0
 V_BASE_KV = 4.16
@@ -333,6 +333,14 @@ def extract_transformers(bus_meta: dict[str, dict]) -> list[dict]:
         taps = _parse_float_list(_query("transformer.%s.taps" % name))
         xhl = _parse_single_float(_query("transformer.%s.xhl" % name))
         pct_rs = _parse_float_list(_query("transformer.%s.%%rs" % name))
+        maxtap = _parse_single_float(_query("transformer.%s.maxtap" % name))
+        mintap = _parse_single_float(_query("transformer.%s.mintap" % name))
+        numtaps = int(round(_parse_single_float(_query("transformer.%s.numtaps" % name))))
+        if numtaps <= 0 or not (maxtap > mintap > 0.0):
+            raise RuntimeError("transformer %s has invalid tap range" % name)
+        tap_step = (maxtap - mintap) / float(numtaps)
+        tap_min = int(round((mintap - 1.0) / tap_step))
+        tap_max = int(round((maxtap - 1.0) / tap_step))
         if len(buses) != 2 or len(kvs) != 2 or len(kvas) != 2 or len(taps) != 2 or len(pct_rs) != 2:
             raise RuntimeError("transformer %s has unexpected winding list lengths" % name)
         is_three = "." not in buses[0] and "." not in buses[1]
@@ -370,6 +378,12 @@ def extract_transformers(bus_meta: dict[str, dict]) -> list[dict]:
             "kvs": kvs,
             "kvas": kvas,
             "taps": taps,
+            "maxtap": maxtap,
+            "mintap": mintap,
+            "numtaps": numtaps,
+            "tap_step": tap_step,
+            "tap_min": tap_min,
+            "tap_max": tap_max,
             "xhl_pct": xhl,
             "pct_rs": pct_rs,
             "r_pct_total": r_pct,
@@ -398,6 +412,9 @@ def extract_regcontrols(transformer_names: list[str]) -> list[dict]:
             "r": float(dss.RegControls.ForwardR()),
             "x": float(dss.RegControls.ForwardX()),
             "tap_number": int(dss.RegControls.TapNumber()),
+            "delay": float(_query("regcontrol.%s.delay" % name)),
+            "tap_delay": float(_query("regcontrol.%s.tapdelay" % name)),
+            "max_tap_change": float(_query("regcontrol.%s.maxtapchange" % name)),
         }
         if props["transformer"] not in transformer_names:
             raise RuntimeError("regcontrol %s references unknown transformer %s" % (name, props["transformer"]))
@@ -485,6 +502,9 @@ def build_banks(transformers: list[dict]) -> tuple[list[dict], dict]:
     if len(xfm1) != 1:
         raise RuntimeError("expected exactly one xfm1 transformer, got %d" % len(xfm1))
     x = xfm1[0]
+    conns = [str(c).lower() for c in x["conns"]]
+    if conns != ["delta", "delta"]:
+        raise RuntimeError("xfm1 expected delta-delta connection, got %s" % conns)
     xfb = {
         "kind": "xfm1",
         "from_bus": x["bus1"],
@@ -495,7 +515,9 @@ def build_banks(transformers: list[dict]) -> tuple[list[dict], dict]:
         "active_phases": [1, 2, 3],
         "taps": [x["taps"][1], x["taps"][1], x["taps"][1]],
         "xhl_pct": [x["xhl_pct"]],
+        "conns": conns,
         "delta_delta": True,
+        "zero_seq_blocked": True,
     }
     return bank_list, xfb
 
@@ -681,10 +703,14 @@ def extract_all() -> dict:
     partial = {
         "regulators_loaded": len(regulators),
         "regulator_branches": len(reg_banks),
-        "regulators_fixed_default_tap": len(regulators),
-        "regulators_dynamic": 0,
+        "regulators_fixed_default_tap": 0,
+        "regulators_dynamic": len(regulators),
         "regcontrols_loaded": len(regcontrols),
-        "regcontrols_closed_loop": 0,
+        "regcontrols_closed_loop": len(regcontrols),
+        "regcontrols_delay_sec": sorted(set(rc["delay"] for rc in regcontrols)),
+        "regcontrols_tap_delay_sec": sorted(set(rc["tap_delay"] for rc in regcontrols)),
+        "regcontrol_windings": sorted(set(int(rc["winding"]) for rc in regcontrols)),
+        "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)",
         "loads_loaded": len(loads),
         "loads_model1_constant_power": load_stats["loads_model1"],
         "loads_model2_zip": load_stats["loads_model2"],
@@ -692,8 +718,10 @@ def extract_all() -> dict:
         "loads_zip_applied": load_stats["loads_model2"] + load_stats["loads_model5"],
         "loads_zip_voltage_sensitive_applied": load_stats["loads_model2"] + load_stats["loads_model5"],
         "xfm1_loaded": len(xfm1s),
-        "xfm1_delta_delta_modeled": 0,
-        "xfm1_modeled_as_wye_equivalent": len(xfm1s),
+        "xfm1_delta_delta_modeled": sum(1 for b in [xfm1_bank] if b.get("delta_delta")),
+        "xfm1_modeled_as_wye_equivalent": sum(1 for b in [xfm1_bank] if not b.get("delta_delta")),
+        "xfm1_connection": "delta-delta" if xfm1_bank.get("delta_delta") else "wye-equivalent",
+        "xfm1_zero_sequence_blocked": 1 if xfm1_bank.get("zero_seq_blocked") else 0,
         "source_series_impedance_modeled": 1,
         "capacitors_loaded": len(capacitors),
         "switches_loaded": len(switches),

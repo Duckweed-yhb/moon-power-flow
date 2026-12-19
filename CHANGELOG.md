@@ -2,6 +2,20 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.9] - 2026-12-19
+
+### 新增（IEEE 123 全模型 M1b 达标：XFM1 Δ-Δ 相量映射/零序阻断 + RegControl 7/7 闭环）
+
+- `dist/model.mbt` / `dist/txshift.mbt`：`TxSpec` 新增 `zero_sequence_blocked`（`with_zero_sequence_blocked` / `zero_sequence_blocked()`，随 `with_phase_shift` / `with_phase_ratios` / `DistEdge::with_ratio` 保留）；新增 `zero_sequence_block(v) = v − avg(v)·1`。Δ-Δ 变压器电压/电流映射为 `V_sec = k·P(rot(V_pri,+θ))`、`I_pri = k·P(rot(I_sec,−θ))`，零序电压与零序电流都被阻断（`P` 投影），复功率守恒；`dist/network_io.mbt` 非零时写可选键 `zero_seq_blocked` 并可往返读入（旧档不写键、缺键 false，输出不变）。
+- `scripts/ieee123_full_loader.py`：从 opendssdirect 读 `XFM1` 的 `conns=[delta,delta]`（非 Δ-Δ 报错）与 `maxtap/mintap/numtaps`（档距/上下限）及 7 个 `RegControl` 的 `vreg/band/ptratio/ctprim/R/X/winding/delay/tapdelay/maxtapchange`；`partial` 更新为 `xfm1_delta_delta_modeled=1`、`xfm1_modeled_as_wye_equivalent=0`、`xfm1_zero_sequence_blocked=1`、`regulators_dynamic=7`、`regulators_fixed_default_tap=0`、`regcontrols_closed_loop=7`（7/7 闭环）。
+- `scripts/gen_ieee123_full.py` 重新生成 `dist/ieee123_full.mbt`：`XFM1` 支路调用 `.with_zero_sequence_blocked(true)`；新增 `ieee123_full_regcontrol_specs()`（7 个 `RegControlSpec`，参数全取自 opendssdirect）与 `case_ieee123_full_regulated(max_control_steps)`（4.16 kV / 5000 kVA 电压区，`tol=1e-10` 未改）。
+- `dist/regcontrol.mbt`（新）：多调压器闭环 `RegControlSpec` / `RegControlRun` / `run_regcontrol`，判据复用 `LdcCompensator`（PT/CT/R/X/Vreg/Band），支持首/次侧绕组选择（`winding=1` 取原边电压与 `tx_primary_current` 折算；`winding=2` 取副边）、分相/三相联动抽头、档位上下限、`max_control_steps`、控制拍 `delay_ticks` / `min_interval_ticks`；首轮按约 1% 目标电压/档估算步数（与 OpenDSS `static` 轨迹一致，单次限 `MaxTapChange=16`），之后每轮重新求解再判。
+- 单测新增 7 条（四后端 262 → **269**）：`dist/txshift_test.mbt` 2 条（Δ-Δ 电压映射去零序/保线电压/变比缩放、电流映射零序阻断/复功率守恒）、`dist/ieee123_full_test.mbt` 1 条（XFM1 为唯一 `zero_sequence_blocked` 变压器且边 61s→610 启用）、`dist/regcontrol_test.mbt` 4 条（抽头步进入带且最终变比一致、目标不可达停上限 `+16`/`AtUpperLimit`、`max_control_steps=1` 时不改档且结果与最后解一致、非法 spec/支路下标结构化报错）；计数测试改为 `regulators_dynamic=7`、`regulators_fixed_default_tap=0`、`regcontrols_closed_loop=7`、`xfm1_delta_delta_modeled=1`。
+- 全模型实测（`scripts/check_ieee123_full.py`；两侧同口径 OpenDSS `controlmode=static`，因本机 `opendssdirect 0.9.4` 静默拒绝 `controlmode=on`；`tol=1e-10` 未改）：MoonBit 最终潮流 10 迭代、控制 5 轮（solver max |dV| `1.373e-11 p.u.`）、max |I0| `58.849010 A @ l115`、VUF max `1.061458 % @ 160`；OpenDSS 参考 18 迭代、`ControlIterations=6`、`58.851012 A @ sw1`、`1.061497 % @ 160`；根母线 150 三相 MoonBit `0.999989973372 / 0.999994169631 / 0.999993120330` vs OpenDSS `0.999989973163 / 0.999994169620 / 0.999993120687`。**7 个 RegControl 最终抽头与 OpenDSS 逐项一致**：`creg1a=6, creg2a=0, creg3a=2, creg3c=0, creg4a=10, creg4b=4, creg4c=6`。
+- 趋势对照（**按本版判据 max |dV| ≤ 5e-3 p.u. 达标；M1b 达标**）：max |dV| `5.486210e-06 p.u. @ 83.1`、max |dI| `2.412898e-05 p.u. @ l115.3`、VUF 差 `1.555525e-04 百分点 @ 300`；`baseline.json` 的 `previous_0_6_8` 并列保留 0.6.8 旧值 `1.695597e-02 p.u.@610.1 / 9.739914e-03 p.u.@l115.1 / 4.919258e-02 百分点@95`（旧值为 `controlmode=off` 固定档位参考，模式变更已在证据 README 写明）。补充观察：仅接入 XFM1 Δ-Δ、未启用 RegControl（两侧仍 `off`、tap=1）时 max |dV| 已降到 `2.464782e-03 p.u.@114.1`（实测中间结果，非最终 baseline）。
+- 证据与文档：新证据目录 `docs/evidence/2026-12-19-xfm1-regcontrol/{baseline.json,opendss_elements.json,README.md}`（旧证据目录不改）；`docs/VERIFICATION.md` 新增 §3.1.12 并同步 269/269；`docs/SCOPE.md`（M1b 达标 / M1 状态更新）、`docs/ROADMAP.md`、`README.md`、`README_EN.md`、`DELIVERY.md`、`docs/ieee123-gap.md`、`cases/ieee123/README.md` 同步；安装锚点 0.6.9，`moon.mod` 0.6.9。
+- 回归：18 个 `check_*.py` 全部 exit 0（容差、既有 `KNOWN-DIFFERENCE`、官方 DSS 均未改）；四后端测试 native / js / wasm / wasm-gc 各 269/269；`check-release.ps1` 通过。
+
 ## [0.6.8] - 2026-12-18
 
 ### 新增（IEEE 123 全模型 M1b 阶段 2 第一块：Model=2/5 ZIP 电压特性 + 源串联阻抗）

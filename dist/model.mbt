@@ -639,6 +639,8 @@ pub fn DistNode::delta_branch_power(self : DistNode) -> Phasor {
 ///   `ratio`，旧行为不变；
 /// - `z` 为归算到副边（下游侧）的漏阻抗 3x3 矩阵；
 /// - `shift_deg` 为组别相移（度，正序 +θ、负序 −θ），0 表示不建模相移；
+/// - `zero_seq_blocked` 为真时按 Δ-Δ / Δ 侧无零序通路处理：电压与电流
+///   在变比折算前都先投影掉零序分量（`dist/txshift.mbt`），零序既不传压也不传流；
 /// - 不建励磁支路。
 pub struct TxSpec {
   ratio : Double
@@ -646,6 +648,7 @@ pub struct TxSpec {
   enabled : Bool
   shift_deg : Double
   phase_ratio : Phasor?
+  zero_seq_blocked : Bool
 }
 
 ///|
@@ -658,6 +661,7 @@ pub fn TxSpec::disabled() -> TxSpec {
     enabled: false,
     shift_deg: 0.0,
     phase_ratio: None,
+    zero_seq_blocked: false,
   }
 }
 
@@ -677,7 +681,14 @@ pub fn TxSpec::new(ratio : Double, z : Z3) -> Result[TxSpec, String] {
   if all_zero {
     return Err("transformer leakage impedance must not be all zero")
   }
-  Ok({ ratio, z, enabled: true, shift_deg: 0.0, phase_ratio: None, })
+  Ok({
+    ratio,
+    z,
+    enabled: true,
+    shift_deg: 0.0,
+    phase_ratio: None,
+    zero_seq_blocked: false,
+  })
 }
 
 ///|
@@ -699,6 +710,7 @@ pub fn TxSpec::with_phase_shift(self : TxSpec, deg : Double) -> TxSpec {
     enabled: self.enabled,
     shift_deg: deg,
     phase_ratio: self.phase_ratio,
+    zero_seq_blocked: self.zero_seq_blocked,
   }
 }
 
@@ -719,7 +731,30 @@ pub fn TxSpec::with_phase_ratios(self : TxSpec, r : Phasor) -> TxSpec {
     enabled: self.enabled,
     shift_deg: self.shift_deg,
     phase_ratio: Some(r),
+    zero_seq_blocked: self.zero_seq_blocked,
   }
+}
+
+///|
+/// Δ-Δ / Δ 侧无零序通路：电压与电流折算时投影掉零序分量。
+pub fn TxSpec::with_zero_sequence_blocked(
+  self : TxSpec,
+  blocked : Bool,
+) -> TxSpec {
+  {
+    ratio: self.ratio,
+    z: self.z,
+    enabled: self.enabled,
+    shift_deg: self.shift_deg,
+    phase_ratio: self.phase_ratio,
+    zero_seq_blocked: blocked,
+  }
+}
+
+///|
+/// 该变压器是否阻断零序（Δ-Δ 接线）。
+pub fn TxSpec::zero_sequence_blocked(self : TxSpec) -> Bool {
+  self.zero_seq_blocked
 }
 
 ///|
@@ -832,6 +867,7 @@ pub fn DistEdge::with_ratio(self : DistEdge, ratio : Double) -> DistEdge {
     enabled: true,
     shift_deg: self.tx.phase_shift_deg(),
     phase_ratio: self.tx.phase_ratio(),
+    zero_seq_blocked: self.tx.zero_sequence_blocked(),
   }
   { from_id: self.from_id, to_id: self.to_id, z: self.z, tx, sw: self.sw, }
 }

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""IEEE 123 full model (M1b stage 1): baseline + trend comparison with OpenDSS.
+"""IEEE 123 full model (M1b): baseline + trend comparison with OpenDSS.
 
 Loads the official cases/ieee123/IEEE123Master.dss full model through the
 loader (132 buses / 126 line elements incl. 8 switches / 8 transformers =
 7 regulators + XFM1 / 7 RegControls / 91 loads / 4 capacitors), runs the
-generated MoonBit case, and writes:
+generated MoonBit case with delta-delta XFM1 and the RegControl closed loop,
+and compares against OpenDSS in the same closed-loop mode (`controlmode=static`;
+`controlmode=on` is silently rejected by opendssdirect 0.9.4).  Writes:
 
-  docs/evidence/2026-12-18-ieee123-zip-source/baseline.json
-  docs/evidence/2026-12-18-ieee123-zip-source/README.md (human summary)
+  docs/evidence/2026-12-19-xfm1-regcontrol/baseline.json
+  docs/evidence/2026-12-19-xfm1-regcontrol/README.md (human summary)
 
-Stage 1 requires only "loaded correctly + self-consistent convergence +
-element counts match the official DSS".  It is NOT the 0.5% comparison:
-the trend comparison reports max |dV|, max |dI| and VUF difference only.
-The partial component counts (RegControl closed loop, Model=2/5 ZIP,
-delta-delta XFM1, source impedance) are recorded explicitly.
+The trend comparison reports max |dV|, max |dI| and VUF difference plus the
+7 final RegControl taps.  The 0.5% criterion is checked explicitly and the
+result is recorded as-is (no tolerance is changed).
 """
 
 from __future__ import annotations
@@ -34,12 +34,11 @@ import ieee123_full_loader as L  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTDIR = L.OUTDIR
 BASELINE_JSON = OUTDIR / "baseline.json"
-PREV_BASELINE_JSON = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-full-load" / "baseline.json"
-NOT_PASS_NOTE = "趋势对照：仍在 0.5% 之外，M1b 未完成；不是通过性证据"
+PREV_BASELINE_JSON = ROOT / "docs" / "evidence" / "2026-12-18-ieee123-zip-source" / "baseline.json"
 PREV_TREND_FALLBACK = {
-    "max_dv_pu": 2.0890937912798235e-02,
-    "max_di_pu": 5.0173424351734414e-02,
-    "max_dvuf_pp": 1.4879436655045764e-01,
+    "max_dv_pu": 1.6955969189142814e-02,
+    "max_di_pu": 9.739913781805866e-03,
+    "max_dvuf_pp": 4.919257567830215e-02,
 }
 
 
@@ -65,6 +64,7 @@ def parse_moon(stdout: str) -> dict:
     counts: dict[str, int] = {}
     partial: dict[str, int] = {}
     metrics: dict[str, float] = {}
+    taps: dict[str, int] = {}
     for raw in stdout.splitlines():
         f = raw.split()
         if not f:
@@ -85,7 +85,9 @@ def parse_moon(stdout: str) -> dict:
                     target[k] = int(v)
         elif f[0] == "metric" and len(f) == 3:
             metrics[f[1]] = float(f[2])
-    return {"buses": buses, "lines": lines, "counts": counts, "partial": partial, "metrics": metrics}
+        elif f[0] == "tap" and len(f) == 3:
+            taps[f[1].lower()] = int(f[2])
+    return {"buses": buses, "lines": lines, "counts": counts, "partial": partial, "metrics": metrics, "taps": taps}
 
 
 def main() -> int:
@@ -105,7 +107,21 @@ def main() -> int:
     partial = meta["partial"]
     bus_names = [b["name"] for b in data["buses"]]
 
-    # ---- OpenDSS reference (already compiled and solved by extract_all) ----
+    # ---- OpenDSS reference: same closed-loop mode (controlmode=static) ----
+    try:
+        dss.Text.Command("set controlmode=static")
+        dss.Solution.Solve()
+    except Exception as exc:  # noqa: BLE001
+        print("opendss static solve failed: " + str(exc), file=sys.stderr)
+        return 1
+    if not dss.Solution.Converged():
+        print("opendss static reference did not converge", file=sys.stderr)
+        return 1
+    odss_control_iterations = int(dss.Solution.ControlIterations())
+    odss_taps: dict[str, int] = {}
+    for rc_name in sorted(dss.RegControls.AllNames()):
+        dss.RegControls.Name(rc_name)
+        odss_taps[str(rc_name).lower()] = int(dss.RegControls.TapNumber())
     odss_buses: dict[str, dict[int, complex]] = {}
     for name in bus_names:
         dss.Circuit.SetActiveBus(name)
@@ -181,15 +197,30 @@ def main() -> int:
         "loads_model5_zip": 15,
         "loads_zip_applied": 32,
         "source_series_impedance_modeled": 1,
-        "regulators_dynamic": 0,
-        "regcontrols_closed_loop": 0,
-        "xfm1_delta_delta_modeled": 0,
+        "regulators_fixed_default_tap": 0,
+        "regulators_dynamic": 7,
+        "regcontrols_closed_loop": 7,
+        "xfm1_delta_delta_modeled": 1,
     }
     for key, want in required_partial.items():
         got_py = partial.get(key)
         got_mb = moon["partial"].get(key)
         if got_py != want or got_mb != want:
             print("partial mismatch %s: python=%s moonbit=%s want=%s" % (key, got_py, got_mb, want), file=sys.stderr)
+            return 1
+
+    # Final RegControl taps must match the OpenDSS static reference one-for-one.
+    for name in sorted(odss_taps):
+        got = moon["taps"].get(name)
+        if got is None:
+            print("moon output missing tap for %s" % name, file=sys.stderr)
+            return 1
+        if got != odss_taps[name]:
+            print(
+                "regcontrol tap mismatch %s: moonbit=%s opendss=%s"
+                % (name, got, odss_taps[name]),
+                file=sys.stderr,
+            )
             return 1
 
     # MoonBit baseline over the same official sets as the OpenDSS baseline.
@@ -244,7 +275,7 @@ def main() -> int:
             max_dvuf, at_dvuf = d, name
 
     previous = dict(PREV_TREND_FALLBACK)
-    previous_source = "previous evidence docs/evidence/2026-12-18-ieee123-full-load/baseline.json (0.6.7)"
+    previous_source = "previous evidence docs/evidence/2026-12-18-ieee123-zip-source/baseline.json (0.6.8)"
     if PREV_BASELINE_JSON.exists():
         try:
             prev_doc = json.loads(PREV_BASELINE_JSON.read_text(encoding="utf-8"))
@@ -266,11 +297,19 @@ def main() -> int:
         },
         "model": "cases/ieee123/IEEE123Master.dss (official three-wire full model)",
         "loader": "scripts/ieee123_full_loader.py + scripts/gen_ieee123_full.py",
+        "reference_mode_note": (
+            "0.6.9 compares MoonBit and OpenDSS with the same RegControl closed-loop "
+            "mode (controlmode=static; opendssdirect 0.9.4 silently rejects controlmode=on). "
+            "previous_0_6_8 values were measured with controlmode=off (fixed default taps)."
+        ),
         "counts": counts,
         "partial": partial,
         "opendss_reference": {
             "converged": bool(dss.Solution.Converged()),
+            "control_mode": "static (RegControl closed loop; controlmode=on rejected by opendssdirect 0.9.4)",
             "iterations": int(dss.Solution.Iterations()),
+            "control_iterations": odss_control_iterations,
+            "regcontrol_taps": odss_taps,
             "max_i0_abs_a": odss_i0_max_a,
             "max_i0_at": odss_i0_at,
             "i0_lines_compared": len(odss_i0_names),
@@ -284,6 +323,10 @@ def main() -> int:
         "moonbit_baseline": {
             "converged": True,
             "iterations": int(moon["metrics"]["iterations"]),
+            "control_iters": int(moon["metrics"].get("control_iters", 0)),
+            "control_converged": bool(moon["metrics"].get("control_converged", 0) == 1),
+            "regcontrol_taps": moon["taps"],
+            "regcontrol_taps_match_opendss": True,
             "solver_max_dv_pu": moon["metrics"].get("max_dv"),
             "max_i0_abs_a": mb_i0_max_a,
             "max_i0_at": mb_i0_at,
@@ -302,10 +345,14 @@ def main() -> int:
             "max_di_at": at_di,
             "max_dvuf_pp": max_dvuf,
             "max_dvuf_at": at_dvuf,
-            "within_0_5_percent": False,
-            "status_note": NOT_PASS_NOTE,
+            "within_0_5_percent": max_dv <= 5.0e-3,
+            "status_note": (
+                "max|dV| <= 5e-3 p.u. (0.5%%), max|dV|=%.6e p.u." % max_dv
+                if max_dv <= 5.0e-3
+                else "max|dV| > 5e-3 p.u. (0.5%%), max|dV|=%.6e p.u." % max_dv
+            ),
         },
-        "previous_0_6_7": {
+        "previous_0_6_8": {
             "source": previous_source,
             "max_dv_pu": previous["max_dv_pu"],
             "max_di_pu": previous["max_di_pu"],
@@ -326,13 +373,14 @@ def main() -> int:
         baseline["opendss_reference"]["iterations"],
         odss_i0_max_a, odss_i0_at, odss_vuf_max, odss_vuf_max_bus,
     ))
-    print("[trend comparison new 0.6.8] max |dV|=%.6e pu @ %s; max |dI|=%.6e pu @ %s; max |dVUF|=%.6e pp @ %s" % (
+    print("[trend comparison new 0.6.9] max |dV|=%.6e pu @ %s; max |dI|=%.6e pu @ %s; max |dVUF|=%.6e pp @ %s" % (
         max_dv, at_dv, max_di, at_di, max_dvuf, at_dvuf,
     ))
-    print("[trend comparison previous 0.6.7] max |dV|=%.6e pu; max |dI|=%.6e pu; max |dVUF|=%.6e pp" % (
+    print("[trend comparison previous 0.6.8] max |dV|=%.6e pu; max |dI|=%.6e pu; max |dVUF|=%.6e pp" % (
         previous["max_dv_pu"], previous["max_di_pu"], previous["max_dvuf_pp"],
     ))
-    print("M1b stage 1 load + self-consistent solve OK; " + NOT_PASS_NOTE)
+    print("[regcontrol taps] moonbit=" + json.dumps(moon["taps"], sort_keys=True) + " opendss=" + json.dumps(odss_taps, sort_keys=True))
+    print("M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): %s" % ("PASS" if max_dv <= 5.0e-3 else "NOT PASS"))
     print("wrote " + str(BASELINE_JSON))
     return 0
 

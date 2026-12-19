@@ -44,30 +44,60 @@ pub fn sequence_rotate(x : Phasor, deg : Double) -> Phasor {
 }
 
 ///|
-/// 由原边电压求副边电压：先按组别转 +θ，再乘变比 k。
+/// 去掉零序分量（投影到三线和为零的子空间）：`P(x) = x − avg(x)·1`。
+///
+/// Δ-Δ 变压器两侧都没有中性点/零序通路：线电流之和为零、线电压不含零序；
+/// 相电压的零序分量由网络对地条件决定，不由变压器传递。对三相相量做
+/// `P(x)` 就得到「只保留正/负序」的等效相量，零序输入被完全阻断。
+pub fn zero_sequence_block(x : Phasor) -> Phasor {
+  let avg = @model.cx_scale(
+    @model.cx_add(@model.cx_add(x.a(), x.b()), x.c()),
+    1.0 / 3.0,
+  )
+  phasor(
+    @model.cx_sub(x.a(), avg),
+    @model.cx_sub(x.b(), avg),
+    @model.cx_sub(x.c(), avg),
+  )
+}
+
+///|
+/// 由原边电压求副边电压：先按组别转 +θ，Δ-Δ 接线（`zero_seq_blocked`）时
+/// 投影掉零序分量，再乘变比 k。
 ///
 /// 与 `tx_primary_current` 配对使用，二者都作用在同一个旋转算子上，
 /// 所以 `V_pri·conj(I_pri) = V_sec·conj(I_sec)`。
 pub fn tx_secondary_voltage(tx : TxSpec, v_pri : Phasor) -> Phasor {
   let rotated = sequence_rotate(v_pri, tx.phase_shift_deg())
+  let shaped = if tx.zero_sequence_blocked() {
+    zero_sequence_block(rotated)
+  } else {
+    rotated
+  }
   match tx.phase_ratio() {
-    None => rotated.scale(tx.ratio())
+    None => shaped.scale(tx.ratio())
     // 逐相变比：三台单相调节器各挂一相，每相自己的 k。与标量路径同源，
     // 只是把「三相同一个 k」换成「每相一个 k」。
-    Some(r) => phasor_mul(rotated, r)
+    Some(r) => phasor_mul(shaped, r)
   }
 }
 
 ///|
-/// 由副边电流求原边电流：先按组别转 −θ（正向旋转的逆），再乘变比 k。
+/// 由副边电流求原边电流：先按组别转 −θ（正向旋转的逆），Δ-Δ 接线时投影掉
+/// 零序分量，再乘变比 k。
 ///
 /// 电压按 +θ 转、电流按 −θ 转是逐序功率守恒的要求：正序上有
 /// `V_sec·conj(I_sec) = k·e^{jθ}V_pri·conj(k·e^{-jθ}I_pri) = V_pri·conj(I_pri)`，
 /// 负序同理。两边同向旋转会让复功率差一个相角，根注入对不上「负荷 + 损耗」。
 pub fn tx_primary_current(tx : TxSpec, i_sec : Phasor) -> Phasor {
   let rotated = sequence_rotate(i_sec, -tx.phase_shift_deg())
+  let shaped = if tx.zero_sequence_blocked() {
+    zero_sequence_block(rotated)
+  } else {
+    rotated
+  }
   match tx.phase_ratio() {
-    None => rotated.scale(tx.ratio())
-    Some(r) => phasor_mul(rotated, r)
+    None => shaped.scale(tx.ratio())
+    Some(r) => phasor_mul(shaped, r)
   }
 }

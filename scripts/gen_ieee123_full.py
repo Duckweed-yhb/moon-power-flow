@@ -4,12 +4,13 @@ The data comes from scripts/ieee123_full_loader.py (opendssdirect on
 cases/ieee123/IEEE123Master.dss); no numeric constants are typed by hand here.
 The official DSS files are never modified.
 
-This is M1b stage 1 + 0.6.8: the full 132-bus model is loaded and solved
-self-consistently with per-load voltage-dependent ZIP models for Model=2/5
-(weights from OpenDSS Model/ZipV readings) and the Vsource series impedance
-at the root bus.  Components whose physics is not yet in the kernel are
-explicitly reported as partial in the generated inventory (RegControl closed
-loop, delta-delta XFM1).
+This is M1b stage 1 + 0.6.8 + 0.6.9: the full 132-bus model is loaded and
+solved self-consistently with per-load voltage-dependent ZIP models for
+Model=2/5 (weights from OpenDSS Model/ZipV readings), the Vsource series
+impedance at the root bus, the delta-delta XFM1 transformer with zero-sequence
+blocking, and the 7 RegControls as a closed-loop tap-stepping driver using the
+OpenDSS PT/CT/R/X/Vreg/Band/winding parameters.  Remaining scope limits are
+reported explicitly in the generated inventory.
 """
 
 from __future__ import annotations
@@ -153,12 +154,12 @@ def main() -> int:
     out.append("// 由 scripts/ieee123_full_loader.py 通过 opendssdirect 逐元件读取，无手工抄数。")
     out.append("// 口径：三线模型；不是四线制；M1b 阶段 1 只要求载入正确 + 自洽收敛 + 计数一致。")
     out.append("// 部分接入（详见 docs/evidence/2026-12-18-ieee123-zip-source/README.md）：")
-    out.append("//  - 调节器 7/7 作为 4 条合并变压器支路载入（默认档位 taps=[1,1] 固定，无 RegControl 闭环）；")
-    out.append("//  - RegControl 7/7 参数已读入清单，闭环动作 0/7；")
+    out.append("//  - 调节器 7/7 作为 4 条合并变压器支路载入；RegControl 闭环 7/7（dist/regcontrol.mbt，")
+    out.append("//    PT/CT/R/X/Vreg/Band/winding 取自 opendssdirect，按当前档位步进求解至入带或顶限位）；")
     out.append("//  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条恒功率，")
     out.append("//    Model=2 17 条 + Model=5 15 条按 OpenDSS 报告的 Model/ZipV 系数接入")
     out.append("//    S(V)=S0·(a0+a1·|V|/v0+a2·(|V|/v0)²)，ZIP 电压敏感 32/32 已接入；")
-    out.append("//  - XFM1 1/1 载入为星形等值变压器支路（Δ-Δ 接线 / 零序阻断 0/1 未建模）；")
+    out.append("//  - XFM1 1/1 载入为 Δ-Δ 接线变压器支路，零序阻断 1/1（Δ 侧无零序通路）；")
     out.append("//  - 源串联阻抗（Vsource R1/X1/R0/X0）已按序阻抗公式折算并串入根母线，")
     out.append("//    根母线 150 电压由 E_source - Z_source·I_source 求得，不再是理想 1.0 p.u.；")
     out.append("//  - 线路 CMatrix 3×3 相间充电已并入（126 条 line 元件，其中 118 条非零）。")
@@ -290,10 +291,13 @@ def main() -> int:
             b["kind"], b["from_bus"], b["to_bus"], active, b["taps"]))
         out.append("  let tx_%d = match TxSpec::new(%s, %s) {" % (
             j, f(scalar_ratio), z3_expr(mat)))
-        out.append(
-            "    Ok(t) => t.with_phase_ratios(phasor(@model.cx(%s, 0.0), @model.cx(%s, 0.0), @model.cx(%s, 0.0)))"
+        ok_expr = (
+            "t.with_phase_ratios(phasor(@model.cx(%s, 0.0), @model.cx(%s, 0.0), @model.cx(%s, 0.0)))"
             % (f(k_vals[0]), f(k_vals[1]), f(k_vals[2]))
         )
+        if b.get("zero_seq_blocked"):
+            ok_expr += ".with_zero_sequence_blocked(true)"
+        out.append("    Ok(t) => " + ok_expr)
         out.append("    Err(_) => TxSpec::disabled()")
         out.append("  }")
     out.append("  let edges = [")
@@ -351,6 +355,78 @@ def main() -> int:
     out.append("pub fn case_ieee123_full() -> DistNet {")
     out.append("  let base = ieee123_full_base_net()")
     out.append("  with_line_charging_matrix(base, ieee123_full_edge_charging()).unwrap()")
+    out.append("}")
+    out.append("")
+
+    # RegControl closed-loop specs (7 controls on 4 regulator branches).
+    # Every numeric field comes from the OpenDSS loader dump, not hand-copied.
+    transformers_by_name = {t["name"]: t for t in d["transformers"]}
+    reg_banks = d["regulator_banks"]
+    out.append("///|")
+    out.append("/// IEEE 123 全模型 7 个 RegControl 的闭环参数：PT/CT/R/X/Vreg/Band/winding/")
+    out.append("/// 档距/上下限/延时全部取自 opendssdirect；初始档位取加载时的 tap_number。")
+    out.append("pub fn ieee123_full_regcontrol_specs() -> Array[RegControlSpec] {")
+    out.append("  [")
+    for rc in d["regcontrols"]:
+        tr_name = rc["transformer"]
+        tr = transformers_by_name[tr_name]
+        bank_idx = next(
+            i for i, b in enumerate(reg_banks) if tr_name in b["units"]
+        )
+        edge_idx = len(lines) + bank_idx
+        phases = [int(n) - 1 for n in tr["nodes"]]
+        phase_expr = "[" + ", ".join(str(p) for p in phases) + "]"
+        comp_expr = "LdcCompensator::new(%s, %s, 5.0, %s, %s, %s, %s, %d, %d, %d).unwrap()" % (
+            f(rc["ptratio"]),
+            f(rc["ctprim"]),
+            f(rc["r"]),
+            f(rc["x"]),
+            f(rc["vreg"]),
+            f(rc["band"]),
+            int(rc["tap_number"]),
+            int(tr["tap_min"]),
+            int(tr["tap_max"]),
+        )
+        out.append(
+            '    RegControlSpec::new("%s", %d, %s, %d, %s, %s).unwrap().with_delay_seconds(%s, %s),'
+            % (
+                rc["name"],
+                edge_idx,
+                phase_expr,
+                int(rc["winding"]),
+                f(tr["tap_step"]),
+                comp_expr,
+                f(rc["delay"]),
+                f(rc["tap_delay"]),
+            )
+        )
+    out.append("  ]")
+    out.append("}")
+    out.append("")
+    out.append("///|")
+    out.append("/// 全模型加 RegControl 闭环（稳态抽头步进）：返回最终网络、最终潮流解、")
+    out.append("/// 每个控制器最终档位与入带/终止状态。")
+    out.append("pub fn case_ieee123_full_regulated(")
+    out.append("  max_control_steps : Int32,")
+    out.append(") -> Result[RegControlRun, RegControlErr] {")
+    out.append("  let base = case_ieee123_full()")
+    out.append("  let topo = match build_topology(base) {")
+    out.append("    Ok(t) => t")
+    out.append("    Err(e) => return Err(RegControlErr::Control(e.describe()))")
+    out.append("  }")
+    out.append("  let zone = match ZoneBase::new(4.16, 5000.0) {")
+    out.append("    Ok(z) => z")
+    out.append("    Err(e) => return Err(RegControlErr::Control(e))")
+    out.append("  }")
+    out.append("  run_regcontrol(")
+    out.append("    base,")
+    out.append("    topo,")
+    out.append("    ieee123_full_regcontrol_specs(),")
+    out.append("    zone,")
+    out.append("    1.0e-10,")
+    out.append("    300,")
+    out.append("    max_control_steps,")
+    out.append("  )")
     out.append("}")
     out.append("")
 

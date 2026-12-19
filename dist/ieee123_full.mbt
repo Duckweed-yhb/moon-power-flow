@@ -6,12 +6,12 @@
 // 由 scripts/ieee123_full_loader.py 通过 opendssdirect 逐元件读取，无手工抄数。
 // 口径：三线模型；不是四线制；M1b 阶段 1 只要求载入正确 + 自洽收敛 + 计数一致。
 // 部分接入（详见 docs/evidence/2026-12-18-ieee123-zip-source/README.md）：
-//  - 调节器 7/7 作为 4 条合并变压器支路载入（默认档位 taps=[1,1] 固定，无 RegControl 闭环）；
-//  - RegControl 7/7 参数已读入清单，闭环动作 0/7；
+//  - 调节器 7/7 作为 4 条合并变压器支路载入；RegControl 闭环 7/7（dist/regcontrol.mbt，
+//    PT/CT/R/X/Vreg/Band/winding 取自 opendssdirect，按当前档位步进求解至入带或顶限位）；
 //  - 负荷 91/91 载入（Wye 84 经 s，Delta 7 经 s_delta）；Model=1 59 条恒功率，
 //    Model=2 17 条 + Model=5 15 条按 OpenDSS 报告的 Model/ZipV 系数接入
 //    S(V)=S0·(a0+a1·|V|/v0+a2·(|V|/v0)²)，ZIP 电压敏感 32/32 已接入；
-//  - XFM1 1/1 载入为星形等值变压器支路（Δ-Δ 接线 / 零序阻断 0/1 未建模）；
+//  - XFM1 1/1 载入为 Δ-Δ 接线变压器支路，零序阻断 1/1（Δ 侧无零序通路）；
 //  - 源串联阻抗（Vsource R1/X1/R0/X0）已按序阻抗公式折算并串入根母线，
 //    根母线 150 电压由 E_source - Z_source·I_source 求得，不再是理想 1.0 p.u.；
 //  - 线路 CMatrix 3×3 相间充电已并入（126 条 line 元件，其中 118 条非零）。
@@ -239,14 +239,14 @@ pub fn ieee123_full_counts() -> Ieee123FullCounts {
     transformer_branches: 5,
     network_edges: 131,
     line_charging_edges: 126,
-    regulators_fixed_default_tap: 7,
-    regulators_dynamic: 0,
-    regcontrols_closed_loop: 0,
+    regulators_fixed_default_tap: 0,
+    regulators_dynamic: 7,
+    regcontrols_closed_loop: 7,
     loads_model1_constant_power: 59,
     loads_model2_zip: 17,
     loads_model5_zip: 15,
     loads_zip_applied: 32,
-    xfm1_delta_delta_modeled: 0,
+    xfm1_delta_delta_modeled: 1,
     source_series_impedance_modeled: 1,
   }
 }
@@ -1218,9 +1218,11 @@ fn ieee123_full_base_net() -> DistNet {
       ),
     ) {
     Ok(t) =>
-      t.with_phase_ratios(
+      t
+      .with_phase_ratios(
         phasor(@model.cx(1.0, 0.0), @model.cx(1.0, 0.0), @model.cx(1.0, 0.0)),
       )
+      .with_zero_sequence_blocked(true)
     Err(_) => TxSpec::disabled()
   }
   let edges = [
@@ -3727,4 +3729,108 @@ fn ieee123_full_edge_charging() -> Array[Y3] {
 pub fn case_ieee123_full() -> DistNet {
   let base = ieee123_full_base_net()
   with_line_charging_matrix(base, ieee123_full_edge_charging()).unwrap()
+}
+
+///|
+/// IEEE 123 全模型 7 个 RegControl 的闭环参数：PT/CT/R/X/Vreg/Band/winding/
+/// 档距/上下限/延时全部取自 opendssdirect；初始档位取加载时的 tap_number。
+pub fn ieee123_full_regcontrol_specs() -> Array[RegControlSpec] {
+  [
+    RegControlSpec::new(
+      "creg1a",
+      126,
+      [0, 1, 2],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 700.0, 5.0, 3.0, 7.5, 120.0, 2.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+    RegControlSpec::new(
+      "creg2a",
+      129,
+      [0],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 50.0, 5.0, 0.4, 0.4, 120.0, 2.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+    RegControlSpec::new(
+      "creg3a",
+      128,
+      [0],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 50.0, 5.0, 0.4, 0.4, 120.0, 1.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+    RegControlSpec::new(
+      "creg3c",
+      128,
+      [2],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 50.0, 5.0, 0.4, 0.4, 120.0, 1.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+    RegControlSpec::new(
+      "creg4a",
+      127,
+      [0],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 300.0, 5.0, 0.6, 1.3, 124.0, 2.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+    RegControlSpec::new(
+      "creg4b",
+      127,
+      [1],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 300.0, 5.0, 1.4, 2.6, 124.0, 2.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+    RegControlSpec::new(
+      "creg4c",
+      127,
+      [2],
+      2,
+      0.006250000000000002,
+      LdcCompensator::new(20.0, 300.0, 5.0, 0.2, 1.4, 124.0, 2.0, 0, -16, 16).unwrap(),
+    )
+    .unwrap()
+    .with_delay_seconds(15.0, 2.0),
+  ]
+}
+
+///|
+/// 全模型加 RegControl 闭环（稳态抽头步进）：返回最终网络、最终潮流解、
+/// 每个控制器最终档位与入带/终止状态。
+pub fn case_ieee123_full_regulated(
+  max_control_steps : Int32,
+) -> Result[RegControlRun, RegControlErr] {
+  let base = case_ieee123_full()
+  let topo = match build_topology(base) {
+    Ok(t) => t
+    Err(e) => return Err(RegControlErr::Control(e.describe()))
+  }
+  let zone = match ZoneBase::new(4.16, 5000.0) {
+    Ok(z) => z
+    Err(e) => return Err(RegControlErr::Control(e))
+  }
+  run_regcontrol(
+    base,
+    topo,
+    ieee123_full_regcontrol_specs(),
+    zone,
+    1.0e-10,
+    300,
+    max_control_steps,
+  )
 }
