@@ -1,0 +1,28 @@
+case ieee123 path run_regcontrol_opendss_static max_control_steps 100
+converged true
+max_steps_reached false
+sweeps 6
+control_iters 6
+solver_iterations 10
+solver_max_dv 1.3730556169927322e-11
+tap creg1a 6
+tap creg2a 0
+tap creg3a 2
+tap creg3c 0
+tap creg4a 10
+tap creg4b 4
+tap creg4c 6
+vcomp creg1a 119.70429242814954 in compensation band
+moves creg1a 6
+vcomp creg2a 120.76006887354555 in compensation band
+moves creg2a 6
+vcomp creg3a 120.28534280119403 in compensation band
+moves creg3a 8
+vcomp creg3c 120.22308496462833 in compensation band
+moves creg3c 8
+vcomp creg4a 124.75638532355441 in compensation band
+moves creg4a 10
+vcomp creg4b 124.84576291139386 in compensation band
+moves creg4b 8
+vcomp creg4c 124.37091443489462 in compensation band
+moves creg4c 10

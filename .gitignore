@@ -8,6 +8,9 @@ target/
 .mooncakes/
 __pycache__/
 
+# Agent 工具会话目录（非构建产物）
+.openseek/
+
 # 系统与编辑器杂物
 .DS_Store
 Thumbs.db

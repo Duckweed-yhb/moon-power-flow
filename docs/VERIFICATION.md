@@ -1,8 +1,8 @@
 # 数值验证与误差 / 性能报告
 
 > 最近本机实测：2026-12-19，Windows 本机。四后端（native / js / wasm / wasm-gc）
-> 单元测试各 **273/273**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数 / 恒阻抗低压功率 / 源阻抗根母线测试 `dist/ieee123_full_test.mbt`，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`；0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`；2026-12-19 复测四后端各 273/273）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
-> 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③、§3.1.6 不平衡子集 ②③（单负荷 + 多负荷）、§3.1.7 线路矩阵 cmatrix / 0.5% 缺口归因与 §3.1.8 线路相间充电 CMatrix 3×3 接入与 §3.1.9 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF 与 §3.1.10 IEEE 123 全模型阶段 1 载入/自洽基线与 §3.1.11 全模型阶段 2 第一块 ZIP 电压特性 + 源串联阻抗与 §3.1.12 XFM1 Δ-Δ + RegControl 7/7 闭环达标与 §3.1.13 IEEE 34 节点馈线（Mod 2）对照）；**第五组对照（OpenDSS RegControl 停位）
+> 单元测试各 **273/273**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数 / 恒阻抗低压功率 / 源阻抗根母线测试 `dist/ieee123_full_test.mbt`，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`；0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`；0.6.11 未改测试，2026-12-19 复测四后端各 273/273）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
+> 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③、§3.1.6 不平衡子集 ②③（单负荷 + 多负荷）、§3.1.7 线路矩阵 cmatrix / 0.5% 缺口归因与 §3.1.8 线路相间充电 CMatrix 3×3 接入与 §3.1.9 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF 与 §3.1.10 IEEE 123 全模型阶段 1 载入/自洽基线与 §3.1.11 全模型阶段 2 第一块 ZIP 电压特性 + 源串联阻抗与 §3.1.12 XFM1 Δ-Δ + RegControl 7/7 闭环达标与 §3.1.13 IEEE 34 节点馈线（Mod 2）对照与 §3.9 控制语义的两个入口）；**第五组对照（OpenDSS RegControl 停位）
 > 已做**：本库分相闭环停 a=+8/b=+5/c=+7，OpenDSS 停 +9/+6/+9，见 §3.6；CT 标尺
 > 不可直读、改由停位反推，见 §3.6.1。
 >
@@ -13,9 +13,9 @@
 > 单次求解峰值 RSS 已拿到真实数字（§4.2.1），分配器累计分配峰值属**永久证据缺口**
 > （运行时没有分配计数接口，本库不自建分配器伪造），不是范围缺口，见 §6 与 ROADMAP 状态词表。
 >
-> 本文件全部实测数字对应源码树 HEAD（2026-12-19，`0.6.10`：四后端 273/273，
+> 本文件全部实测数字对应源码树 HEAD（2026-12-19，`0.6.11`：四后端 273/273，
 > 含 M1 第 1 段四线制内核、验收 ① 显式四线制 E1、验收 ②③ IEEE 123 官方节点子集 E1
-> （平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）、线路相间充电 CMatrix 3×3 接入、0.6.6 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF、0.6.7 全模型阶段 1、0.6.8 ZIP 32/32 + 源阻抗 1/1 与 0.6.9 **全模型 XFM1 Δ-Δ + RegControl 7/7 达标（max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3，同口径 OpenDSS static，7 抽头一致）**、0.6.10 **IEEE 123 防御性固定档位口径同判据达标（max |dV| 2.464782e-03 p.u.@114.1，两种口径并列）与第二非 123 算例 IEEE 34 Mod 2（56 母线 / 51 线路 / 8 变压器 / 6 RegControl / 38 负荷 / 2 电容，两侧 `controlmode=static`，6 抽头逐项一致，max |dV| 1.730434e-05 p.u.@890.1 ≤5e-3）**）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
+> （平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）、线路相间充电 CMatrix 3×3 接入、0.6.6 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF、0.6.7 全模型阶段 1、0.6.8 ZIP 32/32 + 源阻抗 1/1 与 0.6.9 **全模型 XFM1 Δ-Δ + RegControl 7/7 达标（max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3，同口径 OpenDSS static，7 抽头一致）**、0.6.10 **IEEE 123 防御性固定档位口径同判据达标（max |dV| 2.464782e-03 p.u.@114.1，两种口径并列）与第二非 123 算例 IEEE 34 Mod 2（56 母线 / 51 线路 / 8 变压器 / 6 RegControl / 38 负荷 / 2 电容，两侧 `controlmode=static`，6 抽头逐项一致，max |dV| 1.730434e-05 p.u.@890.1 ≤5e-3）**、0.6.11 **文档化两个控制入口（§3.9）与忽略 `.openseek/`，复跑数字不变**）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
 
 ## 1. 范围与单位口径
 
@@ -1123,6 +1123,38 @@ OpenDSS 侧 `RegControl` 的 `CTRating` 未在本次构建的属性表里暴露�
 
 边界：两个算例都是**平衡**算例（每相相同），验证求解器与「变压器 + 线路充电」的组合，
 不覆盖不平衡工况；数据仍出自 pandapower 一处，不是三方交叉。
+
+### 3.9 控制语义的两个入口（0.6.11；2026-12-19，native）
+
+`dist/regcontrol.mbt` 有两条闭环控制入口，职责不同，**不合并**：
+
+| 入口 | 目的 / 调用场景 | 是否为库对外声明的控制行为 |
+|---|---|---|
+| `run_regcontrol`（判据层复用 `LdcCompensator`，单调节器分相闭环另有 `run_ldc_phases`） | 库的通用多调压器闭环：稳态抽头步进，支持控制拍 `delay_ticks` / `min_interval_ticks` 与上下限；IEEE 123 全模型的 7 抽头 `6/0/2/0/10/4/6` 来自 `case_ieee123_full_regulated` → `run_regcontrol` | **是**（库对外声明的控制语义） |
+| `run_regcontrol_opendss_static` | 为对齐 OpenDSS `controlmode=static` 的静态控制队列语义（`RegControl.Sample` 的 `BoostNeeded`、`AtLeastOneTap` 0.7 步长、按 `delay_sec` 分组、最近 delay 先动作）而写；只用于跨实现对照，IEEE 34 Mod 2 的 `case_ieee34_regulated` 使用它 | 否（仅为跨实现对照存在，不改变原控制语义） |
+
+**逐项差异**：
+
+| 项 | `run_regcontrol`（原路径） | `run_regcontrol_opendss_static`（对照适配） |
+|---|---|---|
+| 步长来源 | 按目标电压的约 1% 每档估算：`raw=(Vreg−Vcomp)/(Vreg·0.01)`，四舍五入，单次限 `±16` 档；每轮改档后重新求解再判 | OpenDSS `RegControl.Sample` 静态口径：`BoostNeeded=(Vreg−Vcomp)·PTRatio/BaseVoltage`，`Pending=round(BoostNeeded/step)`，`AtLeastOneTap` 实际执行 `trunc(0.7·|Pending|)` 档（至少 1、至多 `MaxTapChange=16`） |
+| `delay` 如何处理 | `delay_ticks` / `min_interval_ticks` 为**控制拍**参数（缺省 0）：同方向越界连续 `delay_ticks+1` 拍才动作、同控制器两次动作至少间隔 `min_interval_ticks` 拍；OpenDSS 的 `delay_sec` / `tap_delay_sec` 只随 spec 留档，不换算秒与拍 | 使用 spec 上的 `delay_sec` 做**最近组队列**（`ControlQueue.DoNearestActions`）：每轮只执行队列中最近的一组，延时相同的控制器同拍动作，静态模式不推进时间（IEEE 34 中 reg1 `15 s` 组先于 reg2 `30 s` 组）；没有 `delay_ticks` / `min_interval_ticks` 参数 |
+| 分接头机械约束 | 仅做档位上下限 `[-16,+16]` 钳制与 `max_control_steps` 上限；`min_interval_ticks` 是控制拍间隔，不是机械寿命 / 动作次数约束 | 仅做档位上下限钳制、单次 `MaxTapChange=16` 与 `max_control_steps` 上限；同样不建模机械寿命 / 动作次数约束（两者都属 ROADMAP M2 的未建模部分） |
+
+**为什么必须分开而不是合并**：原路径的约 1% 步长与控制拍延时 / 最小间隔是库自己的控制抽象；OpenDSS 静态队列的 `BoostNeeded` / `AtLeastOneTap` / `Delay` 分组是特定仿真器（本机 opendssdirect 0.9.4，`controlmode=on` 被静默拒绝，只能用 `static`）的控制时序语义。合并会把 OpenDSS 的控制时序变成库的对外语义，既改变既有 IEEE 123 / IEEE 13 的停位与求解次数口径，也让跨实现对照失去独立参考。因此原路径保持库声明的控制行为，OpenDSS 静态队列路径只作对照适配，两者互不替换。
+
+**实测两条路径的最终抽头（同输入、同 `max_control_steps=100`、`tol=1e-10`；原始输出见 `docs/evidence/2026-12-19-control-paths/`）**：
+
+| 算例 | 路径 | 最终抽头 | 控制轮 | solver 迭代 / max \|dV\| | 结论 |
+|---|---|---|---:|---|---|
+| IEEE 123 全模型 | `run_regcontrol`（生产路径） | `creg1a=6, creg2a=0, creg3a=2, creg3c=0, creg4a=10, creg4b=4, creg4c=6` | 5 | 10 / `1.3730556169927322e-11` | 与 OpenDSS static 逐项一致 |
+| IEEE 123 全模型 | `run_regcontrol_opendss_static` | `creg1a=6, creg2a=0, creg3a=2, creg3c=0, creg4a=10, creg4b=4, creg4c=6` | 6 | 10 / `1.3730556169927322e-11` | 抽头与原路径一致 |
+| IEEE 34 Mod 2 | `run_regcontrol` | `creg1a=14, creg1b=5, creg1c=5, creg2a=13, creg2b=13, creg2c=12` | 7 | 16 / `2.892259375408217e-11` | 与 OpenDSS static（`13/5/5/12/12/12`）差 `creg1a/creg2a/creg2b` 各 +1 档 |
+| IEEE 34 Mod 2 | `run_regcontrol_opendss_static`（生产路径） | `creg1a=13, creg1b=5, creg1c=5, creg2a=12, creg2b=12, creg2c=12` | 9 | 16 / `2.969678633433607e-11` | 与 OpenDSS static 逐项一致 |
+
+- **IEEE 123**：两条路径最终抽头相同（`6/0/2/0/10/4/6`），**结论不依赖路径选择**；控制轮数不同（5 vs 6），原始输出均见证据目录。
+- **IEEE 34**：两条路径**不同**——`run_regcontrol` 给出 `14/5/5/13/13/12`，OpenDSS 静态队列路径给出 `13/5/5/12/12/12`；差在 `creg1a`、`creg2a`、`creg2b` 各 +1 档。原因即上表的时序语义差异（原路径同轮动作、约 1% 目标估算；OpenDSS 静态队列按 `BoostNeeded` / 0.7 步长并按 `Delay=15 s` / `30 s` 分组）。因此 IEEE 34 的跨实现对照只使用 `run_regcontrol_opendss_static` 的结果；不修改原路径去对齐，也不把原路径数字当成 OpenDSS 对照结果。
+- 证据：`docs/evidence/2026-12-19-control-paths/{README.md,ieee123_run_regcontrol.txt,ieee123_run_regcontrol_opendss_static.txt,ieee34_run_regcontrol.txt,ieee34_run_regcontrol_opendss_static.txt}`。本轮未改求解器、容差或既有检查脚本判定。
 
 ## 4. 规模行为（`examples/scale_demo`，native）
 

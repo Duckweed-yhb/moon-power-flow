@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.11] - 2026-12-19
+
+### 文档与清理（不改求解器 / 容差 / 算例）
+
+- `.gitignore` 新增 `.openseek/`（Agent 工具会话目录，非构建产物）；该目录保留在本地，不删除、不提交。
+- `docs/VERIFICATION.md` 新增 §3.9「控制语义的两个入口」：写清 `run_regcontrol` 是库对外声明的控制行为（IEEE 123 的 7 抽头 `6/0/2/0/10/4/6` 来自该路径），`run_regcontrol_opendss_static` 仅为对齐 OpenDSS `controlmode=static` 静态控制队列语义（`BoostNeeded=(Vreg−Vcomp)·PTRatio/BaseVoltage`、`AtLeastOneTap` 0.7 步长、按 `delay_sec` 最近组排队、静态不推进时间）而存在、只用于跨实现对照（IEEE 34）；逐项列出步长来源、delay 处理、分接头机械约束差异，并说明为什么不合并（合并会把 OpenDSS 控制时序变成库语义）。
+- 实测两条路径在 IEEE 123 / IEEE 34 上的最终抽头（同输入、`max_control_steps=100`、`tol=1e-10`；原始输出见 `docs/evidence/2026-12-19-control-paths/`）：IEEE 123 两路径相同（`6/0/2/0/10/4/6`，控制轮 5 vs 6），**结论不依赖路径选择**；IEEE 34 两路径**不同**——`run_regcontrol` = `14/5/5/13/13/12`（7 轮），`run_regcontrol_opendss_static` = `13/5/5/12/12/12`（9 轮，与 OpenDSS `controlmode=static` 逐项一致），差在 `creg1a` / `creg2a` / `creg2b` 各 +1 档，原因是控制时序语义差异；未修改原路径去对齐，也未只报其中一条。
+- 复跑确认（未改数字）：`scripts/check_ieee123_full.py` → max |dV| `5.486210e-06 p.u.@83.1`（两口径与 7 抽头同前）；`scripts/check_ieee34_opendss.py` → max |dV| `1.730434e-05 p.u.@890.1`（6 抽头 `13/5/5/12/12/12` 同前）。
+- README / README_EN 各加指针到 `docs/VERIFICATION.md` §3.9；`docs/SCOPE.md`、`docs/ROADMAP.md`、`DELIVERY.md`、`moon.mod` 与安装锚点同步 0.6.11；测试仍四后端各 273/273；既有 19 个 `check_*.py` 的判定逻辑未改（本轮复跑 `check_ieee123_full.py` 与 `check_ieee34_opendss.py` 确认数字不变）；`check-release.ps1` 通过。
+
 ## [0.6.10] - 2026-12-19
 
 ### 新增（IEEE 123 两种口径并列 + 第二非 123 算例 IEEE 34 Mod 2 + 第二参照说明）
