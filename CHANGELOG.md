@@ -2,6 +2,15 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.12] - 2026-12-30
+
+### 文档口径修复（不改求解器 / 容差 / 算例 / 判定阈值 / 数字）
+
+- `docs/VERIFICATION.md` §3.9 统一控制入口口径：库对外声明的控制行为只指 `run_regcontrol`（IEEE 123 `case_ieee123_full_regulated` 使用）；`run_regcontrol_opendss_static` 仅为对齐 OpenDSS `controlmode=static` 静态控制队列的跨实现对照适配（IEEE 34 `case_ieee34_regulated` 为复现 OpenDSS 静态对照而调用，不代表库声明语义改变）。删除 IEEE 34 实测表把 `run_regcontrol_opendss_static` 标为「生产路径」的矛盾标签；IEEE 123 表改标「库对外声明行为（`case_ieee123_full_regulated` 使用）」，IEEE 34 表改标「跨实现对照适配（`case_ieee34_regulated` 使用）」；同步 `docs/evidence/2026-12-19-control-paths/README.md` 的同一标签文字（仅标签，未改任何原始输出、基线或数字）。
+- 复跑确认数字与 0.6.11 相同（原样记录）：`scripts/check_ieee123_full.py` → max |dV| `5.486210e-06 p.u.@83.1`、7 抽头 `6/0/2/0/10/4/6`、max |dI| `2.412898e-05 p.u.@l115.3`、VUF 差 `1.555525e-04 pp@300`，两口径 PASS；`scripts/check_ieee34_opendss.py` → max |dV| `1.730434e-05 p.u.@890.1`、max |dI| `2.950491e-03 p.u.@l5.1`、max |dVUF| `1.564627e-04 pp@888`、6 抽头 `13/5/5/12/12/12` 与 OpenDSS 一致、PASS。
+- 版本同步：`moon.mod` 0.6.12、README/README_EN 安装锚点与 0.6.12 行、`docs/SCOPE.md`、`docs/ROADMAP.md` 发布行与 tag 行、`DELIVERY.md`；`docs/ACCEPTANCE.md` 不存在（无需同步）。四后端测试仍 273/273；`moon fmt --check`、`moon check --target all --deny-warn`、四后端 `moon test`、`scripts/check-release.ps1` 均通过。
+- 未改求解器、容差、算例、既有检查脚本判定逻辑或任何判定数字。
+
 ## [0.6.11] - 2026-12-19
 
 ### 文档与清理（不改求解器 / 容差 / 算例）

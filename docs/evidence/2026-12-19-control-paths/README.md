@@ -9,10 +9,10 @@
 
 | 算例 | 路径 | 原始输出 |
 |---|---|---|
-| IEEE 123 全模型 | `run_regcontrol`（生产路径，`case_ieee123_full_regulated` 使用） | `ieee123_run_regcontrol.txt` |
+| IEEE 123 全模型 | `run_regcontrol`（库对外声明行为，`case_ieee123_full_regulated` 使用） | `ieee123_run_regcontrol.txt` |
 | IEEE 123 全模型 | `run_regcontrol_opendss_static`（对照路径） | `ieee123_run_regcontrol_opendss_static.txt` |
-| IEEE 34 Mod 2 | `run_regcontrol`（生产路径） | `ieee34_run_regcontrol.txt` |
-| IEEE 34 Mod 2 | `run_regcontrol_opendss_static`（生产路径，`case_ieee34_regulated` 使用） | `ieee34_run_regcontrol_opendss_static.txt` |
+| IEEE 34 Mod 2 | `run_regcontrol`（原路径；该算例的 `case_ieee34_regulated` 未调用） | `ieee34_run_regcontrol.txt` |
+| IEEE 34 Mod 2 | `run_regcontrol_opendss_static`（跨实现对照适配，`case_ieee34_regulated` 使用） | `ieee34_run_regcontrol_opendss_static.txt` |
 
 ## 分接头对照表
 
