@@ -1,0 +1,45 @@
+M8 same-feeder variant relation to the fixed-tap variant
+
+Both DSS files share the same network: source at 650, three single-phase regulators 650.x->rg60.x,
+same line codes/lines/loads/capacitors, xfm1 and 634 load bypassed, 671/692 delta loads flattened to wye,
+646 unloaded, line charging off. The variant only adds the three RegControl lines and the
+controlmode=static block (plus explanatory header comments).
+
+Unified diff:
+--- cases/ieee13/IEEE13-series-reg.dss
++++ cases/ieee13/IEEE13-series-regcontrol.dss
+@@ -1,12 +1,22 @@
+ Clear
+-New Circuit.IEEE13SeriesReg phases=3 bus1=650 basekv=4.16 pu=1.0 angle=30 MVAsc3=1000000000 MVAsc1=1000000000
++New Circuit.IEEE13SeriesRegControl phases=3 bus1=650 basekv=4.16 pu=1.0 angle=30 MVAsc3=1000000000 MVAsc1=1000000000
+ 
+-! 固定档位调压器（不含 LDC 控制律）：官方 reg1/2/3 三台单相调节器，
+-! 650.x → rg60.x，2.4 kV、1666 kVA、XHL=0.01、%LoadLoss=0.01；
+-! taps 固定在 1.0（额定档），不挂 RegControl。对照 MoonBit 固定档位剖面。
++! M8 同馈线变体：与 IEEE13-series-reg.dss 同一张网（源在 650、三台单相调节器
++! 650.x→rg60.x、xfm1 与 634 负荷旁路、671/692 三角负荷按等总功率展平为星形、
++! 646 与星形基线一致不挂负荷、线路对地电容不投），但挂三台 RegControl（台账参数）
++! 并让 controlmode=static 控制到稳态。对应 MoonBit case_ieee13_reg_profile(1.0)
++! 的 LDC 分相闭环（examples/ieee13_ldc_demo）。
++!
++! 三台单相调节器：650.x → rg60.x，2.4 kV、1666 kVA，XHL=0.01、%LoadLoss=0.01；
++! 初始档位 1.0（TapNumber=0），默认 32 档 ±10%（每档 5/8%）。
+ New Transformer.reg1 phases=1 bank=reg1 buses=[650.1, rg60.1] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01 taps=[1.0, 1.0]
+ New Transformer.reg2 phases=1 bank=reg2 buses=[650.2, rg60.2] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01 taps=[1.0, 1.0]
+ New Transformer.reg3 phases=1 bank=reg3 buses=[650.3, rg60.3] kVs=[2.4, 2.4] kVAs=[1666, 1666] XHL=0.01 %LoadLoss=0.01 taps=[1.0, 1.0]
++
++! 三台 LDC 控制器：官方台账参数（VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9）。
++New RegControl.reg1 transformer=reg1 winding=2 VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9
++New RegControl.reg2 transformer=reg2 winding=2 VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9
++New RegControl.reg3 transformer=reg3 winding=2 VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9
+ 
+ New LineCode.mtx601 nphases=3 units=mi
+ ~ rmatrix=(0.3465 | 0.1560 0.3375 | 0.1580 0.1535 0.3414)
+@@ -62,4 +72,6 @@
+ BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
+ Set VoltageBases=[4.16]
+ CalcVoltageBases
+-Solve mode=snapshot controlmode=off
++Set controlmode=static
++Set maxcontroliter=100
++Solve

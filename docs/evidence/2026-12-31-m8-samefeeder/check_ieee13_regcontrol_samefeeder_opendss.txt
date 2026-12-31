@@ -1,0 +1,7 @@
+variant: cases/ieee13/IEEE13-series-regcontrol.dss
+OpenDSS  same-feeder RegControl (controlmode=static): taps= [8, 5, 7]  rg60_pu= ['1.049900', '1.031186', '1.043655']
+MoonBit  LDC closed loop (case_ieee13_reg_profile(1.0)): taps= [8, 5, 7]  rg60_pu= ['1.049909', '1.031190', '1.043662']  in_band= in|in|in  sweeps= 9
+M8 same-feeder RegControl criterion: PASS - stop-tap diff=0 taps (criterion 0), max |dV| at rg60=9.251e-06 pu (criterion 0.0003 pu), all 3 phases in band, 9 MoonBit sweeps
+Boundary: this variant is the MoonBit series-model network (xfm1 and the 634 load bypassed, 671/692 delta loads flattened to wye, 646 unloaded, line charging off); the original full-official-feeder comparison and its KNOWN-DIFFERENCE verdict are unchanged (docs/VERIFICATION.md 3.6).
+
+[exit code] 0

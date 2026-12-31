@@ -1,0 +1,113 @@
+===== moon fmt --check (exit 0) =====
+
+[stderr]
+Finished. moon: ran 1 task, now up to date
+
+===== moon check --target all --deny-warn (exit 0) =====
+
+[stderr]
+Finished. moon: ran 69 tasks, now up to date
+
+===== moon test --target native (exit 0) =====
+Total tests: 282, passed: 282, failed: 0.
+
+===== moon test --target wasm (exit 0) =====
+Total tests: 282, passed: 282, failed: 0.
+
+===== moon test --target wasm-gc (exit 0) =====
+Total tests: 282, passed: 282, failed: 0.
+
+===== moon test --target js (exit 0) =====
+Total tests: 282, passed: 282, failed: 0.
+
+===== powershell scripts/check-release.ps1 (exit 0) =====
+release consistency OK: Duckweed/moon-power-flow@0.6.17 [README.md, README_EN.md]
+
+===== scripts/check_ieee13_regcontrol_samefeeder_opendss.py (exit 0) =====
+variant: cases/ieee13/IEEE13-series-regcontrol.dss
+OpenDSS  same-feeder RegControl (controlmode=static): taps= [8, 5, 7]  rg60_pu= ['1.049900', '1.031186', '1.043655']
+MoonBit  LDC closed loop (case_ieee13_reg_profile(1.0)): taps= [8, 5, 7]  rg60_pu= ['1.049909', '1.031190', '1.043662']  in_band= in|in|in  sweeps= 9
+M8 same-feeder RegControl criterion: PASS - stop-tap diff=0 taps (criterion 0), max |dV| at rg60=9.251e-06 pu (criterion 0.0003 pu), all 3 phases in band, 9 MoonBit sweeps
+Boundary: this variant is the MoonBit series-model network (xfm1 and the 634 load bypassed, 671/692 delta loads flattened to wye, 646 unloaded, line charging off); the original full-official-feeder comparison and its KNOWN-DIFFERENCE verdict are unchanged (docs/VERIFICATION.md 3.6).
+
+===== scripts/check_ieee13_regcontrol_opendss.py (exit 0) =====
+OpenDSS  RegControl (controlmode=static): taps= [9, 6, 9]  rg60_pu= [1.056033, 1.037386, 1.05605]
+MoonBit  LDC closed loop:                 taps= [8, 5, 7]  rg60_pu= [1.049909, 1.03119, 1.043662]  in_band= in|in|in  sweeps= 9
+RegControl cross-check: KNOWN-DIFFERENCE (not a pass) - 3 phases, max |dtap|=2 (regression bound 2), max |dV| at rg60=1.239e-02 pu (bound 0.02 pu); MoonBit settled in 9 sweeps
+Note: downstream of rg60 the two models differ (xfm1 + 634 load bypassed and delta loads flattened on the MoonBit side), which is why the stop differs by 1-2 taps rather than 0. Because of that difference tap equality is not a well-posed test here, and the 2-tap bound (introduced in c0a5868) just covers the measured difference; it is a regression bound, not an acceptance threshold. Substitute criterion: a same-feeder DSS variant with a 0-tap requirement, implemented by check_ieee13_regcontrol_samefeeder_opendss.py (docs/VERIFICATION.md 3.6.3).
+
+===== scripts/check_ieee13_reg_opendss.py (exit 0) =====
+IEEE 13 wye + fixed-tap regulator: PASS (32 phases, max |dV|=4.050e-05 pu, max |dang|=7.930e-04 deg; tol 0.0003 pu / 0.02 deg)
+IEEE 13 delta + fixed-tap regulator: PASS (32 phases, max |dV|=3.046e-05 pu, max |dang|=6.320e-04 deg; tol 0.0003 pu / 0.02 deg)
+
+===== scripts/check_regcontrol_ct_rating_opendss.py (exit 0) =====
+  creg1c      100.0    100.0    120.0    5   122.243   121.196 [121.0,123.0]     True          117.035        60.36
+  creg2a      100.0    100.0    120.0   12   124.162   123.311 [123.0,125.0]     True          119.917        53.29
+  creg2b      100.0    100.0    120.0   12   124.559   123.684 [123.0,125.0]     True          120.198        57.38
+  creg2c      100.0    100.0    120.0   12   124.152   123.296 [123.0,125.0]     True          119.892        62.73
+
+IEEE 34 band check with directly read CTRating: 6/6 in band; counterfactual CT-secondary scaling: 0/6 in band; raw amperes: 0/6 in band
+
+M3 PASS: internal CTRating is directly readable via CTPrim / RegControls.CTPrimary() (IEEE 13: 3x 700 A, IEEE 34: 6x 100 A); exact reconstruction puts |Vcontrol| inside the dead band 9/9 with the direct-read rating and 0/9 with CT-secondary or raw-ampere scaling; the exact drop matches the reverse-derived §3.6.1 intervals 3/3; §3.6 comparison redone with the direct-read value keeps its OLD numbers and KNOWN-DIFFERENCE verdict (max 2 taps / 1.239e-2 pu).
+
+===== scripts/derive_regcontrol_ct_scale.py (exit 0) =====
+RegControls 暴露的属性：
+  AllNames, CTPrimary, Count, Delay, First, ForwardBand, ForwardR, ForwardVreg, ForwardX, Idx, IsInverseTime, IsReversible, MaxTapChange, MonitoredBus, Name, Next, PTRatio, Reset, ReverseBand, ReverseR, ReverseVreg, ReverseX, TapDelay, TapNumber, TapWinding, Transformer, VoltageLimit, Winding
+  属性名 CTRating 是否可见： 未作为属性名暴露（内部字段 CTRating 的 DSS 属性名为 CTPrim，经 CTPrimary() 直读） / PTRatio 暴露（PT 一次:二次 变比）
+
+rg60 kVBase(LN) = 2.401777 kV, PTRatio = 20
+  reg  tap      |I| A   I_pu_ct    V_pt V        drop 区间 V  k = drop/I_pu
+------------------------------------------------------------------------------
+ reg1    9    594.256    0.8489   126.818   [  3.82,   5.82]  [  4.50,   6.85]
+ reg2    6    434.745    0.6211   124.578   [  1.58,   3.58]  [  2.54,   5.76]
+ reg3    9    625.084    0.8930   126.820   [  3.82,   5.82]  [  4.28,   6.52]
+
+|R + jX| = 9.4868 V 每单位标尺电流
+CT 变比 CTPrim/CTSec = 700/5 = 140 ⇒ 若按二次安培折算，k 应为 |z|/140 = 0.0678
+注意：上表的 drop 是**模长差**（V_pt 与 V_comp 的幅度之差），而补偿压降是复相量 z·I。两者差一个对齐角：Δ|V| ≈ |z|·I_pu·cos(z·I 与 V 的夹角)。台账工况下电流滞后约 30°、z 角 71.6°，cos ≈ 0.74，所以 |z|·I_pu·0.74 才是与上表可比的量。
+结论：实测 k 在「个位到十位」量级，与乘了对齐角的 |z| 同阶；而「二次安培×欧姆」口径会给出 |z|/140 ≈ 0.068，相差两个数量级。据此判定 OpenDSS 把电流当「相对 CT 一次额定的标尺值」、R/X 按伏特解释，本库 ct_current_pu 同口径。内部系数 CTRating 的直读（DSS 属性名 CTPrim / RegControls.CTPrimary()）及其与本反推区间的一致性由 scripts/check_regcontrol_ct_rating_opendss.py 验证；本脚本保留为反推交叉校验。
+（k 上界与 |z| 的最大差：3.725 V/单位，由对齐角解释，不代表口径不同）
+
+===== scripts/check_ieee13_zip_opendss.py (exit 0) =====
+OpenDSS load readback: 646=model2(4.16kV,230.0kW,132.0kvar), 692=model5(4.16kV,170.0kW,151.0kvar), 611c=model5(2.4kV,170.0kW,80.0kvar), 652a=model2(2.4kV,128.0kW,86.0kvar)
+ZIP vs flattened constant-power delta profile: OpenDSS max |dV|=4.318e-03 pu @611.3, MoonBit max |dV|=4.314e-03 pu @611.3 (must exceed 1.0e-05 pu)
+IEEE 13 official ZIP profile: PASS (32 phases, max |dV|=3.476e-05 pu @611.3 [MoonBit |V|=0.904095161, OpenDSS |V|=0.904129920], max |dang|=7.522e-04 deg; tol 0.0003 pu / 0.02 deg info)
+
+===== scripts/check_ieee34_opendss.py (exit 0) =====
+official counts: {"buses": 56, "capacitors": 2, "line_charging_edges": 51, "lines": 51, "loads": 38, "loads_delta": 20, "loads_model1": 20, "loads_model2": 11, "loads_model5": 7, "loads_single_phase": 33, "loads_three_phase": 5, "loads_wye": 18, "network_edges": 55, "regcontrols": 6, "regulator_banks": 2, "regulators": 6, "transformer_branches": 4, "transformers": 8}
+partial: {"loads_model1_constant_power": 20, "loads_model2_zip": 11, "loads_model5_zip": 7, "loads_zip_applied": 18, "regcontrols_closed_loop": 6, "regulators_dynamic": 6, "regulators_fixed_default_tap": 0, "source_series_impedance_modeled": 1, "station_transformers_delta_wye": 1, "station_transformers_wye_wye": 1}
+[opendss reference] iterations=35 control_iterations=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[moonbit baseline] iterations=16 control_iters=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[IEEE 34 comparison] max |dV|=1.730434e-05 pu @ 890.1; max |dI|=2.950491e-03 pu @ l5.1; max |dVUF|=1.564627e-04 pp @ 888
+IEEE 34 criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-ieee34\baseline.json
+
+===== scripts/check_ieee123_full.py (exit 0) =====
+official counts: {"buses": 132, "capacitors": 4, "line_charging_edges": 126, "line_elements": 126, "linecode_lines": 118, "loads": 91, "loads_delta": 7, "loads_model1": 59, "loads_model2": 17, "loads_model5": 15, "loads_single_phase": 89, "loads_three_phase": 2, "loads_wye": 84, "network_edges": 131, "regcontrols": 7, "regulator_branches": 4, "regulators": 7, "switches": 8, "transformer_branches": 5, "transformers": 8, "xfm1": 1}
+partial: {"capacitors_loaded": 4, "line_elements_loaded": 126, "loads_loaded": 91, "loads_model1_constant_power": 59, "loads_model2_zip": 17, "loads_model5_zip": 15, "loads_zip_applied": 32, "loads_zip_voltage_sensitive_applied": 32, "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)", "regcontrol_windings": [2], "regcontrols_closed_loop": 7, "regcontrols_delay_sec": [15.0], "regcontrols_loaded": 7, "regcontrols_tap_delay_sec": [2.0], "regulator_branches": 4, "regulators_dynamic": 7, "regulators_fixed_default_tap": 0, "regulators_loaded": 7, "source_series_impedance_modeled": 1, "switches_loaded": 8, "xfm1_connection": "delta-delta", "xfm1_delta_delta_modeled": 1, "xfm1_loaded": 1, "xfm1_modeled_as_wye_equivalent": 0, "xfm1_zero_sequence_blocked": 1}
+[moonbit baseline] iterations=10 solver max |dV|=1.373e-11 pu max |I0|=58.849010 A @ l115 VUF max=1.061458 % @ 160
+[opendss reference] iterations=18 max |I0|=58.851012 A @ sw1 VUF max=1.061497 % @ 160
+[trend comparison new 0.6.9] max |dV|=5.486210e-06 pu @ 83.1; max |dI|=2.412898e-05 pu @ l115.3; max |dVUF|=1.555525e-04 pp @ 300
+[trend comparison previous 0.6.8] max |dV|=1.695597e-02 pu; max |dI|=9.739914e-03 pu; max |dVUF|=4.919258e-02 pp
+[regcontrol taps] moonbit={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6} opendss={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6}
+M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): PASS
+[defensive fixed-tap XFM1-only vs OpenDSS controlmode=off] max |dV|=2.464782e-03 pu @ 114.1; max |dI|=9.739914e-03 pu @ l115.1; max |dVUF|=4.919258e-02 pp @ 95
+defensive fixed-tap XFM1-only criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-xfm1-regcontrol\baseline.json
+
+===== git status after regression (baseline restore applied) =====
+ M .github/workflows/ci.yml
+ M CHANGELOG.md
+ M CONTRIBUTION.md
+ M DELIVERY.md
+ M README.md
+ M README_EN.md
+ M cases/ieee13/README.md
+ M docs/ROADMAP.md
+ M docs/SCOPE.md
+ M docs/VERIFICATION.md
+ M moon.mod
+ M scripts/check_ieee13_regcontrol_opendss.py
+?? cases/ieee13/IEEE13-series-regcontrol.dss
+?? docs/evidence/2026-12-31-m8-samefeeder/
+?? scripts/check_ieee13_regcontrol_samefeeder_opendss.py

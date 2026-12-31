@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.17] - 2026-12-31
+
+### 新增（关闭 M8：第五组对照的同馈线变体）
+
+- 新增独立 OpenDSS 同馈线变体 `cases/ieee13/IEEE13-series-regcontrol.dss`：与 `cases/ieee13/IEEE13-series-reg.dss` 同一张网（源 650、三台单相调节器 650.x→rg60.x、xfm1 与 634 负荷旁路、671/692 三角负荷按等总功率展平为星形、646 与星形基线一致不挂负荷、线路对地电容不投），仅新增三台台账参数 `RegControl`（`VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9`）与 `controlmode=static` 控制块；差异见证据 `docs/evidence/2026-12-31-m8-samefeeder/variant_diff_vs_series_reg.txt`。
+- 新增 `scripts/check_ieee13_regcontrol_samefeeder_opendss.py`（opendssdirect 0.9.4 实测，无桩，exit 0）：两侧同口径重跑（OpenDSS 同馈线 RegControl vs MoonBit `examples/ieee13_ldc_demo` 的 `case_ieee13_reg_profile(1.0)` LDC 分相闭环）：OpenDSS 停位 `[8, 5, 7]` = MoonBit `[8, 5, 7]`（3 相 **0 档差**），受控母线 rg60 p.u. `[1.049900, 1.031186, 1.043655]` vs `[1.049909, 1.031190, 1.043662]`，max `|dV| = 9.251e-06 p.u.` ≤ `3.0e-4 p.u.`（判据取自 SCOPE §5 M8 原文，未放宽容差），MoonBit 3 相全部入带、9 次求解；**M8 达标关闭并移入 `docs/SCOPE.md` §3 第 18 项**。
+- 旧全馈线第五组对照 `scripts/check_ieee13_regcontrol_opendss.py` 的判定与数字全部不改（仍 `KNOWN-DIFFERENCE`，OpenDSS `+9/+6/+9` vs 本库 `+8/+5/+7`，2 档 / `1.239e-2 p.u.`，回归上界 2 档 / 0.02 p.u.）；仅更正其 docstring / 末行说明指向新的 M8 变体脚本。
+- 白盒测试本版不新增（四后端仍 **282/282**，本版无库代码改动）；CI examples job 新增 `check_ieee13_regcontrol_samefeeder_opendss.py` 步骤。
+- 文档：`docs/SCOPE.md` 新增 §3 第 18 项、M8 关闭记录与校准行；`docs/VERIFICATION.md` 新增 §3.6.3 并更新 §3.6 / §3.6.2 / 容差表 / §6 / §6.1 / 测试计数；`docs/ROADMAP.md` 新增同馈线行、更新调压器行、M2 行测试数、发布行与 tag 行；`cases/ieee13/README.md` 新增同馈线 RegControl 变体说明；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`moon.mod` 0.6.17。
+- 证据 `docs/evidence/2026-12-31-m8-samefeeder/`（`README.md`、`check_ieee13_regcontrol_samefeeder_opendss.txt`、`variant_diff_vs_series_reg.txt`、`regression_rerun.txt`）。
+- 回归：未改求解器核心、容差、旧算例输入、旧 check 脚本判定数字或旧证据；四后端 282/282；`moon fmt --check`、`moon check --target all --deny-warn`、`scripts/check-release.ps1`、新旧 RegControl 脚本与既有 `check_ieee13_reg_opendss.py` / `check_ieee123_full.py` / `check_ieee34_opendss.py` / `check_ieee13_zip_opendss.py` 复跑通过；旧 `baseline.json` 若被改写已还原。
+
 ## [0.6.16] - 2026-12-31
 
 ### 新增（关闭 M3：RegControl CT rating 直读与 §3.6 对照重做）

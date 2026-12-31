@@ -1,11 +1,12 @@
 # 数值验证与误差 / 性能报告
 
 > 最近本机实测：2026-12-31，Windows 本机。四后端（native / js / wasm / wasm-gc）
-> 单元测试各 **282/282**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数 / 恒阻抗低压功率 / 源阻抗根母线测试 `dist/ieee123_full_test.mbt`，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`；0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`；0.6.11 / 0.6.12 未改测试；0.6.13 新增 4 条定时控制白盒测试 `dist/regcontrol_timing_test.mbt`；0.6.14 新增 4 条 IEEE 13 官方 ZIP 剖面白盒测试 `dist/cases_ieee13_zip_test.mbt`；0.6.15 未改测试（新增 §3.10 OpenDSS 时间轴探查，M2 仍未关闭）；0.6.16 新增 1 条 CT rating 直读白盒测试 `dist/ldc_test.mbt`（281 → 282），2026-12-31 复测四后端各 282/282）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
+> 单元测试各 **282/282**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数 / 恒阻抗低压功率 / 源阻抗根母线测试 `dist/ieee123_full_test.mbt`，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`；0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`；0.6.11 / 0.6.12 未改测试；0.6.13 新增 4 条定时控制白盒测试 `dist/regcontrol_timing_test.mbt`；0.6.14 新增 4 条 IEEE 13 官方 ZIP 剖面白盒测试 `dist/cases_ieee13_zip_test.mbt`；0.6.15 未改测试（新增 §3.10 OpenDSS 时间轴探查，M2 仍未关闭）；0.6.16 新增 1 条 CT rating 直读白盒测试 `dist/ldc_test.mbt`（281 → 282）；0.6.17 未改测试（新增 §3.6.3 同馈线变体对照，M8 关闭），2026-12-31 复测四后端各 282/282）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
 > 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③、§3.1.6 不平衡子集 ②③（单负荷 + 多负荷）、§3.1.7 线路矩阵 cmatrix / 0.5% 缺口归因与 §3.1.8 线路相间充电 CMatrix 3×3 接入与 §3.1.9 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF 与 §3.1.10 IEEE 123 全模型阶段 1 载入/自洽基线与 §3.1.11 全模型阶段 2 第一块 ZIP 电压特性 + 源串联阻抗与 §3.1.12 XFM1 Δ-Δ + RegControl 7/7 闭环达标与 §3.1.13 IEEE 34 节点馈线（Mod 2）对照与 §3.9 控制语义的两个入口与 §3.10 M2 秒级定时控制（0.6.15 OpenDSS 时间轴重探：终态与抽头序列一致但 2/60 时刻早 1 s，未关闭）与 §3.1.14 IEEE 13 官方 ZIP 剖面（M6 关闭））；**第五组对照（OpenDSS RegControl 停位）
 > 已做**：本库分相闭环停 a=+8/b=+5/c=+7，OpenDSS 停 +9/+6/+9，见 §3.6；CT 标尺
 > 已由 opendssdirect 0.9.4 直读（DSS 属性 `CTPrim` = 内部字段 `CTRating`），反推交叉
-> 校验与直读对照见 §3.6.1 / §3.6.2。
+> 校验与直读对照见 §3.6.1 / §3.6.2；同馈线变体（M8，0.6.17）两侧停位均 +8/+5/+7
+> （0 档差）、rg60 max |dV| 9.251e-06 p.u. ≤3.0e-4，见 §3.6.3。
 >
 > 与 pandapower 有两类对照，**层口径只在 §3.0 定义一次，三个同解算例的数字只在
 > `docs/SCOPE.md` §4 的三算例表里出现一次**：第一层同输入同解（三算例），IEEE 13
@@ -14,9 +15,9 @@
 > 单次求解峰值 RSS 已拿到真实数字（§4.2.1），分配器累计分配峰值属**永久证据缺口**
 > （运行时没有分配计数接口，本库不自建分配器伪造），不是范围缺口，见 §6 与 ROADMAP 状态词表。
 >
-> 本文件全部实测数字对应源码树 HEAD（2026-12-31，`0.6.16`：四后端 282/282，
+> 本文件全部实测数字对应源码树 HEAD（2026-12-31，`0.6.17`：四后端 282/282，
 > 含 M1 第 1 段四线制内核、验收 ① 显式四线制 E1、验收 ②③ IEEE 123 官方节点子集 E1
-> （平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）、线路相间充电 CMatrix 3×3 接入、0.6.6 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF、0.6.7 全模型阶段 1、0.6.8 ZIP 32/32 + 源阻抗 1/1 与 0.6.9 **全模型 XFM1 Δ-Δ + RegControl 7/7 达标（max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3，同口径 OpenDSS static，7 抽头一致）**、0.6.10 **IEEE 123 防御性固定档位口径同判据达标（max |dV| 2.464782e-03 p.u.@114.1，两种口径并列）与第二非 123 算例 IEEE 34 Mod 2（56 母线 / 51 线路 / 8 变压器 / 6 RegControl / 38 负荷 / 2 电容，两侧 `controlmode=static`，6 抽头逐项一致，max |dV| 1.730434e-05 p.u.@890.1 ≤5e-3）**、0.6.11 **文档化两个控制入口（§3.9）与忽略 `.openseek/`**、0.6.12 **文档口径修复：库对外声明控制行为只指 `run_regcontrol`，`run_regcontrol_opendss_static` 仅为跨实现对照适配（§3.9），复跑数字不变**、0.6.13 **M2 库内秒级定时控制入口 `run_regcontrol_timed` 与分接头动作次数上限（§3.10，OpenDSS 时序对照未完成；M2 仍在 SCOPE §5）**、0.6.14 **关闭 M6：IEEE 13 官方 ZIP 剖面（646/652 model=2 恒阻抗、692/611 model=5 恒电流）32 相 max |dV| 3.476e-05 p.u.@611.3 ≤3.0e-4 达标（§3.1.14；M6 移入 SCOPE §3 第 16 项）**、0.6.15 **README 安装段瘦身 + M2 OpenDSS 时间轴重探：60/60 档位序列与终态一致、2/60 事件早 1 s，严格逐次一致未达，M2 留 SCOPE §5（§3.10）**、0.6.16 **关闭 M3：CT rating 直读（DSS 属性 CTPrim = 内部 CTRating），直读重建 9/9 入带、与反推区间 3/3 一致，§3.6 对照数字不变仍 KNOWN-DIFFERENCE（§3.6.2；M3 移入 SCOPE §3 第 17 项）**）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
+> （平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）、线路相间充电 CMatrix 3×3 接入、0.6.6 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF、0.6.7 全模型阶段 1、0.6.8 ZIP 32/32 + 源阻抗 1/1 与 0.6.9 **全模型 XFM1 Δ-Δ + RegControl 7/7 达标（max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3，同口径 OpenDSS static，7 抽头一致）**、0.6.10 **IEEE 123 防御性固定档位口径同判据达标（max |dV| 2.464782e-03 p.u.@114.1，两种口径并列）与第二非 123 算例 IEEE 34 Mod 2（56 母线 / 51 线路 / 8 变压器 / 6 RegControl / 38 负荷 / 2 电容，两侧 `controlmode=static`，6 抽头逐项一致，max |dV| 1.730434e-05 p.u.@890.1 ≤5e-3）**、0.6.11 **文档化两个控制入口（§3.9）与忽略 `.openseek/`**、0.6.12 **文档口径修复：库对外声明控制行为只指 `run_regcontrol`，`run_regcontrol_opendss_static` 仅为跨实现对照适配（§3.9），复跑数字不变**、0.6.13 **M2 库内秒级定时控制入口 `run_regcontrol_timed` 与分接头动作次数上限（§3.10，OpenDSS 时序对照未完成；M2 仍在 SCOPE §5）**、0.6.14 **关闭 M6：IEEE 13 官方 ZIP 剖面（646/652 model=2 恒阻抗、692/611 model=5 恒电流）32 相 max |dV| 3.476e-05 p.u.@611.3 ≤3.0e-4 达标（§3.1.14；M6 移入 SCOPE §3 第 16 项）**、0.6.15 **README 安装段瘦身 + M2 OpenDSS 时间轴重探：60/60 档位序列与终态一致、2/60 事件早 1 s，严格逐次一致未达，M2 留 SCOPE §5（§3.10）**、0.6.16 **关闭 M3：CT rating 直读（DSS 属性 CTPrim = 内部 CTRating），直读重建 9/9 入带、与反推区间 3/3 一致，§3.6 对照数字不变仍 KNOWN-DIFFERENCE（§3.6.2；M3 移入 SCOPE §3 第 17 项）**、0.6.17 **关闭 M8：第五组同馈线变体（`IEEE13-series-regcontrol.dss`）两侧停位均为 8/5/7（0 档差）、受控母线 rg60 max |dV| 9.251e-06 p.u. ≤3.0e-4 达标（§3.6.3；M8 移入 SCOPE §3 第 18 项）**）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
 
 ## 1. 范围与单位口径
 
@@ -1018,9 +1019,9 @@ OpenDSS 停位对照是两件事。
 
 可证伪的替代判据（`docs/SCOPE.md` §5 的 M8）：把 OpenDSS 侧改成与 MoonBit 侧**同一张网**（同样
 旁路 xfm1 与 634 负荷、三角负荷展平），在该变体 DSS 上要求停位差 **0 档**、
-`|dV| ≤ 3.0e-4 p.u.`；该 DSS 建出来之前，本条只作已知差异记录。脚本里的 2 档 /
-0.02 p.u. 同时降级为**回归上界**：越过即失败，落在界内只说明对照没有脱离上面的书面
-解释，不等于通过（口径与 §3.2 的 `KNOWN-DIFFERENCE` 一致）。
+`|dV| ≤ 3.0e-4 p.u.`；该变体 DSS 已于 2026-12-31（0.6.17）建成并达标（§3.6.3，M8 关闭）。
+脚本里的 2 档 / 0.02 p.u. 仍为全馈线对照的**回归上界**：越过即失败，落在界内只说明对照
+没有脱离上面的书面解释，不等于通过（口径与 §3.2 的 `KNOWN-DIFFERENCE` 一致）。
 
 差 1~2 档而不是 0 档的原因写在脚本里、可逐项核对：两侧**下游不是同一张网**——
 本库用串联模型调压器剖面（633→634 的 xfm1 与 634 的 500 kVA 负荷旁路、
@@ -1113,13 +1114,43 @@ OpenDSS 侧 `RegControl` 的 `CTRating` 当时按属性名未在属性表里暴�
   +9/+6/+9（rg60 p.u. 1.056033/1.037386/1.056050），本库停 +8/+5/+7
   （1.049909/1.031190/1.043662，9 次求解），最大档位差 2 档、受控母线最大电压差
   `1.239e-2 p.u.`；数字与 0.6.12 记录完全一致，仍判 `KNOWN-DIFFERENCE`（非通过；
-  回归上界 2 档 / 0.02 p.u. 未变，同馈线替代判据仍属 §5 M8）。
+  回归上界 2 档 / 0.02 p.u. 未变；同馈线替代判据已于 0.6.17 完成（§3.6.3，M8 关闭））。
 - 白盒 1 条（`dist/ldc_test.mbt`，281 → 282）钉住 IEEE 13 700 A / IEEE 34 100 A
   直读值与剖面常数、CT 变比 140 / 20 及标尺电流口径。
 
 边界：直读值只覆盖本机 opendssdirect 0.9.4 所带 DSS C-API 0.14.5（OpenDSS SVN 3723）
 的 `controlmode=static` 停位；它是 `CTPrim/CTRating` 这一个系数的直读证据，不关闭
-M2（真秒级时序）也不改变 §3.6 的 `KNOWN-DIFFERENCE`（两侧下游网络不同，属 M8）。
+M2（真秒级时序），也不改变 §3.6 全馈线对照的 `KNOWN-DIFFERENCE`（同馈线替代判据另见 §3.6.3）。
+
+### 3.6.3 第五组对照的同馈线变体（M8，2026-12-31，0.6.17）
+
+为把「控制器对控制器」的停位比较变成良定义命题，新增独立 OpenDSS 同馈线变体
+`cases/ieee13/IEEE13-series-regcontrol.dss`。它与固定档位变体 `cases/ieee13/IEEE13-series-reg.dss`
+是**同一张网**（差异仅为新增三行 `RegControl` 与 `controlmode=static` 控制块及说明注释，
+见证据目录 `variant_diff_vs_series_reg.txt`）：源在 650、三台单相调节器
+650.x→rg60.x（2.4 kV / 1666 kVA、XHL=0.01、%LoadLoss=0.01、初始档位 1.0）、
+xfm1 与 634 负荷旁路、671/692 三角负荷按等总功率展平为星形、646 与星形基线一致
+不挂负荷、线路对地电容不投；三台控制器用台账参数
+（`VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9`），`controlmode=static`。
+这正是 MoonBit 侧 `case_ieee13_reg_profile(1.0)` 的网络（固定档位同输入对照已在 §3.1 /
+`check_ieee13_reg_opendss.py` 以 32 相 `4.050e-5 p.u.` / `7.930e-4°` 通过）。
+
+`scripts/check_ieee13_regcontrol_samefeeder_opendss.py`（opendssdirect 0.9.4 实测，
+无桩，exit 0；原始输出见 `docs/evidence/2026-12-31-m8-samefeeder/`）两侧同口径重跑：
+
+| 侧 | 停位（a,b,c） | rg60（a,b,c）p.u. |
+|---|---|---|
+| OpenDSS 同馈线 RegControl（`controlmode=static`） | +8, +5, +7 | 1.049900, 1.031186, 1.043655 |
+| 本库 LDC 分相闭环（9 次求解） | +8, +5, +7 | 1.049909, 1.031190, 1.043662 |
+
+结论：**M8 原判据达标（PASS）**——3 相停位差 **0 档**，受控母线 rg60 最大
+`|dV| = 9.251e-06 p.u.` ≤ `3.0e-4 p.u.`（判据值取自 SCOPE §5 M8 原文，未放宽容差；
+MoonBit 三相全部入带）。M8 达标关闭并移入 `docs/SCOPE.md` §3 第 18 项。
+
+边界：旧的全馈线第五组对照 `scripts/check_ieee13_regcontrol_opendss.py` 与它的
+`KNOWN-DIFFERENCE` 判定、2 档 / `1.239e-2 p.u.` 数字、2 档 / 0.02 p.u. 回归上界
+**全部不改**（§3.6）；本变体只覆盖 `controlmode=static` 稳态停位，不覆盖 M2 真秒级
+时序；同馈线只证明在本变体同一张网（星形展平基线）上控制律与停位一致。
 
 ### 3.7 IEEE 33 节点平衡馈线（第一层：同输入同解；2026-12-13，native）
 
@@ -1480,7 +1511,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | IEEE 13 pandapower 对照（第二层，层口径见 §3.0） | 判定仍按 OpenDSS 口径 abs 3.0e-4 p.u. 模长、0.02° 相角，32 个带电相 | 容差不为准入而放宽；对齐后本机残差 1.236e-2 p.u. / 0.548°（未对齐时 7.828e-2 p.u. / 3.841°），**仍超差，因此降级为已知差异**（§3.2、§6.2），不作为第二实现证据 |
 | pandapower 归因上界（脚本退出码依据） | abs 2.0e-2 p.u. 模长、0.6° 相角 | 不是验收容差，是「归因仍成立」的上界：残差落在区间内返回 0 并打印 `KNOWN-DIFFERENCE`，越界返回 1。取值在本轮实测 1.236e-2 / 0.548° 之上留约 60% 余量，只用来挡「对照结果脱离书面解释」的回归 |
 | LDC 补偿器内部单测 | 解析手算口径，无外部对照容差 | 补偿电压折算、PT/CT 缩放与动作方向由闭式定义与边界值锁定，不与外部求解器比对；见 `dist/ldc_test.mbt`、§3.3 |
-| LDC 分相闭环停位（vs OpenDSS RegControl） | abs 2 档（=1.25% 变比）、受控母线 abs 0.02 p.u.，3 相——**回归上界，不是验收容差** | 两侧下游不是同一张网（本库旁路 xfm1 与 634 负荷、三角负荷展平为星形），「档位相等」在此不是良定义命题；阈值由 `c0a5868` 引入且刚好盖住实测差，不能当验收门限。本机 2 档 / 1.239e-2 p.u.，判定 `KNOWN-DIFFERENCE`（替代判据见 SCOPE §5 M8）；越过上界即失败，落在界内只说明未脱离书面解释，见 §3.6 |
+| LDC 分相闭环停位（vs OpenDSS RegControl 全馈线） | abs 2 档（=1.25% 变比）、受控母线 abs 0.02 p.u.，3 相——**回归上界，不是验收容差**；同馈线变体另判：停位差 abs 0 档、rg60 abs 3.0e-4 p.u.（M8 原判据） | 全馈线两侧下游不是同一张网（本库旁路 xfm1 与 634 负荷、三角负荷展平为星形），「档位相等」在此不是良定义命题；阈值由 `c0a5868` 引入且刚好盖住实测差，不能当验收门限。本机 2 档 / 1.239e-2 p.u.，判定 `KNOWN-DIFFERENCE`；越过上界即失败，见 §3.6。同馈线变体（§3.6.3，0.6.17）实测停位 0 档差 / 9.251e-6 p.u. ≤3.0e-4 PASS，M8 关闭 |
 | IEEE 33 节点 vs pandapower（第一层，层口径见 §3.0） | 逐母线 abs 5e-6 p.u.；网损 / 根注入 abs 1e-5 MW | 两侧同数据同方程（fixture 由 pandapower 导出），差异只剩求解器与收敛精度；本机最大 `2.247e-9 p.u.`、网损差 `9.486e-9 MW`，见 `scripts/check_ieee33_pandapower.py`、§3.7 |
 | CIGRE MV vs pandapower（第一层） | 逐母线 abs 1e-6 p.u.；网损 / 根注入 abs 1e-5 MW | 同上；两侧同方程的关键是把三条单端带电联络线（开断开关 + 辅助母线）建进本库。实测最大 `1.406e-8 p.u.`（70 倍余量）、网损差 `9e-9 MW`，见 `dist/cigre_mv_test.mbt`、§3.8.1 |
 | Kerber 郊区电缆网 vs pandapower（第一层） | 逐母线 abs 1e-6 p.u.；网损 / 根注入 abs 1e-6 MW | 同上；pandapower 侧把变压器励磁支路置零（本库只建模串联漏阻抗），两侧解得同一组方程。实测最大 `8.943e-10 p.u.`、网损差 `6e-12 MW`，见 `dist/kerber_test.mbt`、§3.8.2 |
@@ -1508,10 +1539,10 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 本节的两种缺口**不是能力状态**：能力状态只有 `docs/SCOPE.md` §1 的三个词（已支持 /
 后续里程碑 / 永久非目标）。这里的「实现缺口」对应 SCOPE §5 的后续里程碑（如四线制中性线
 方程、IEEE 123），「证据缺口」是能力已实现但本机拿不到可观测材料的**证据判定**——
-其中分配器累计分配量已被定死为永久证据缺口（SCOPE §6）；CT rating 直读已于
-0.6.16 关闭（SCOPE §3 第 17 项），其余如 M2 时序对应 SCOPE §5 的里程碑。两种缺口都不扣减已支持范围，但也不能写成「已支持并有证据」。
+其中分配器累计分配量已被定死为永久证据缺口（SCOPE §6）；CT rating 直读与第五组同馈线变体
+分别于 0.6.16 / 0.6.17 关闭（SCOPE §3 第 17 / 18 项），其余如 M2 时序对应 SCOPE §5 的里程碑。两种缺口都不扣减已支持范围，但也不能写成「已支持并有证据」。
 
-- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组、IEEE 13 xfm1 三个变体、线路对地电容增量、OpenDSS RegControl 停位、M1 ① 显式四线制、IEEE 123 全模型基线、IEEE 123 官方节点子集 ②③ 平衡 + 单负荷不平衡 + 多负荷不平衡三组、IEEE 123 线路相间充电 CMatrix ON/OFF（三组子集均同模式配对）、IEEE 123 全模型阶段 1 载入/自洽基线与趋势对照（非通过）、IEEE 123 全模型阶段 2 第一块 ZIP 32/32 + 源阻抗 1/1（0.6.8，趋势仍非通过）、IEEE 123 全模型 XFM1 Δ-Δ + RegControl 7/7（0.6.9，两侧 `controlmode=static`，max |dV| 5.486e-6 p.u. ≤5e-3 达标）、IEEE 123 全模型防御性固定档位口径（0.6.10，`controlmode=off` + 仅 XFM1 + tap=1，max |dV| 2.464782e-3 p.u.@114.1 ≤5e-3 达标）、IEEE 34 Mod 2 全模型（0.6.10，两侧 `controlmode=static`，max |dV| 1.730434e-5 p.u.@890.1 ≤5e-3 达标）、IEEE 13 官方 ZIP 变体（0.6.14，32 相 max |dV| 3.476e-5 p.u.@611.3 ≤3.0e-4 达标）、RegControl CT rating 直读（0.6.16，直读 IEEE 13 3×700 A / IEEE 34 6×100 A，精确重建 9/9 入带、反推区间 3/3））：本机已执行。** 2026-12-19 在本机
+- **OpenDSS 对照（IEEE 4 ×2、IEEE 13 星形模长与相角、IEEE 13 三角变体模长与相角、IEEE 13 固定档位调压器星形 / 三角两组、IEEE 13 xfm1 三个变体、线路对地电容增量、OpenDSS RegControl 停位、M1 ① 显式四线制、IEEE 123 全模型基线、IEEE 123 官方节点子集 ②③ 平衡 + 单负荷不平衡 + 多负荷不平衡三组、IEEE 123 线路相间充电 CMatrix ON/OFF（三组子集均同模式配对）、IEEE 123 全模型阶段 1 载入/自洽基线与趋势对照（非通过）、IEEE 123 全模型阶段 2 第一块 ZIP 32/32 + 源阻抗 1/1（0.6.8，趋势仍非通过）、IEEE 123 全模型 XFM1 Δ-Δ + RegControl 7/7（0.6.9，两侧 `controlmode=static`，max |dV| 5.486e-6 p.u. ≤5e-3 达标）、IEEE 123 全模型防御性固定档位口径（0.6.10，`controlmode=off` + 仅 XFM1 + tap=1，max |dV| 2.464782e-3 p.u.@114.1 ≤5e-3 达标）、IEEE 34 Mod 2 全模型（0.6.10，两侧 `controlmode=static`，max |dV| 1.730434e-5 p.u.@890.1 ≤5e-3 达标）、IEEE 13 官方 ZIP 变体（0.6.14，32 相 max |dV| 3.476e-5 p.u.@611.3 ≤3.0e-4 达标）、RegControl CT rating 直读（0.6.16，直读 IEEE 13 3×700 A / IEEE 34 6×100 A，精确重建 9/9 入带、反推区间 3/3）、第五组同馈线变体（0.6.17，停位 0 档差、rg60 max |dV| 9.251e-6 p.u. ≤3.0e-4 达标；§3.6.3））：本机已执行。** 2026-12-19 在本机
   Python 3.13.16 上重跑全量 19 个 `check_*.py`（逐条 exit 见下表）：OpenDSS 侧用 `opendssdirect` 0.9.4，
   pandapower 侧用同一解释器内 pandapower 3.5.6（numpy 2.4.6、pandas 2.3.3），不改动
   系统环境；IEEE 123 三个子集脚本均跑 cmatrix ON/OFF 对照（三组子集 ON/OFF 四组均 PASS）。环境与最大误差见 §3.1 / §3.2 / §3.6 / §3.1.4 / §3.1.5 / §3.1.6 / §3.1.8；CI examples job 在 ubuntu 环境同口径复跑。
@@ -1522,7 +1553,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
   `Failed to spawn command: "node.exe"`——那是环境缺失，不是测试不过；把该目录加入
   PATH 后 282/282 通过。
 
-**最近一次全量重跑（2026-12-19，本机 Windows，Python 3.13.16 + opendssdirect 0.9.4 / pandapower venv 3.5.6）：既有 13 个 `check_*.py` 加 IEEE 123 五个脚本（基线 + 三组子集 + 全模型 XFM1/RegControl）与 IEEE 34 一个脚本，共 19 个逐条 exit code 如下（2026-12-19 全部 exit 0；2026-12-31 0.6.14 新增第 20 个 `check_ieee13_zip_opendss.py`、0.6.16 新增第 21 个 `check_regcontrol_ct_rating_opendss.py`（exit 0，9/9 入带、反推区间 3/3，原始输出见 `docs/evidence/2026-12-31-m3-ct-rating/`）并复跑旧 6 个 `check_ieee13_*.py` 与 `check_ieee123_full.py`、`check_ieee34_opendss.py` 全部 exit 0、数字不变，原始输出见 `docs/evidence/2026-12-31-ieee13-zip-m6/regression_rerun.txt`；IEEE 123 三个子集脚本另跑 cmatrix ON/OFF 对照）：**
+**最近一次全量重跑（2026-12-19，本机 Windows，Python 3.13.16 + opendssdirect 0.9.4 / pandapower venv 3.5.6）：既有 13 个 `check_*.py` 加 IEEE 123 五个脚本（基线 + 三组子集 + 全模型 XFM1/RegControl）与 IEEE 34 一个脚本，共 19 个逐条 exit code 如下（2026-12-19 全部 exit 0；2026-12-31 0.6.14 新增第 20 个 `check_ieee13_zip_opendss.py`、0.6.16 新增第 21 个 `check_regcontrol_ct_rating_opendss.py`（exit 0，9/9 入带、反推区间 3/3，原始输出见 `docs/evidence/2026-12-31-m3-ct-rating/`）、0.6.17 新增第 22 个 `check_ieee13_regcontrol_samefeeder_opendss.py`（exit 0，停位 0 档差 / 9.251e-6 p.u. ≤3.0e-4 PASS，原始输出见 `docs/evidence/2026-12-31-m8-samefeeder/`）并复跑旧 6 个 `check_ieee13_*.py` 与 `check_ieee123_full.py`、`check_ieee34_opendss.py` 全部 exit 0、数字不变，原始输出见 `docs/evidence/2026-12-31-ieee13-zip-m6/regression_rerun.txt`；IEEE 123 三个子集脚本另跑 cmatrix ON/OFF 对照）：**
 
 | # | 脚本 | exit | 关键读数（与 §3.1 / §3.1.4 / §3.1.5 一致） |
 |---:|---|---:|---|
@@ -1623,7 +1654,7 @@ kVA 基准都不改变 OpenDSS 结果（§3.1.3），本库的求和口径与之
 
 | 元件 | 官方真实参数 | 模型层现状 | 缺口层级与后续工作（SCOPE §5） | 状态 |
 |---|---|---|---|---|
-| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/ldc.mbt` 为 LDC 补偿折算 + 判据层：PT/CT 变比缩放、二次侧 R+jX 补偿压降 `V_comp=V_pt−I_ct·(R+jX)`、V 口径目标/死区、档位限位与升/降/保持/限位判据，`dist/ldc_test.mbt` 八条单测；`dist/ldc_loop.mbt` 为闭环调档驱动：求解→读二次侧电压与支路电流→LDC 判据→改 tap→重解，含防抖、重收敛再判、限位即停三个防呆，`dist/ldc_loop_test.mbt` 七条单测在合成馈线上锁定方向与终态；`dist/oltc.mbt` 仍是三相共用整数档位、直读母线电压模长判带 | **控制律层（已支持，按控制拍离散）**：已做 LDC 补偿量测折算、方向判据、分相独立闭环（每相 tap 独立，`run_ldc_phases`）、真实剖面前后对照（§3.5）、OpenDSS RegControl 停位对照（§3.6），以及控制拍层面的动作延时 / 最小动作间隔 / 双向（逆调压）判据（`delay_ticks` / `min_interval_ticks` / `with_reverse`，§3.5）。**口径边界**：OpenDSS `RegControls.CTPrimary()`（DSS 属性 `CTPrim` = 内部字段 `CTRating`）2026-12-31（0.6.16）已直读（IEEE 13 3×700 A、IEEE 34 6×100 A），直读重建控制电压 9/9 入带、与 `derive_regcontrol_ct_scale.py` 反推区间 3/3 一致（§3.6.2）；延时仍是控制拍离散近似，不是逐拍精确复现。剩余缺口：真秒级时序与分接头机械约束（实现缺口，SCOPE §5 M2）。 | 已支持（固定档位 + LDC 折算 / 判据 + 分相独立闭环 + 第五组对照 + 控制拍延时 / 间隔 / 双向 + CT rating 直读，SCOPE §3 第 17 项）；真秒级时序属后续里程碑（SCOPE §5 M2） |
+| 调压器 + 控制器 reg1/2/3 | 三台单相，650.x→rg60.x，2.4 kV，1666 kVA，XHL=0.01，%LoadLoss=0.01；`RegControl` winding=2，VReg=122 V，Band=2 V，PTRatio=20，CTPrim=700 A，R=3，X=9 | 固定档位层已接入：`case_ieee13_reg_profile(tap)` / `case_ieee13_delta_reg_profile(tap)` 在源母线 650 与 RG60 之间挂一条三相同变比 TxSpec 支路，漏阻抗铭牌 p.u. 直用（%LoadLoss/XHL 除以 100）；单测覆盖档位方向、tap=1.0 近似旁路、支路对角无互阻抗；OpenDSS 两侧同固定 tap、不挂 RegControl，两组对照通过（§3.1）。`dist/ldc.mbt` 为 LDC 补偿折算 + 判据层：PT/CT 变比缩放、二次侧 R+jX 补偿压降 `V_comp=V_pt−I_ct·(R+jX)`、V 口径目标/死区、档位限位与升/降/保持/限位判据，`dist/ldc_test.mbt` 八条单测；`dist/ldc_loop.mbt` 为闭环调档驱动：求解→读二次侧电压与支路电流→LDC 判据→改 tap→重解，含防抖、重收敛再判、限位即停三个防呆，`dist/ldc_loop_test.mbt` 七条单测在合成馈线上锁定方向与终态；`dist/oltc.mbt` 仍是三相共用整数档位、直读母线电压模长判带 | **控制律层（已支持，按控制拍离散）**：已做 LDC 补偿量测折算、方向判据、分相独立闭环（每相 tap 独立，`run_ldc_phases`）、真实剖面前后对照（§3.5）、OpenDSS RegControl 停位对照（§3.6），以及控制拍层面的动作延时 / 最小动作间隔 / 双向（逆调压）判据（`delay_ticks` / `min_interval_ticks` / `with_reverse`，§3.5）。**口径边界**：OpenDSS `RegControls.CTPrimary()`（DSS 属性 `CTPrim` = 内部字段 `CTRating`）2026-12-31（0.6.16）已直读（IEEE 13 3×700 A、IEEE 34 6×100 A），直读重建控制电压 9/9 入带、与 `derive_regcontrol_ct_scale.py` 反推区间 3/3 一致（§3.6.2）；同馈线变体对照（0.6.17）停位 0 档差、rg60 max |dV| 9.251e-6 p.u. ≤3.0e-4（§3.6.3、SCOPE §3 第 18 项）；延时仍是控制拍离散近似，不是逐拍精确复现。剩余缺口：真秒级时序与分接头机械约束（实现缺口，SCOPE §5 M2）。 | 已支持（固定档位 + LDC 折算 / 判据 + 分相独立闭环 + 全馈线 / 同馈线第五组对照 + 控制拍延时 / 间隔 / 双向 + CT rating 直读，SCOPE §3 第 17、18 项）；真秒级时序属后续里程碑（SCOPE §5 M2） |
 | 并联电容 cap1 / cap2 | cap1 母线 675，3 相，600 kvar，4.16 kV；cap2 母线 611.3，单相，100 kvar，2.4 kV | `DistNode` 已增三相对地并联导纳字段 `y_shunt`（`make_with_shunt` / `shunt_admittance`）；回代每轮迭代加入并联电流 `I_shunt = Y_shunt·V`，断开相经 supplied 开关置零；IEEE 13 剖面 cap1 三相 j0.120、cap2 c 相 j0.060（5 MVA 三相基准、每相 1666.7 kVA，额定电压等于基准电压）；单测覆盖仅电容抬升方向与量级、在/不在差值对齐闭式解、0 kvar 与负电纳不崩 | 并联电容已入解算。2026-12-09 补齐 JSON 序列化：`dist_net_to_json` 非零时写 `shunt`（每相 `{g,b}`），`dist_net_from_json` 缺键按全零读入，旧档语义不变。**剩余子缺口**：无（线路对地电容已于 2026-12-11 在 `dist/charging.mbt` 落地并增量对照通过；CSV 列格式已增 `ga..bc` 六列，往返零损失） | 已支持（并联电容 + 线路对地电容 + JSON/CSV 往返） |
 | 三角负荷 671 / 646 / 692 | 671 delta 3 相 4.16 kV 1155/660 model1；646 delta 646.2.3 两相 4.16 kV 230/132 model2；692 delta 692.3.1 两相 4.16 kV 170/151 model5 | `DistNode` 新增三角支路复功率字段 `s_delta`（`make_with_delta` / `make_with_shunt_delta` / `delta_branch_power`），三分量依次为 S_ab / S_bc / S_ca；`dist/delta.mbt` 按 `I_xy = conj(S_xy)/conj(V_xy)` 求支路电流，再按 `I_a = I_ab − I_ca` 等差流换算为线注入，回代每轮与星形负荷、并联导纳同方向汇总，断开相经 supplied 置零；单测用根母线平衡相量手算解析期望，覆盖平衡、不平衡、两相（b-c / c-a）、零支路功率与零线电压防 NaN；IEEE 13 三角变体剖面 `case_ieee13_delta_profile()` 按官方接法接入 671 三相、646 b-c、692 c-a，对照脚本 `scripts/check_ieee13_delta_opendss.py` 同口径跑通（§3.1.1） | 三角支路方程与变体剖面启用已完成。2026-12-09 补齐 JSON 序列化：`dist_net_to_json` 非零时写 `load_delta`（每相 `{p,q}`），读入缺键按全零。**剩余子缺口**：星形基线剖面仍把 671/646/692 记为等总功率星形等效（保留为对照基准）；既有三角变体剖面本身仍按恒功率（model=1）展平，官方 ZIP 变体剖面已于 0.6.14 把 646/652（model=2 恒阻抗）与 692/611（model=5 恒电流）按官方参数接入并与 OpenDSS 对照达标（§3.1.14，SCOPE §3 第 16 项）；CSV 列格式已于 2026-12-11 增 `dab_p..dca_q` 六列，往返零损失 | 已支持（模型层 + 变体剖面 + OpenDSS 同口径对照 + JSON/CSV 往返 + 官方 ZIP 剖面；646/652 model2 与 692/611 model5 电压敏感负荷已建模对照，SCOPE §3 第 16 项） |
 | 变压器 xfm1（633→634 多基准变比） | 3 相 wye-wye，633→634，4.16/0.48 kV，500 kVA，XHL=2.0，%Rs=[0.55,0.55]（逐绕组，串联总 %R=1.1），taps=[1,1]；634 星形负荷 160/110、120/90、120/90（0.277 kV LN） | 折算公式层 `dist/txbase.mbt`：额定线电压比、非额定电压增益 k=(V_B1/V_B2)·(V2_nom/V1_nom)/tap、漏阻抗基准归算 Z_pu,new=Z_pu,old·(V_nom2/V_B2)²·(S_B/S_tx)。2026-12-09 新增声明层 `ZoneBase`（线电压 / 三相容量基准，派生相电压、电流基准、阻抗基准与 p.u.→kV/A 读回）、`TxNameplate`（`from_windings` 按 OpenDSS 逐绕组口径求和总 %R）、`TxSpec::from_nameplate(np, primary, secondary)`（推导 k 与归算 z，两侧容量基准不同直接拒绝）。跨基准剖面 `case_ieee13_xfm1_profile()` / `case_ieee13_xfm1_delta_profile()` 追加 634 与 633→634 支路，k=1、z=0.11+j0.20 p.u.；`dist/txbase_test.mbt` 十四条单测覆盖铭牌求和、基准派生量、额定 / 非额定档位、非额定副边基准、容量基准不一致拒绝、非法输入、剖面端到端与 JSON 往返 跨基准声明层、剖面与 OpenDSS 对照已完成（§3.1.2，两变体各 35 相 PASS，另有 634 物理读数核对；§3.1.3 另加不等值铭牌变体）。**已完成（2026-12-11）**：`dist/provenance.mbt` 的 `Provenance` + `power_flow_result_to_json_traced` 把 `source`、每个电压区基准与派生量、每台变压器铭牌与出处写进结果 JSON，缺 provenance 时返回 Err；绕组间漏阻抗差异经实测确认不存在（只由串联总量决定，§3.1.3）。**剩余子缺口**：网络 JSON 本身仍是纯 p.u. 口径（只存 ratio/z/shift_deg），铭牌 provenance 随计算结果而不是随网络文件走；上游 `sub` 变压器与 Δ/Y 组别仍旁路 | 已支持（折算公式 + 声明层 + 跨基准剖面 + OpenDSS 同口径对照 × 3 + provenance）；子缺口：上游 `sub` 与 Δ/Y 组别相移、网络 JSON 存铭牌 provenance = 后续里程碑 |

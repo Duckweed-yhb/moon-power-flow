@@ -92,6 +92,19 @@ OpenDSS 侧参考 DSS `IEEE13-series-zip.dss`；对照脚本
 分相独立停位）仍未接入。三台单相调节器在固定档位下电气等价为一条三相支路，
 分相独立停位属后续控制律层缺口。
 
+## 同馈线 RegControl 变体（M8）
+
+`IEEE13-series-regcontrol.dss` 与上面的固定档位变体 `IEEE13-series-reg.dss` 同一张网，
+只新增三行台账参数 `RegControl`（`VReg=122 Band=2 PTRatio=20 CTPrim=700 R=3 X=9`）
+与 `controlmode=static` 控制块（差异见 `docs/evidence/2026-12-31-m8-samefeeder/variant_diff_vs_series_reg.txt`）：
+源在 650、xfm1 与 634 负荷旁路、671/692 三角负荷等总功率展平为星形、646 不挂负荷、
+线路对地电容不投。对照脚本 `scripts/check_ieee13_regcontrol_samefeeder_opendss.py`
+两侧同口径重跑（OpenDSS 同馈线 RegControl vs MoonBit `case_ieee13_reg_profile(1.0)`
+的 LDC 分相闭环）：停位 `8/5/7` 两侧一致（0 档差），受控母线 rg60 max
+`|dV| = 9.251e-06 p.u.` ≤ `3.0e-4 p.u.`，MoonBit 3 相全部入带、9 次求解；
+**M8 达标关闭**（`docs/SCOPE.md` §3 第 18 项、`docs/VERIFICATION.md` §3.6.3）。
+旧全馈线对照（`IEEE13-official.dss`，§3.6）仍为 `KNOWN-DIFFERENCE`，判定与数字不改。
+
 ## xfm1 跨基准变体剖面
 
 在星形 / 三角两种负荷口径之外，各补一条启用 633→634 变压器与 634 低压负荷的变体，

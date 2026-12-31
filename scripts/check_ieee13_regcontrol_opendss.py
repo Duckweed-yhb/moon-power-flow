@@ -37,8 +37,10 @@ explanation. The bound was introduced in c0a5868 and just covers the measured
 2-tap difference, so it cannot serve as an acceptance threshold. The falsifiable
 substitute criterion is a same-feeder OpenDSS variant (xfm1 and the 634 load
 bypassed, delta loads flattened, i.e. the network the MoonBit side actually
-solves) with a 0-tap requirement; that DSS does not exist yet, so this stays a
-documented known difference. See docs/VERIFICATION.md section 3.6.
+solves) with a 0-tap requirement; since 0.6.17 it is implemented separately by
+``check_ieee13_regcontrol_samefeeder_opendss.py`` on
+``cases/ieee13/IEEE13-series-regcontrol.dss`` (docs/VERIFICATION.md section
+3.6.3). This full-feeder script and its KNOWN-DIFFERENCE verdict are unchanged.
 """
 
 from __future__ import annotations
@@ -164,7 +166,8 @@ def main() -> int:
         "is not a well-posed test here, and the 2-tap bound (introduced in c0a5868) "
         "just covers the measured difference; it is a regression bound, not an "
         "acceptance threshold. Substitute criterion: a same-feeder DSS variant with "
-        "a 0-tap requirement (docs/VERIFICATION.md 3.6)."
+        "a 0-tap requirement, implemented by check_ieee13_regcontrol_samefeeder_opendss.py "
+        "(docs/VERIFICATION.md 3.6.3)."
     )
     return 0
 

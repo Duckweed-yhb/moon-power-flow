@@ -72,6 +72,10 @@ jobs:
       # 脚本会显式设 controlmode=static：台账里的 `controlmode=on` 在本构建被静默拒绝。
       - name: Compare IEEE 13 LDC stop position with OpenDSS RegControl
         run: python3 scripts/check_ieee13_regcontrol_opendss.py
+      # M8 同馈线变体：与 MoonBit 剖面同一张网（xfm1/634 旁路、三角负荷展平）挂三台台账参数
+      # RegControl，要求停位 0 档差、受控母线 rg60 |dV| ≤ 3.0e-4 p.u.。
+      - name: Compare IEEE 13 LDC stop position on the same-feeder variant
+        run: python3 scripts/check_ieee13_regcontrol_samefeeder_opendss.py
       # 显式四线制算例（本仓自建、4 导体、根中性点经 1e-6 欧线路接地）：OpenDSS 参考解 vs
       # sweep4 逐导体对照。4x4 矩阵来自同一份 JSON，两侧不各写常量。
       - name: Compare explicit four-wire case with OpenDSS
