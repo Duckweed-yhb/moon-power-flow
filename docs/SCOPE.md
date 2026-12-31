@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-30（`0.6.12`；仅文档口径修复，控制语义双入口说明见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-31（`0.6.13`；新增 M2 库内秒级定时控制 API 与白盒测试（OpenDSS 时序对照未完成，M2 仍在本文件 §5）；控制语义双入口说明见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -187,12 +187,19 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 - 2026-12-19（0.6.10）：IEEE 123 两种口径并列达标（口径 A 闭环 `controlmode=static` max |dV| 5.486210e-06 p.u.@83.1；口径 B 防御性 `controlmode=off` + 仅补 XFM1 Δ-Δ + 固定 tap=1 max |dV| 2.464782e-03 p.u.@114.1，均 ≤5e-3；口径 B 的 max |dI|/VUF 仍是 0.6.8 残差，结论严格限定为 max |dV| 判据）；第二非 123 算例 IEEE 34 Mod 2 已纳入 §3 第 15 项；IEEE 123 第二参照保持 OpenDSS（pandapower 不能表达 123 的逐项清单见 `docs/PANDAPOWER-123.md`），已有 IEEE 33 / IEEE 13 pandapower 对照口径不变。
 
 **M2 调压器真秒级时序与分接头机械约束**
-- 缺：`Delay=15 s` / `TapDelay=2 s` 的真实时间轴、分接头动作次数与机械寿命约束。
-- 卡在哪：稳态回代没有时间轴，「拍」是本库自引入的离散步长；换秒级要先定采样周期与事件
-  调度，属于求解器外层的仿真框架。
-- 验收判据：给定时长与 Δt 的时序场景下，与 OpenDSS 的调节器动作序列（动作时刻 + 档位）
-  逐次一致；容差先按「同一拍内动作」定义。
-- 本轮不做：同上，且现有控制拍实现已能表达延时/间隔/双向机制（§3.5）。
+- 现状（2026-12-31，0.6.13）：已落地库内离散事件定时闭环 `dist/regcontrol_timing.mbt`
+  （`run_regcontrol_timed` / `TimedRegControlRun` / `TimedTapEvent` / `TimedControlStop`）：
+  按 `dt_sec = Δt` 与 `horizon_sec` 推进，把 spec 的 `delay_sec` / `tap_delay_sec`
+  用 `ceil(seconds/Δt)` 落到事件拍，每事件一档，`TapDelay` 约束动作间隔；
+  分接头动作次数上限 `max_tap_operations`，达上限返回 `OperationLimitReached`。
+  白盒 4 条（`dist/regcontrol_timing_test.mbt`，四后端 277/277），证据
+  `docs/evidence/2026-12-31-m2-timing/`、`docs/VERIFICATION.md` §3.10。
+- 仍未达成验收：给定时长与 Δt 下与 OpenDSS 调节器动作序列（动作时刻 + 档位）
+  逐次一致——**OpenDSS 时序对照未完成**（本机 opendssdirect 0.9.4 `controlmode=on`
+  被拒 readback=-1；`static` 无时间轴；`time` + daily 1s 试跑结果与 static/库内结果不一致）。
+- 仍缺：真实负荷曲线 / 事件级负荷变化、OpenDSS 同口径时序对照、分接头机械寿命
+  模型（当前仅动作次数上限，不是机械磨损/寿命曲线）；原有控制拍接口保留。
+- 本轮不把 M2 移入 §3「已支持」。
 
 **M3 RegControl 的 CT rating 直读**
 - 缺：OpenDSS `RegControls` 不暴露 CT rating 字段（本机 opendssdirect 0.9.4 实测），

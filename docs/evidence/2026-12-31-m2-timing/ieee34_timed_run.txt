@@ -1,0 +1,77 @@
+case ieee34 dt=1 horizon=120 max_tap_operations=100
+finished true
+elapsed_ticks 69
+elapsed_seconds 69
+sweeps 28
+tap creg1a 13
+tap creg1b 5
+tap creg1c 5
+tap creg2a 12
+tap creg2b 13
+tap creg2c 12
+state creg1a ops=13 in_band=true stop=in compensation band
+state creg1b ops=5 in_band=true stop=in compensation band
+state creg1c ops=5 in_band=true stop=in compensation band
+state creg2a ops=12 in_band=true stop=in compensation band
+state creg2b ops=13 in_band=true stop=in compensation band
+state creg2c ops=12 in_band=true stop=in compensation band
+event tick=15 t=15 controller=creg1a from=0 to=1 dir=1
+event tick=15 t=15 controller=creg1b from=0 to=1 dir=1
+event tick=15 t=15 controller=creg1c from=0 to=1 dir=1
+event tick=17 t=17 controller=creg1a from=1 to=2 dir=1
+event tick=17 t=17 controller=creg1b from=1 to=2 dir=1
+event tick=17 t=17 controller=creg1c from=1 to=2 dir=1
+event tick=19 t=19 controller=creg1a from=2 to=3 dir=1
+event tick=19 t=19 controller=creg1b from=2 to=3 dir=1
+event tick=19 t=19 controller=creg1c from=2 to=3 dir=1
+event tick=21 t=21 controller=creg1a from=3 to=4 dir=1
+event tick=21 t=21 controller=creg1b from=3 to=4 dir=1
+event tick=21 t=21 controller=creg1c from=3 to=4 dir=1
+event tick=23 t=23 controller=creg1a from=4 to=5 dir=1
+event tick=25 t=25 controller=creg1a from=5 to=6 dir=1
+event tick=27 t=27 controller=creg1a from=6 to=7 dir=1
+event tick=29 t=29 controller=creg1a from=7 to=8 dir=1
+event tick=30 t=30 controller=creg2a from=0 to=1 dir=1
+event tick=30 t=30 controller=creg2b from=0 to=1 dir=1
+event tick=30 t=30 controller=creg2c from=0 to=1 dir=1
+event tick=31 t=31 controller=creg1a from=8 to=9 dir=1
+event tick=32 t=32 controller=creg2a from=1 to=2 dir=1
+event tick=32 t=32 controller=creg2b from=1 to=2 dir=1
+event tick=32 t=32 controller=creg2c from=1 to=2 dir=1
+event tick=33 t=33 controller=creg1a from=9 to=10 dir=1
+event tick=34 t=34 controller=creg2a from=2 to=3 dir=1
+event tick=34 t=34 controller=creg2b from=2 to=3 dir=1
+event tick=34 t=34 controller=creg2c from=2 to=3 dir=1
+event tick=35 t=35 controller=creg1a from=10 to=11 dir=1
+event tick=36 t=36 controller=creg2a from=3 to=4 dir=1
+event tick=36 t=36 controller=creg2b from=3 to=4 dir=1
+event tick=36 t=36 controller=creg2c from=3 to=4 dir=1
+event tick=37 t=37 controller=creg1a from=11 to=12 dir=1
+event tick=38 t=38 controller=creg2a from=4 to=5 dir=1
+event tick=38 t=38 controller=creg2b from=4 to=5 dir=1
+event tick=38 t=38 controller=creg2c from=4 to=5 dir=1
+event tick=39 t=39 controller=creg1a from=12 to=13 dir=1
+event tick=40 t=40 controller=creg2a from=5 to=6 dir=1
+event tick=40 t=40 controller=creg2b from=5 to=6 dir=1
+event tick=40 t=40 controller=creg2c from=5 to=6 dir=1
+event tick=42 t=42 controller=creg2a from=6 to=7 dir=1
+event tick=42 t=42 controller=creg2b from=6 to=7 dir=1
+event tick=42 t=42 controller=creg2c from=6 to=7 dir=1
+event tick=44 t=44 controller=creg2a from=7 to=8 dir=1
+event tick=44 t=44 controller=creg2b from=7 to=8 dir=1
+event tick=44 t=44 controller=creg2c from=7 to=8 dir=1
+event tick=46 t=46 controller=creg2a from=8 to=9 dir=1
+event tick=46 t=46 controller=creg2b from=8 to=9 dir=1
+event tick=46 t=46 controller=creg2c from=8 to=9 dir=1
+event tick=48 t=48 controller=creg2a from=9 to=10 dir=1
+event tick=48 t=48 controller=creg2b from=9 to=10 dir=1
+event tick=48 t=48 controller=creg2c from=9 to=10 dir=1
+event tick=50 t=50 controller=creg1c from=4 to=5 dir=1
+event tick=50 t=50 controller=creg2a from=10 to=11 dir=1
+event tick=50 t=50 controller=creg2b from=10 to=11 dir=1
+event tick=50 t=50 controller=creg2c from=10 to=11 dir=1
+event tick=52 t=52 controller=creg2a from=11 to=12 dir=1
+event tick=52 t=52 controller=creg2b from=11 to=12 dir=1
+event tick=52 t=52 controller=creg2c from=11 to=12 dir=1
+event tick=54 t=54 controller=creg2b from=12 to=13 dir=1
+event tick=68 t=68 controller=creg1b from=4 to=5 dir=1

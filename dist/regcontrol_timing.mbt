@@ -1,0 +1,447 @@
+// dist/regcontrol_timing.mbt — 按秒与采样步长 Δt 的调压器离散事件时序，
+// 以及分接头动作次数 / 机械寿命上限。
+//
+// 与 `run_regcontrol` 的控制拍（`delay_ticks` / `min_interval_ticks`）不同：
+// 这里把 `RegControlSpec` 上记录的 OpenDSS `Delay` / `TapDelay`（秒）换算到
+// 采样网格 `tick = k · Δt` 的事件时刻；每个控制器一次动作只改一档，动作之间
+// 受 TapDelay 间隔约束，每次档位变化计入该控制器的动作次数。稳态潮流仍复用
+// `sweep`，不建立 EMT / 时域微分方程。
+//
+// 口径边界：
+// - 负荷为静态快照；时间推进只驱动控制事件，不模拟负荷曲线；
+// - `Delay` 是同一方向连续越界后首次动作前的等待；`TapDelay` 是每次档位
+//   变化后下一次动作的最小间隔；两者都按 `ceil(seconds / Δt)` 落到采样拍；
+// - 达到 `max_tap_operations` 后不再动作，并给出显式状态
+//   `OperationLimitReached`；
+// - 未到达动作条件但已到 `horizon_sec` 的控制器状态为 `Pending`。
+
+///|
+/// 定时闭环的逐控制器终止状态。
+pub enum TimedControlStop {
+  InBand
+  AtUpperLimit
+  AtLowerLimit
+  OperationLimitReached
+  Pending
+}
+
+///|
+pub fn TimedControlStop::describe(self : TimedControlStop) -> String {
+  match self {
+    InBand => "in compensation band"
+    AtUpperLimit => "at upper tap limit"
+    AtLowerLimit => "at lower tap limit"
+    OperationLimitReached => "tap operation limit reached"
+    Pending => "pending at horizon"
+  }
+}
+
+///|
+/// 一次分接头动作事件。
+pub struct TimedTapEvent {
+  tick : Int32
+  time_sec : Double
+  controller_index : Int32
+  controller_name : String
+  from_tap : Int32
+  to_tap : Int32
+  direction : Int32
+}
+
+///|
+pub fn TimedTapEvent::tick(self : TimedTapEvent) -> Int32 {
+  self.tick
+}
+
+///|
+pub fn TimedTapEvent::time_sec(self : TimedTapEvent) -> Double {
+  self.time_sec
+}
+
+///|
+pub fn TimedTapEvent::controller_index(self : TimedTapEvent) -> Int32 {
+  self.controller_index
+}
+
+///|
+pub fn TimedTapEvent::controller_name(self : TimedTapEvent) -> String {
+  self.controller_name
+}
+
+///|
+pub fn TimedTapEvent::from_tap(self : TimedTapEvent) -> Int32 {
+  self.from_tap
+}
+
+///|
+pub fn TimedTapEvent::to_tap(self : TimedTapEvent) -> Int32 {
+  self.to_tap
+}
+
+///|
+/// 动作方向：+1 升档，-1 降档。
+pub fn TimedTapEvent::direction(self : TimedTapEvent) -> Int32 {
+  self.direction
+}
+
+///|
+/// 定时闭环结果：最终网络 / 潮流解 / 控制器终态 / 动作次数 / 事件序列。
+pub struct TimedRegControlRun {
+  network : DistNet
+  result : SweepOk
+  specs : Array[RegControlSpec]
+  in_band : Array[Bool]
+  stop : Array[TimedControlStop]
+  v_comp : Array[Double]
+  operations : Array[Int32]
+  events : Array[TimedTapEvent]
+  sweeps : Int32
+  elapsed_ticks : Int32
+  elapsed_sec : Double
+  finished : Bool
+}
+
+///|
+pub fn TimedRegControlRun::solved_network(self : TimedRegControlRun) -> DistNet {
+  self.network
+}
+
+///|
+pub fn TimedRegControlRun::result(self : TimedRegControlRun) -> SweepOk {
+  self.result
+}
+
+///|
+pub fn TimedRegControlRun::specs(
+  self : TimedRegControlRun,
+) -> Array[RegControlSpec] {
+  self.specs
+}
+
+///|
+/// 逐控制器最终档位（顺序与输入 specs 一致）。
+pub fn TimedRegControlRun::taps(self : TimedRegControlRun) -> Array[Int32] {
+  let out : Array[Int32] = []
+  for s in self.specs {
+    out.push(s.tap())
+  }
+  out
+}
+
+///|
+pub fn TimedRegControlRun::in_band(self : TimedRegControlRun) -> Array[Bool] {
+  self.in_band
+}
+
+///|
+/// 逐控制器终止状态：InBand / AtUpperLimit / AtLowerLimit /
+/// OperationLimitReached / Pending（到 horizon 仍未动作完）。
+pub fn TimedRegControlRun::stop_status(
+  self : TimedRegControlRun,
+) -> Array[TimedControlStop] {
+  self.stop
+}
+
+///|
+pub fn TimedRegControlRun::v_comp(self : TimedRegControlRun) -> Array[Double] {
+  self.v_comp
+}
+
+///|
+/// 逐控制器累计分接头动作次数（每次档位变化 +1，含升 / 降档）。
+pub fn TimedRegControlRun::operations(
+  self : TimedRegControlRun,
+) -> Array[Int32] {
+  self.operations
+}
+
+///|
+pub fn TimedRegControlRun::events(
+  self : TimedRegControlRun,
+) -> Array[TimedTapEvent] {
+  self.events
+}
+
+///|
+/// 潮流求解次数（初始解 + 每次有动作后的重解）。
+pub fn TimedRegControlRun::sweep_count(self : TimedRegControlRun) -> Int32 {
+  self.sweeps
+}
+
+///|
+/// 最后一次评估所在的采样拍（`0` 为初始时刻）。
+pub fn TimedRegControlRun::elapsed_ticks(self : TimedRegControlRun) -> Int32 {
+  self.elapsed_ticks
+}
+
+///|
+pub fn TimedRegControlRun::elapsed_seconds(self : TimedRegControlRun) -> Double {
+  self.elapsed_sec
+}
+
+///|
+/// 是否在 horizon 内进入终止状态（InBand / 上下限 / OperationLimitReached）。
+pub fn TimedRegControlRun::finished(self : TimedRegControlRun) -> Bool {
+  self.finished
+}
+
+///|
+/// 是否到 horizon 时仍未全部终止（存在 Pending 控制器）。
+pub fn TimedRegControlRun::horizon_reached(self : TimedRegControlRun) -> Bool {
+  !self.finished
+}
+
+///|
+fn timing_ceil_ticks(seconds : Double, dt : Double) -> Int32 {
+  if seconds <= 0.0 {
+    return 0
+  }
+  let raw = seconds / dt
+  let eps = 1.0e-12
+  let mut n = (raw - eps).to_int()
+  if n.to_double() < raw - eps {
+    n += 1
+  }
+  n
+}
+
+///|
+/// 定时控制闭环（秒级 Delay / TapDelay 离散事件 + 分接头动作次数上限）。
+///
+/// - `dt_sec`：采样步长 Δt（秒，正有限数）；
+/// - `horizon_sec`：仿真时长（秒，非负有限数）；事件落在离散拍
+///   `tick · Δt` 上，最后一个采样拍只评估不动作；
+/// - `max_tap_operations`：每个控制器允许的分接头变化次数上限（非负）；
+///   达到上限后不再动作，状态为 `OperationLimitReached`；
+/// - `specs` 上 `delay_sec` / `tap_delay_sec` 为 OpenDSS 的 `Delay` /
+///   `TapDelay`（秒）。
+///
+/// 事件发生在 `t` 后，立即按新档位重解一次潮流；事件顺序按采样拍升序，
+/// 同一拍内按控制器输入顺序排列。
+pub fn run_regcontrol_timed(
+  net : DistNet,
+  topo : Topology,
+  specs : Array[RegControlSpec],
+  zone : ZoneBase,
+  tol : Double,
+  max_iter : Int32,
+  dt_sec : Double,
+  horizon_sec : Double,
+  max_tap_operations : Int32,
+) -> Result[TimedRegControlRun, RegControlErr] {
+  if dt_sec != dt_sec || dt_sec <= 0.0 || dt_sec > 1.0e308 {
+    return Err(Control("dt_sec must be a positive finite number"))
+  }
+  if horizon_sec != horizon_sec || horizon_sec < 0.0 || horizon_sec > 1.0e308 {
+    return Err(Control("horizon_sec must be a non-negative finite number"))
+  }
+  if max_tap_operations < 0 {
+    return Err(Control("max_tap_operations must be non-negative"))
+  }
+  let raw_ticks = horizon_sec / dt_sec
+  if raw_ticks != raw_ticks || raw_ticks > 1000000.0 {
+    return Err(Control("horizon_sec / dt_sec is too large (max 1000000 ticks)"))
+  }
+  let max_ticks = (raw_ticks + 1.0e-9).to_int()
+  if specs.length() == 0 {
+    return Err(Control("regcontrol: at least one control spec is required"))
+  }
+  for s in specs {
+    if s.edge_index() >= net.edge_count() {
+      return Err(
+        Control("regcontrol " + s.name() + ": edge_index out of range"),
+      )
+    }
+    if !net.edge_at(s.edge_index()).tx().enabled() {
+      return Err(
+        Control("regcontrol " + s.name() + ": edge is not a transformer branch"),
+      )
+    }
+    let delay = s.delay_sec()
+    let tap_delay = s.tap_delay_sec()
+    if delay != delay || delay < 0.0 || delay > 1.0e308 {
+      return Err(
+        Control(
+          "regcontrol " + s.name() + ": delay_sec must be non-negative finite",
+        ),
+      )
+    }
+    if tap_delay != tap_delay || tap_delay < 0.0 || tap_delay > 1.0e308 {
+      return Err(
+        Control(
+          "regcontrol " +
+          s.name() +
+          ": tap_delay_sec must be non-negative finite",
+        ),
+      )
+    }
+    if delay / dt_sec > 1000000.0 || tap_delay / dt_sec > 1000000.0 {
+      return Err(
+        Control(
+          "regcontrol " + s.name() + ": delay or tap delay exceeds tick limit",
+        ),
+      )
+    }
+  }
+  let active : Array[RegControlSpec] = []
+  for s in specs {
+    active.push(s)
+  }
+  let n = active.length()
+  let in_band : Array[Bool] = []
+  let stop : Array[TimedControlStop] = []
+  let v_comp : Array[Double] = []
+  let operations : Array[Int32] = []
+  let limit_hit : Array[Bool] = []
+  let pending_dir : Array[Int32] = []
+  let pending_since : Array[Int32] = []
+  let blocked_until : Array[Int32] = []
+  let dirs : Array[Int32] = []
+  let delay_ticks : Array[Int32] = []
+  let tap_delay_ticks : Array[Int32] = []
+  for p in 0..<n {
+    in_band.push(false)
+    stop.push(TimedControlStop::Pending)
+    v_comp.push(0.0)
+    operations.push(0)
+    limit_hit.push(false)
+    pending_dir.push(0)
+    pending_since.push(0)
+    blocked_until.push(0)
+    dirs.push(0)
+    delay_ticks.push(timing_ceil_ticks(active[p].delay_sec(), dt_sec))
+    tap_delay_ticks.push(timing_ceil_ticks(active[p].tap_delay_sec(), dt_sec))
+  }
+  let events : Array[TimedTapEvent] = []
+  let mut current_net = regcontrol_apply_taps(net, active)
+  let mut current_solved = match sweep(current_net, topo, tol, max_iter) {
+    Ok(x) => x
+    Err(e) => return Err(RegControlErr::Sweep(e))
+  }
+  let mut sweeps = 1
+  let mut tick = 0
+  let mut elapsed_ticks = 0
+  let mut elapsed_sec = 0.0
+  let mut finished = false
+  while tick <= max_ticks {
+    elapsed_ticks = tick
+    elapsed_sec = tick.to_double() * dt_sec
+    let mut all_terminal = true
+    for p in 0..<n {
+      let (status, mag) = match
+        regcontrol_evaluate(current_net, current_solved, active[p], zone) {
+        Ok(x) => x
+        Err(e) => return Err(e)
+      }
+      v_comp[p] = mag
+      let inb = status is InBand
+      in_band[p] = inb
+      if limit_hit[p] {
+        stop[p] = TimedControlStop::OperationLimitReached
+        dirs[p] = 0
+      } else {
+        let dir = if status is RaiseTap {
+          1
+        } else if status is LowerTap {
+          -1
+        } else {
+          0
+        }
+        dirs[p] = dir
+        if dir == 0 {
+          pending_dir[p] = 0
+          pending_since[p] = tick
+          if status is AtUpperLimit {
+            stop[p] = TimedControlStop::AtUpperLimit
+          } else if status is AtLowerLimit {
+            stop[p] = TimedControlStop::AtLowerLimit
+          } else {
+            stop[p] = TimedControlStop::InBand
+          }
+        } else {
+          if pending_dir[p] != dir {
+            pending_dir[p] = dir
+            pending_since[p] = tick
+          }
+          if operations[p] >= max_tap_operations {
+            limit_hit[p] = true
+            stop[p] = TimedControlStop::OperationLimitReached
+            dirs[p] = 0
+            pending_dir[p] = 0
+          } else {
+            stop[p] = TimedControlStop::Pending
+          }
+        }
+      }
+      if !(inb ||
+        status is AtUpperLimit ||
+        status is AtLowerLimit ||
+        limit_hit[p]) {
+        all_terminal = false
+      }
+    }
+    if all_terminal {
+      finished = true
+      break
+    }
+    if tick == max_ticks {
+      break
+    }
+    let mut changed = false
+    for p in 0..<n {
+      if !limit_hit[p] &&
+        dirs[p] != 0 &&
+        pending_dir[p] == dirs[p] &&
+        tick - pending_since[p] >= delay_ticks[p] &&
+        tick >= blocked_until[p] {
+        let before = active[p].tap()
+        let dir = dirs[p]
+        let comp = active[p].compensator()
+        let next_comp = if dir > 0 {
+          comp.raise_tap()
+        } else {
+          comp.lower_tap()
+        }
+        active[p] = active[p].with_compensator(next_comp)
+        let after = active[p].tap()
+        if after != before {
+          operations[p] += 1
+          events.push({
+            tick,
+            time_sec: tick.to_double() * dt_sec,
+            controller_index: p,
+            controller_name: active[p].name(),
+            from_tap: before,
+            to_tap: after,
+            direction: dir,
+          })
+          blocked_until[p] = tick + tap_delay_ticks[p]
+          changed = true
+        }
+      }
+    }
+    if changed {
+      current_net = regcontrol_apply_taps(net, active)
+      current_solved = match sweep(current_net, topo, tol, max_iter) {
+        Ok(x) => x
+        Err(e) => return Err(RegControlErr::Sweep(e))
+      }
+      sweeps += 1
+    }
+    tick += 1
+  }
+  Ok({
+    network: current_net,
+    result: current_solved,
+    specs: active,
+    in_band,
+    stop,
+    v_comp,
+    operations,
+    events,
+    sweeps,
+    elapsed_ticks,
+    elapsed_sec,
+    finished,
+  })
+}

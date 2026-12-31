@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.13] - 2026-12-31
+
+### 新增（M2 库内秒级定时控制 API 与分接头动作次数上限；OpenDSS 时序对照未完成）
+
+- 新增 `dist/regcontrol_timing.mbt`：公开 API `run_regcontrol_timed`、`TimedRegControlRun`、`TimedTapEvent`、`TimedControlStop`。在既有 `run_regcontrol` 控制拍接口之外，按 `dt_sec = Δt` 与 `horizon_sec` 推进离散事件，把 `RegControlSpec` 的 `delay_sec` / `tap_delay_sec` 用 `ceil(seconds/Δt)` 落到采样拍；每事件改一档，`TapDelay` 约束动作间隔；每控制器累计分接头动作次数，达到 `max_tap_operations` 后停止并返回 `OperationLimitReached`；horizon 未完成状态为 `Pending`。复用既有 `sweep` / `LdcCompensator` 判据，未改求解器核心、容差、算例；原有 `run_regcontrol` 与 `run_regcontrol_opendss_static` 不变。
+- 新增白盒测试 4 条（`dist/regcontrol_timing_test.mbt`，四后端 273 → **277**）：延时只推迟不改最终停位；TapDelay 事件顺序（3, 7, 11, ... 每事件升一档）；动作次数达上限后不再动作且返回 `OperationLimitReached`；非法 `dt_sec` / `horizon_sec` / `max_tap_operations` 被结构化拒绝。
+- IEEE 34 Mod 2 定时运行（库内确定性时序，`dt=1s`、`horizon=120s`、`max_tap_operations=100`）：最终抽头 `creg1a=13, creg1b=5, creg1c=5, creg2a=12, creg2b=13, creg2c=12`、`finished=true`、`elapsed_ticks=69`、`sweeps=28`、60 个事件；与 OpenDSS `controlmode=static` 的 `13/5/5/12/12/12` 不完全相同（`creg2b` +1），静态队列没有时间轴，不能当作时序验证。
+- **OpenDSS 时序对照未完成**：本机 opendssdirect 0.9.4 `controlmode=on` 被静默拒绝（readback=-1）；`static` 无时间轴；`time` + daily 1s 试跑 120s 得 `6/1/1/9/9/9`，与 static 及库内结果均不一致；`dynamic`/`event` 在 snapshot 下不产生时间推进动作序列。仅以库内确定性白盒测试 + IEEE 34 定时输出为证据，证据目录 `docs/evidence/2026-12-31-m2-timing/`（`README.md`、`whitebox_test_output.txt`、`ieee34_timed_run.txt`、`opendss_timing_probe.txt`），未写成已验证。
+- 文档：`docs/VERIFICATION.md` 新增 §3.10，头部 / §6 测试计数 273 → 277；`docs/SCOPE.md` 更新 §5 M2 剩余项（M2 仍在后续里程碑，未移入 §3）；修正 `docs/ROADMAP.md` 第 27 行（「属后续里程碑…不得计入已支持」改为 M1b 0.6.9 达标后的现时说明）与第 29 行（「全模型 M1b 与 ZIP/序分量校核仍未开工」改为现时状态：M1b/ZIP 已达标，剩余 M2 真秒级时序与 646 model2 / 692 model5 未建模），新增 M2 行；README/README_EN 安装锚点与 0.6.13 行、`DELIVERY.md`、`moon.mod` 0.6.13、`docs/ROADMAP.md` 发布行与 tag 行同步；`docs/ACCEPTANCE.md` 不存在（无需同步）。
+- 回归：`scripts/check_ieee123_full.py` 与 `scripts/check_ieee34_opendss.py` 复跑数字与 0.6.12 完全一致（`5.486210e-06` / `1.730434e-05` 等）；`moon fmt --check`、`moon check --target all --deny-warn`、四后端 `moon test` 各 277/277、`scripts/check-release.ps1` 通过。
+
 ## [0.6.12] - 2026-12-30
 
 ### 文档口径修复（不改求解器 / 容差 / 算例 / 判定阈值 / 数字）

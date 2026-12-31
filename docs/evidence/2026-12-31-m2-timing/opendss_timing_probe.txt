@@ -1,0 +1,26 @@
+OpenDSS 0.9.4 IEEE 34 Mod 2 timing probe
+initial taps: {'creg1a': 0, 'creg1b': 0, 'creg1c': 0, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+controlmode=static readback=0 converged=True iterations=35 control_iterations=9 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+controlmode=time readback=2 converged=True iterations=2 control_iterations=1 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+controlmode=dynamic readback=0 converged=True iterations=2 control_iterations=1 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+controlmode=event readback=1 converged=True iterations=2 control_iterations=1 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+controlmode=on readback=-1 converged=True iterations=2 control_iterations=1 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+
+time-mode trace (set controlmode=time; set mode=daily; set stepsize=1s; set number=1; Solve x120):
+t=0.0 taps={'creg1a': 0, 'creg1b': 0, 'creg1c': 0, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=16.0 taps={'creg1a': 1, 'creg1b': 1, 'creg1c': 1, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=18.0 taps={'creg1a': 2, 'creg1b': 1, 'creg1c': 1, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=20.0 taps={'creg1a': 3, 'creg1b': 1, 'creg1c': 1, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=22.0 taps={'creg1a': 4, 'creg1b': 1, 'creg1c': 1, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=24.0 taps={'creg1a': 5, 'creg1b': 1, 'creg1c': 1, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=26.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+change at t=31.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 1, 'creg2b': 1, 'creg2c': 1}
+change at t=33.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 2, 'creg2b': 2, 'creg2c': 2}
+change at t=35.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 3, 'creg2b': 3, 'creg2c': 3}
+change at t=37.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 4, 'creg2b': 4, 'creg2c': 4}
+change at t=39.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 5, 'creg2b': 5, 'creg2c': 5}
+change at t=41.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 6, 'creg2b': 6, 'creg2c': 6}
+change at t=43.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 7, 'creg2b': 7, 'creg2c': 7}
+change at t=45.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 8, 'creg2b': 8, 'creg2c': 8}
+change at t=47.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 9, 'creg2b': 9, 'creg2c': 9}
+end t=120.0 taps={'creg1a': 6, 'creg1b': 1, 'creg1c': 1, 'creg2a': 9, 'creg2b': 9, 'creg2c': 9}

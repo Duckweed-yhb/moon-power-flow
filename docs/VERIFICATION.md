@@ -1,8 +1,8 @@
 # 数值验证与误差 / 性能报告
 
-> 最近本机实测：2026-12-30，Windows 本机。四后端（native / js / wasm / wasm-gc）
-> 单元测试各 **273/273**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数 / 恒阻抗低压功率 / 源阻抗根母线测试 `dist/ieee123_full_test.mbt`，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`；0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`；0.6.11 / 0.6.12 未改测试，2026-12-30 复测四后端各 273/273）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
-> 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③、§3.1.6 不平衡子集 ②③（单负荷 + 多负荷）、§3.1.7 线路矩阵 cmatrix / 0.5% 缺口归因与 §3.1.8 线路相间充电 CMatrix 3×3 接入与 §3.1.9 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF 与 §3.1.10 IEEE 123 全模型阶段 1 载入/自洽基线与 §3.1.11 全模型阶段 2 第一块 ZIP 电压特性 + 源串联阻抗与 §3.1.12 XFM1 Δ-Δ + RegControl 7/7 闭环达标与 §3.1.13 IEEE 34 节点馈线（Mod 2）对照与 §3.9 控制语义的两个入口）；**第五组对照（OpenDSS RegControl 停位）
+> 最近本机实测：2026-12-31，Windows 本机。四后端（native / js / wasm / wasm-gc）
+> 单元测试各 **277/277**（`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数 / 恒阻抗低压功率 / 源阻抗根母线测试 `dist/ieee123_full_test.mbt`，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`；0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`；0.6.11 / 0.6.12 未改测试；0.6.13 新增 4 条定时控制白盒测试 `dist/regcontrol_timing_test.mbt`，2026-12-31 复测四后端各 277/277）；OpenDSS 对照本机已执行（环境与数值见 §3.1，含线路对地电容
+> 增量对照与逐绕组 %R 不等变体 §3.1.3；另见 §3.1.4 显式四线制 ①、§3.1.5 IEEE 123 官方三线模型基线 / 平衡子集 ②③、§3.1.6 不平衡子集 ②③（单负荷 + 多负荷）、§3.1.7 线路矩阵 cmatrix / 0.5% 缺口归因与 §3.1.8 线路相间充电 CMatrix 3×3 接入与 §3.1.9 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF 与 §3.1.10 IEEE 123 全模型阶段 1 载入/自洽基线与 §3.1.11 全模型阶段 2 第一块 ZIP 电压特性 + 源串联阻抗与 §3.1.12 XFM1 Δ-Δ + RegControl 7/7 闭环达标与 §3.1.13 IEEE 34 节点馈线（Mod 2）对照与 §3.9 控制语义的两个入口与 §3.10 M2 秒级定时控制（OpenDSS 时序对照未完成））；**第五组对照（OpenDSS RegControl 停位）
 > 已做**：本库分相闭环停 a=+8/b=+5/c=+7，OpenDSS 停 +9/+6/+9，见 §3.6；CT 标尺
 > 不可直读、改由停位反推，见 §3.6.1。
 >
@@ -13,9 +13,9 @@
 > 单次求解峰值 RSS 已拿到真实数字（§4.2.1），分配器累计分配峰值属**永久证据缺口**
 > （运行时没有分配计数接口，本库不自建分配器伪造），不是范围缺口，见 §6 与 ROADMAP 状态词表。
 >
-> 本文件全部实测数字对应源码树 HEAD（2026-12-30，`0.6.12`：四后端 273/273，
+> 本文件全部实测数字对应源码树 HEAD（2026-12-31，`0.6.13`：四后端 277/277，
 > 含 M1 第 1 段四线制内核、验收 ① 显式四线制 E1、验收 ②③ IEEE 123 官方节点子集 E1
-> （平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）、线路相间充电 CMatrix 3×3 接入、0.6.6 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF、0.6.7 全模型阶段 1、0.6.8 ZIP 32/32 + 源阻抗 1/1 与 0.6.9 **全模型 XFM1 Δ-Δ + RegControl 7/7 达标（max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3，同口径 OpenDSS static，7 抽头一致）**、0.6.10 **IEEE 123 防御性固定档位口径同判据达标（max |dV| 2.464782e-03 p.u.@114.1，两种口径并列）与第二非 123 算例 IEEE 34 Mod 2（56 母线 / 51 线路 / 8 变压器 / 6 RegControl / 38 负荷 / 2 电容，两侧 `controlmode=static`，6 抽头逐项一致，max |dV| 1.730434e-05 p.u.@890.1 ≤5e-3）**、0.6.11 **文档化两个控制入口（§3.9）与忽略 `.openseek/`**、0.6.12 **文档口径修复：库对外声明控制行为只指 `run_regcontrol`，`run_regcontrol_opendss_static` 仅为跨实现对照适配（§3.9），复跑数字不变**）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
+> （平衡子集 + 单负荷不平衡子集（对照）+ 多负荷不平衡子集）、线路相间充电 CMatrix 3×3 接入、0.6.6 Y3 JSON 往返 / 单负荷子集 cmatrix ON/OFF、0.6.7 全模型阶段 1、0.6.8 ZIP 32/32 + 源阻抗 1/1 与 0.6.9 **全模型 XFM1 Δ-Δ + RegControl 7/7 达标（max |dV| 5.486210e-06 p.u.@83.1 ≤5e-3，同口径 OpenDSS static，7 抽头一致）**、0.6.10 **IEEE 123 防御性固定档位口径同判据达标（max |dV| 2.464782e-03 p.u.@114.1，两种口径并列）与第二非 123 算例 IEEE 34 Mod 2（56 母线 / 51 线路 / 8 变压器 / 6 RegControl / 38 负荷 / 2 电容，两侧 `controlmode=static`，6 抽头逐项一致，max |dV| 1.730434e-05 p.u.@890.1 ≤5e-3）**、0.6.11 **文档化两个控制入口（§3.9）与忽略 `.openseek/`**、0.6.12 **文档口径修复：库对外声明控制行为只指 `run_regcontrol`，`run_regcontrol_opendss_static` 仅为跨实现对照适配（§3.9），复跑数字不变**、0.6.13 **M2 库内秒级定时控制入口 `run_regcontrol_timed` 与分接头动作次数上限（§3.10，OpenDSS 时序对照未完成；M2 仍在 SCOPE §5）**）；历史版本与 tag 的对应关系见 `docs/ROADMAP.md` 末尾发布条目。
 
 ## 1. 范围与单位口径
 
@@ -1156,6 +1156,20 @@ OpenDSS 侧 `RegControl` 的 `CTRating` 未在本次构建的属性表里暴露�
 - **IEEE 34**：两条路径**不同**——`run_regcontrol` 给出 `14/5/5/13/13/12`，OpenDSS 静态队列路径给出 `13/5/5/12/12/12`；差在 `creg1a`、`creg2a`、`creg2b` 各 +1 档。原因即上表的时序语义差异（原路径同轮动作、约 1% 目标估算；OpenDSS 静态队列按 `BoostNeeded` / 0.7 步长并按 `Delay=15 s` / `30 s` 分组）。因此 IEEE 34 的跨实现对照只使用 `run_regcontrol_opendss_static` 的结果；不修改原路径去对齐，也不把原路径数字当成 OpenDSS 对照结果。`case_ieee34_regulated` 调用该适配路径只是为了与 OpenDSS 静态队列同口径对照，**不代表库对外声明的控制行为改成它；库对外声明的控制行为仍是 `run_regcontrol`**（IEEE 123 路径）。
 - 证据：`docs/evidence/2026-12-19-control-paths/{README.md,ieee123_run_regcontrol.txt,ieee123_run_regcontrol_opendss_static.txt,ieee34_run_regcontrol.txt,ieee34_run_regcontrol_opendss_static.txt}`。本轮（0.6.12）仅统一上述口径标签（不改求解器、容差、既有检查脚本判定或任何数字）。
 
+### 3.10 M2 秒级定时控制与分接头动作上限（0.6.13；2026-12-31，native）
+
+**实现**：`dist/regcontrol_timing.mbt` 新增公开 API `run_regcontrol_timed`、`TimedRegControlRun`、`TimedTapEvent`、`TimedControlStop`。在既有 `run_regcontrol` 控制拍接口之外，按 `dt_sec = Δt`（采样步长）与 `horizon_sec` 推进离散事件；`RegControlSpec` 上记录的 OpenDSS `delay_sec` / `tap_delay_sec` 用 `ceil(seconds/Δt)` 映射到采样拍，每次动作改一档，`TapDelay` 约束动作间隔；每个控制器累计分接头动作次数（每次档位变化 +1），达到 `max_tap_operations` 后停止并返回 `OperationLimitReached`，horizon 未完成的状态为 `Pending`。复用 `sweep` 与 `LdcCompensator` 判据，未改求解器核心、容差或算例；原有 `run_regcontrol` / `run_regcontrol_opendss_static` 不变。
+
+**白盒测试（新增 4 条，四后端 273 → 277）**：`dist/regcontrol_timing_test.mbt` 4 条：
+- `timed regcontrol delay shifts events but keeps final taps`：`delay_sec=0` 与 `delay_sec=5s`（`Δt=1s`、`TapDelay=2s`）最终档位与动作序列相同、所有事件时刻整体 +5s（延时只推迟不改停位）；
+- `timed regcontrol TapDelay orders tap events`：`Delay=3s`、`TapDelay=4s` 时事件时刻 `3, 7, 11, ...`，每事件升一档且严格递增；
+- `timed regcontrol stops at tap operation limit`：`max_tap_operations=2` 时只产生 2 个事件、最终 tap=2、状态 `OperationLimitReached`，之后不再动作；
+- `timed regcontrol rejects invalid timing parameters`：`dt_sec<=0` / `horizon_sec<0` / `max_tap_operations<0` 返回结构化 `Control` 错误。
+
+**IEEE 34 定时运行（库内确定性时序，不是 OpenDSS 已验证结论）**：`case_ieee34()` + `ieee34_regcontrol_specs()`，`dt=1s`、`horizon=120s`、`max_tap_operations=100`：`finished=true`、`elapsed_ticks=69`、`sweeps=28`、最终抽头 `creg1a=13, creg1b=5, creg1c=5, creg2a=12, creg2b=13, creg2c=12`，全部入带，动作次数 `13/5/5/12/13/12`（60 个事件；reg1 组首事件 t=15s、reg2 组首事件 t=30s、相邻动作间隔 2s）。该结果与 OpenDSS `controlmode=static` 的 `13/5/5/12/12/12` 不完全相同（`creg2b` +1），静态队列没有时间轴，不能当作同口径时序验证。
+
+**OpenDSS 时序对照：未完成**：本机 `opendssdirect 0.9.4` 探测（`docs/evidence/2026-12-31-m2-timing/opendss_timing_probe.txt`）：`controlmode=static` 可复现静态终态但无时间轴；`controlmode=on` readback=-1 被拒；`controlmode=time` + `mode=daily, stepsize=1s, number=1` 连续 120 次 `Solve()` 的 tap 序列停在 `6/1/1/9/9/9`（与 static 及库内定时结果均不一致）；`dynamic` / `event` 在 snapshot 下不产生时间推进动作序列。按任务约定仅以库内确定性白盒测试与 IEEE 34 定时输出为证据，**不写成已验证**；M2 在 `docs/SCOPE.md` 仍保留为后续里程碑（验收判据未全部拿到）。证据：`docs/evidence/2026-12-31-m2-timing/{README.md,whitebox_test_output.txt,ieee34_timed_run.txt,opendss_timing_probe.txt}`。
+
 ## 4. 规模行为（`examples/scale_demo`，native）
 
 链式辐射网，总阻抗与总负荷不随节点数变化，只拉长馈线；tol = 1e-9 p.u.，
@@ -1378,6 +1392,7 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
 | IEEE 123 全模型 M1b 趋势达标（0.6.9，按 max \|dV\|≤5e-3） | **max \|dV\| 5.486210e-06 p.u.@83.1 ≤5e-3（0.5%）= 达标**；max \|dI\| 2.412898e-05 p.u.@l115.3、VUF 差 1.555525e-04 pp@300；0.6.8 旧值 `previous_0_6_8` 并列（1.695597e-02 / 9.739914e-03 / 4.919258e-02，旧为 off 参考） | 证据 `docs/evidence/2026-12-19-xfm1-regcontrol/`；见 `scripts/check_ieee123_full.py` 与 §3.1.12 |
 | IEEE 123 全模型两种口径并列（0.6.10） | 判据同一档 max \|dV\| ≤5e-3 p.u.（0.5%），不设新容差；口径 A 闭环 `controlmode=static`、口径 B `controlmode=off` + 仅补 XFM1 Δ-Δ + RegControl 旁路 tap=1 | 口径 A max \|dV\| 5.486210e-06 p.u.@83.1（PASS）、max \|dI\| 2.412898e-05 p.u.@l115.3、VUF 差 1.555525e-04 pp@300；口径 B max \|dV\| 2.464782e-03 p.u.@114.1（PASS）、max \|dI\| 9.739914e-03 p.u.@l115.1、VUF 差 4.919258e-02 pp@95（仍为 0.6.8 残差，结论严格限定为 max \|dV\| 判据）；两种口径均 ≤5e-3 达标，不依赖闭环调压口径；见 §3.1.12、`scripts/check_ieee123_full.py` 与 `docs/evidence/2026-12-19-defensive-xfm1-off/` |
 | IEEE 34 Mod 2 OpenDSS 同口径对照（0.6.10） | max \|dV\| ≤5e-3 p.u.（0.5%，沿用 IEEE 123 同档），不调容差；两侧同 `controlmode=static` | max \|dV\| 1.730434e-05 p.u.@890.1（PASS）、max \|dI\| 2.950491e-03 p.u.@l5.1、max \|dVUF\| 1.564627e-04 pp@888；6 抽头 `13/5/5/12/12/12` 逐项一致；见 §3.1.13、`scripts/check_ieee34_opendss.py` |
+| M2 定时控制白盒测试（0.6.13） | 无外部对照容差；白盒断言事件时刻 / 最终停位 / 动作上限 | 4 条测试锁定 delay 只推迟不改停位（Δ 5s）、TapDelay 事件顺序（3, 7, 11, ...）、动作上限后不再动作（`OperationLimitReached`）、非法参数拒绝；**OpenDSS 时序对照未完成**，不设 / 不宣称外部容差；见 §3.10 与 `docs/evidence/2026-12-31-m2-timing/` |
 
 ## 6. 未执行项与原因（不得据此推断通过）
 
@@ -1391,11 +1406,12 @@ pwsh -File scripts/bench_memory_rss.ps1 -Nodes 1000 -Repeats 5000
   Python 3.13.16 上重跑全量 19 个 `check_*.py`（逐条 exit 见下表）：OpenDSS 侧用 `opendssdirect` 0.9.4，
   pandapower 侧用同一解释器内 pandapower 3.5.6（numpy 2.4.6、pandas 2.3.3），不改动
   系统环境；IEEE 123 三个子集脚本均跑 cmatrix ON/OFF 对照（三组子集 ON/OFF 四组均 PASS）。环境与最大误差见 §3.1 / §3.2 / §3.6 / §3.1.4 / §3.1.5 / §3.1.6 / §3.1.8；CI examples job 在 ubuntu 环境同口径复跑。
-- **四后端测试：本机已执行。** wasm / wasm-gc / native / js 各 **273/273**（2026-12-19 复测；`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试 `dist/fourwire_test.mbt`，0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`，0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数/恒阻抗低压/源阻抗根母线测试，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`，0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`）。
+- **M2 OpenDSS 秒级动作序列对照：未完成**（不得据此推断已验证）。本机 opendssdirect 0.9.4 的 `controlmode=on` 被静默拒绝、`static` 无时间轴、`time` + daily 1s 试跑与 static/库内定时结果不一致；只记录库内确定性白盒测试与 IEEE 34 定时输出，见 §3.10 与 `docs/evidence/2026-12-31-m2-timing/`。
+- **四后端测试：本机已执行。** wasm / wasm-gc / native / js 各 **277/277**（2026-12-31 复测；0.6.13 新增 4 条定时控制白盒测试 `dist/regcontrol_timing_test.mbt`；`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试 `dist/fourwire_test.mbt`，0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`，0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数/恒阻抗低压/源阻抗根母线测试，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试 `dist/txshift_test.mbt` / `dist/ieee123_full_test.mbt` / `dist/regcontrol_test.mbt`，0.6.10 新增 4 条 IEEE 34 Mod 2 测试 `dist/ieee34_test.mbt`）。
   js 后端需要 node 在 PATH 上，本机 node 装在 `C:/Users/yhb/scoop/apps/nodejs/current`
   而不在默认 PATH，直接跑 `moon test --target js` 会失败于
   `Failed to spawn command: "node.exe"`——那是环境缺失，不是测试不过；把该目录加入
-  PATH 后 273/273 通过。
+  PATH 后 277/277 通过。
 
 **最近一次全量重跑（2026-12-19，本机 Windows，Python 3.13.16 + opendssdirect 0.9.4 / pandapower venv 3.5.6）：既有 13 个 `check_*.py` 加 IEEE 123 五个脚本（基线 + 三组子集 + 全模型 XFM1/RegControl）与 IEEE 34 一个脚本，共 19 个逐条 exit code 如下（全部 exit 0；IEEE 123 三个子集脚本另跑 cmatrix ON/OFF 对照）：**
 
