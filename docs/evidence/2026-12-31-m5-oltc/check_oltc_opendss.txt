@@ -1,0 +1,15 @@
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+MoonBit demo: examples/oltc_opendss_demo (run_oltc, constant-power load)
+
+         raise: OpenDSS tap=+2 v=['1.026336814', '1.026336814', '1.026336814'] | MoonBit tap=+2 v=1.027385697 reached=True moves=2 solves=3 stopped=InBand max_moves=12 | |dtap|=0 |dV|=1.049e-03 pu
+raise_one_move: OpenDSS tap=+1 v=['1.006599572', '1.006599572', '1.006599572'] | MoonBit tap=+1 v=1.007129609 reached=True moves=1 solves=2 stopped=InBand max_moves=1 | |dtap|=0 |dV|=5.300e-04 pu
+         lower: OpenDSS tap=-2 v=['0.996009754', '0.996009754', '0.996009754'] | MoonBit tap=-2 v=0.994970813 reached=True moves=2 solves=3 stopped=InBand max_moves=12 | |dtap|=0 |dV|=1.039e-03 pu
+    limit_high: OpenDSS tap=+6 v=['1.105285781', '1.105285781', '1.105285781'] | MoonBit tap=+6 v=1.108314294 reached=False moves=6 solves=7 stopped=AtUpperLimit max_moves=12 | |dtap|=0 |dV|=3.029e-03 pu
+     limit_low: OpenDSS tap=-6 v=['0.913008933', '0.913008933', '0.913008933'] | MoonBit tap=-6 v=0.909736579 reached=False moves=6 solves=7 stopped=AtLowerLimit max_moves=12 | |dtap|=0 |dV|=3.272e-03 pu
+
+M5 OLTC criterion: PASS - 5 scenarios, max |dtap|=0 (criterion 0), max |dV|=3.272e-03 pu (criterion 0.02 pu); deadband / limits / max-moves scenario exercised, MaxTapChange=1
+Boundary: synthetic balanced two-bus feeder, constant-power load, no LDC (R=X=0), controlmode=static; OpenDSS has no per-controller total-move budget, so max_moves is set ample (12) or exactly the needed 1 (raise_one_move); budget exhaustion is covered by dist/oltc_test.mbt white-box tests.
+
+[exit code] 0

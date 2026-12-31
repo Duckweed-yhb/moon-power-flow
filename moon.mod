@@ -1,6 +1,6 @@
 name = "Duckweed/moon-power-flow"
 
-version = "0.6.17"
+version = "0.6.18"
 
 description = "Three-phase unbalanced distribution power-flow kernel: backward/forward sweep on radial networks with 3x3 phase-coupled branch impedance, pure MoonBit in per-unit values"
 

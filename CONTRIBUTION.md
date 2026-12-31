@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 282/282（js 需先把 node 目录加入 PATH）
+moon test --target all                      # native/js/wasm/wasm-gc 各 283/283（js 需先把 node 目录加入 PATH）
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
@@ -28,6 +28,7 @@ python scripts/probe_ieee34_timing_opendss.py  # M2 OpenDSS 时序探查：终�
 python scripts/check_regcontrol_ct_rating_opendss.py # M3 CT rating 直读：IEEE 13 3×700 A / IEEE 34 6×100 A；直读重建控制电压 9/9 入带、反推区间 3/3；§3.6 对照数字不变（仍 KNOWN-DIFFERENCE）
 python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_ieee13_regcontrol_samefeeder_opendss.py # M8 第五组同馈线变体（OpenDSS RegControl vs 本库 LDC）：停位 8/5/7 两侧 0 档差、rg60 max |dV| 9.251e-6 p.u. ≤3.0e-4 PASS（§3.6.3）
+python scripts/check_oltc_opendss.py         # M5 OLTC OpenDSS 外部对照：5 场景终档 0 档差、受控母线 max |dV| 3.272e-3 p.u. ≤0.02 PASS（§3.11）
 python scripts/check_fourwire_opendss.py    # 显式四线制算例（M1 验收 ①）：max |dV| 2.864e-5、max |dI| 1.262e-4 p.u.（容差 3e-4；参考解由 OpenDSS 求解、网络数据本仓构造）
 python scripts/check_ieee123_opendss.py     # IEEE 123 官方三线模型全模型 OpenDSS 基线（单侧）：132 母线 / 126 线路 / max |I0| 56.388417 A@l115 / VUF max 1.143379%@300
 python scripts/check_ieee123_subset.py      # IEEE 123 官方节点子集 {150,150r,149,1} 两侧对照（cmatrix ON/OFF 四组；M1 验收 ②③；M1a）：ON 7.919e-7 / 7.091e-7 / 2.363e-7 p.u.、VUF 2.586e-5 pp（0.6.5 接入 CMatrix 后；容差 1e-3；不是全模型、不是四线制）
@@ -45,5 +46,5 @@ python scripts/check_ieee123_imbalance_multi.py # IEEE 123 官方节点多负荷
 
 本轮（2026-12-14）按「实现 + 测试 + 真实证据」三指头规则重新定级，三条从「已支持」调整为
 「后续里程碑」：OLTC 控制器、ZIP 静态负荷、中性点位移（后续由四线制取代）。判据分别见
-SCOPE §5 的 M5 / M6 / M7（其中 M6 ZIP 静态负荷外部对照已于 2026-12-31 0.6.14 达标关闭，移入 SCOPE §3 第 16 项；M3 RegControl CT rating 直读已于 2026-12-31 0.6.16 达标关闭，移入 SCOPE §3 第 17 项；M8 第五组对照的同馈线变体已于 2026-12-31 0.6.17 达标关闭，移入 SCOPE §3 第 18 项）。另外两项仍是**永久非目标**而非待补：分配器累计分配量（运行
+SCOPE §5 的 M5 / M6 / M7（其中 M6 ZIP 静态负荷外部对照已于 2026-12-31 0.6.14 达标关闭，移入 SCOPE §3 第 16 项；M3 RegControl CT rating 直读已于 2026-12-31 0.6.16 达标关闭，移入 SCOPE §3 第 17 项；M8 第五组对照的同馈线变体已于 2026-12-31 0.6.17 达标关闭，移入 SCOPE §3 第 18 项；M5 OLTC 外部对照已于 2026-12-31 0.6.18 达标关闭，移入 SCOPE §3 第 19 项）。另外两项仍是**永久非目标**而非待补：分配器累计分配量（运行
 时无计数接口，不建自建分配器）与与外部工具的墙钟 / 内存横向排名（口径不可比），见 SCOPE §6。

@@ -747,3 +747,91 @@ test "final network preserves power balance after root transformer changes tap" 
   )
   assert_true(@model.cx_abs(@model.cx_sub(source, expected)) < 1.0e-9)
 }
+
+///|
+/// M5 OpenDSS 对照算例（`cases/oltc/oltc_*.dss`）：与 `examples/oltc_opendss_demo`
+/// 同一张网（源 pu 可设 1.0 / 1.05，变压器 0.03+j0.05 p.u.，负荷 0.28+j0.09 p.u.，
+/// 档位 −6…+6、每档 2%）。白盒钉住五个场景的终档、入带 / 限位与动作次数；
+/// 与 OpenDSS 数值逐场景对照由 `scripts/check_oltc_opendss.py` 实测。
+fn oltc_opendss_scenario(
+  pu : Double,
+  target : Double,
+  band : Double,
+  max_moves : Int32,
+) -> @dist.OltcRun raise {
+  let zt = @model.cx(0.03, 0.05)
+  let z3 = @dist.z3_diag(zt, zt, zt)
+  let tx = match @dist.TxSpec::new(1.0, z3) {
+    Ok(t) => t
+    Err(e) => fail(e)
+  }
+  let s = @model.cx(0.28, 0.09)
+  let net = @dist.DistNet::make(
+    [
+      @dist.DistNode::make(1, @dist.Phasor::zero()),
+      @dist.DistNode::make(2, @dist.Phasor::uniform(s)),
+    ],
+    [@dist.DistEdge::make_tx(1, 2, tx)],
+    1,
+    @dist.Phasor::balanced(pu, 0.0),
+  )
+  let topo = match @dist.build_topology(net) {
+    Ok(t) => t
+    Err(e) => fail(e.describe())
+  }
+  let oltc = match @dist.Oltc::new(2, 0, -6, 6, 0.02, target, band) {
+    Ok(o) => o
+    Err(e) => fail(e)
+  }
+  match @dist.run_oltc(net, topo, oltc, 1.0e-12, 100, max_moves) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+}
+
+///|
+test "oltc matches the OpenDSS comparison scenarios" {
+  let scenario = (
+    pu : Double,
+    target : Double,
+    band : Double,
+    max_moves : Int32,
+  ) => oltc_opendss_scenario(pu, target, band, max_moves)
+  // raise：1.0 pu 源、目标 1.03±0.01 → +2 档入带，3 次求解（初解 + 2 次升档）
+  let raise_run = scenario(1.0, 1.03, 0.01, 12)
+  assert_eq(raise_run.oltc().tap(), 2)
+  assert_true(raise_run.reached_band())
+  assert_eq(raise_run.moves().length(), 3)
+  match raise_run.stopped() {
+    @dist.InBand => ()
+    s => fail("raise should stop InBand, got " + s.describe())
+  }
+  // raise_one_move：目标 1.01±0.01、max_moves=1 → 恰好一次升档到 +1 入带
+  let one_run = scenario(1.0, 1.01, 0.01, 1)
+  assert_eq(one_run.oltc().tap(), 1)
+  assert_true(one_run.reached_band())
+  assert_eq(one_run.moves().length(), 2)
+  // lower：1.05 pu 源、目标 0.99±0.01 → 过压降档到 −2 入带
+  let lower_run = scenario(1.05, 0.99, 0.01, 12)
+  assert_eq(lower_run.oltc().tap(), -2)
+  assert_true(lower_run.reached_band())
+  assert_eq(lower_run.moves().length(), 3)
+  // limit_high：目标 1.15 不可达 → 顶上限 +6（AtUpperLimit），7 次求解
+  let hi_run = scenario(1.0, 1.15, 0.01, 12)
+  assert_eq(hi_run.oltc().tap(), 6)
+  assert_true(!hi_run.reached_band())
+  assert_eq(hi_run.moves().length(), 7)
+  match hi_run.stopped() {
+    @dist.AtUpperLimit => ()
+    s => fail("limit_high should stop AtUpperLimit, got " + s.describe())
+  }
+  // limit_low：1.05 pu 源、目标 0.80 不可达 → 压下限 −6（AtLowerLimit），7 次求解
+  let lo_run = scenario(1.05, 0.80, 0.01, 12)
+  assert_eq(lo_run.oltc().tap(), -6)
+  assert_true(!lo_run.reached_band())
+  assert_eq(lo_run.moves().length(), 7)
+  match lo_run.stopped() {
+    @dist.AtLowerLimit => ()
+    s => fail("limit_low should stop AtLowerLimit, got " + s.describe())
+  }
+}

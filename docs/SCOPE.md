@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-31（`0.6.17`；关闭 M8：新增同馈线 OpenDSS 变体 `cases/ieee13/IEEE13-series-regcontrol.dss`（与 MoonBit 侧同一张网），两侧停位均 +8/+5/+7（0 档差）、受控母线 rg60 max |dV| 9.251e-06 p.u. ≤3.0e-4 达标，M8 移入 §3 第 18 项；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M3 仍关闭于 §3 第 17 项；M2 仍留 §5（0.6.15 时间轴探查 2/60 事件早 1 s，严格逐次一致未达）；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-31（`0.6.18`；关闭 M5：新增 OLTC OpenDSS 外部对照算例 `cases/oltc/oltc_*.dss` 与 `scripts/check_oltc_opendss.py`，5 个场景（升 / 降 / 单次调档 / 上限 / 下限）终档差 0 档、受控母线 max |dV| 3.272e-03 p.u. ≤0.02 p.u. 达标，M5 移入 §3 第 19 项；M8 仍关闭于 §3 第 18 项；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M3 仍关闭于 §3 第 17 项；M2 仍留 §5（0.6.15 时间轴探查 2/60 事件早 1 s，严格逐次一致未达）；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -59,6 +59,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 | 16 | ZIP 静态负荷（恒功率 / 恒电流 / 恒阻抗，节点级 `LoadZip` 与全局 `Zip`；含星形逐相与三角支路线电压缩放） | `dist/model.mbt`、`dist/zip.mbt`、`dist/delta.mbt`、`dist/sweep.mbt`、`dist/cases.mbt` | `dist/zip_test.mbt`、`dist/cases_ieee13_zip_test.mbt`、`dist/ieee123_full_test.mbt` | E1：IEEE 13 官方 ZIP 剖面（646/652 model=2 恒阻抗、692/611 model=5 恒电流，参数逐项取自 `cases/ieee13/IEEE13-official.dss` 与 opendssdirect 回读；两侧同指数同比例），32 相模长 `3.476e-05 p.u.@611.3`（≤3.0e-4 达标；相角 `7.522e-04°` 仅报告）；ZIP 相对恒功率展平剖面效果 `4.318e-03` / `4.314e-03 p.u.`；`scripts/check_ieee13_zip_opendss.py`；`docs/VERIFICATION.md` §3.1.14、证据 `docs/evidence/2026-12-31-ieee13-zip-m6/` |
 | 17 | RegControl 的 CT rating 直读与 LDC 标尺口径（OpenDSS 属性 `CTPrim` = 内部字段 `CTRating`） | `dist/ldc.mbt`（`ct_current_pu` / `compensated`） | `dist/ldc_test.mbt`（直读值 700 / 100 与剖面常数一致，281 → 282） | E1：opendssdirect 0.9.4 直读 IEEE 13 3×700 A、IEEE 34 6×100 A（`RegControls.CTPrimary()` 与 `? regcontrol.<name>.ctprim` 互证；OpenDSS 源码 `PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating)`）；用直读 CTRating 精确重建控制电压 9/9 入带（按 CT 二次电流 / 原始安培反事实 0/9）；直读精确模长差落入 §3.6.1 反推区间 3/3；§3.6 第五组对照用直读值重做数字不变（+9/+6/+9 vs +8/+5/+7，max 2 档 / 1.239e-2 p.u.，仍 `KNOWN-DIFFERENCE`）；`scripts/check_regcontrol_ct_rating_opendss.py`；`docs/VERIFICATION.md` §3.6.1、§3.6.2；证据 `docs/evidence/2026-12-31-m3-ct-rating/` |
 | 18 | 第五组对照的同馈线变体（OpenDSS RegControl 与 MoonBit LDC 同网 0 档对齐） | `dist/ldc.mbt`、`dist/ldc_loop.mbt`、`dist/cases.mbt` | `dist/ldc_test.mbt`、`dist/ldc_loop_test.mbt` | E1：新增同馈线 DSS 变体 `cases/ieee13/IEEE13-series-regcontrol.dss`（与 `IEEE13-series-reg.dss` 同一张网：源 650、xfm1/634 旁路、671/692 三角负荷展平星形、646 不挂负荷、线路充电不投；挂三台台账参数 RegControl、`controlmode=static`）；`scripts/check_ieee13_regcontrol_samefeeder_opendss.py` 两侧同口径：OpenDSS 停位 8/5/7 = MoonBit 8/5/7（3 相 0 档差），受控母线 rg60 max \|dV\| `9.251e-06 p.u.` ≤ `3.0e-4 p.u.` 判据达标，MoonBit 3 相全部入带、9 次求解；旧全馈线对照（§3.6）仍 `KNOWN-DIFFERENCE`、数字与回归上界不改；`docs/VERIFICATION.md` §3.6.3；证据 `docs/evidence/2026-12-31-m8-samefeeder/` |
+| 19 | OLTC 调压控制器外部对照（整数档位、死区、限位、最大动作次数；与 OpenDSS RegControl 同口径） | `dist/oltc.mbt` | `dist/oltc_test.mbt`（OpenDSS 同参数五场景白盒，282 → 283） | E1：`cases/oltc/oltc_{raise,raise_one_move,lower,limit_high,limit_low}.dss`（原创合成两母线，源 100 kVA / 230 V LN、变压器 0.03+j0.05 p.u.、负荷 0.28+j0.09 p.u.、档位 −6…+6 每档 2%，OpenDSS `RegControl` MaxTapChange=1、controlmode=static）对 `examples/oltc_opendss_demo` / `scripts/check_oltc_opendss.py`：5 场景终档均相同（档位差 0 档），受控母线 max \|dV\| `3.272e-03 p.u.` ≤ `0.02 p.u.` 判据达标（死区、上限 +6、下限 −6、max_moves=1 场景覆盖）；`docs/VERIFICATION.md` §3.11；证据 `docs/evidence/2026-12-31-m5-oltc/` |
 
 ## 4. 三算例同解的唯一口径表
 
@@ -234,12 +235,22 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 - 验收判据：残差进入 OpenDSS 既有口径（`3.0e-4 p.u. / 0.02°`）以内，且不靠放宽容差。
 - 本轮不做：同上。
 
-**M5 OLTC 控制器的外部对照（本轮由「已支持」降级）**
-- 缺：`dist/oltc.mbt` 的档位控制器（死区、限位、最大动作次数）只有解析单测，
+**M5 OLTC 控制器的外部对照（2026-12-31，0.6.18 达标关闭并移入 §3 第 19 项）**
+- 原缺口（历史）：`dist/oltc.mbt` 的档位控制器（死区、限位、最大动作次数）只有解析单测，
   没有任何第三方对照或实测目录。
-- 卡在哪：需要一个挂了 OLTC 控制器的 OpenDSS 算例做同口径对照。
-- 验收判据：受控母线电压与最终档位与 OpenDSS 一致（档位差 0，电压 `0.02 p.u.` 以内）。
-- 本轮不做：不新增对照。
+- 已达成（2026-12-31，0.6.18）：新增原创合成两母线 OpenDSS 算例
+  `cases/oltc/oltc_{raise,raise_one_move,lower,limit_high,limit_low}.dss`（源 100 kVA /
+  230 V LN、变压器 0.03+j0.05 p.u.、负荷 0.28+j0.09 p.u.、档位 −6…+6 每档 2%，
+  `RegControl` winding=2、PTRatio=1、R=X=0 无 LDC、MaxTapChange=1、`controlmode=static`）
+  与 MoonBit `examples/oltc_opendss_demo`（`run_oltc`）同网同参数。
+  `scripts/check_oltc_opendss.py`（opendssdirect 0.9.4 实测，无桩，exit 0）：
+  5 场景终档均一致（raise +2、raise_one_move +1、lower −2、limit_high +6、
+  limit_low −6，档位差 0 档），受控母线 max `|dV| = 3.272e-03 p.u.` ≤ `0.02 p.u.`
+  （原判据，未放宽）；死区、上下限与 max_moves=1 场景均覆盖。新增白盒 1 条
+  （`dist/oltc_test.mbt`，282→283）；`docs/VERIFICATION.md` §3.11；证据
+  `docs/evidence/2026-12-31-m5-oltc/`；新脚本已加入 CI examples job。
+- 边界：合成平衡两母线、恒功率、无 LDC、稳态；OpenDSS 无等价累计调档次数上限，
+  max_moves 耗尽、ZIP / WorstPhase / 缺相拒绝属库内扩展由白盒锁定；不覆盖真秒级时序（M2）。
 
 **M6 ZIP 静态负荷的外部对照（2026-12-31，0.6.14 达标关闭并移入 §3 第 16 项）**
 - 原缺口（历史）：恒阻抗 / 恒电流分量只有解析单测；OpenDSS 侧的 IEEE 13 负荷

@@ -2,6 +2,23 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.18] - 2026-12-31
+
+### 新增（关闭 M5：OLTC 控制器外部对照）
+
+- 新增原创合成两母线 OpenDSS 算例 `cases/oltc/oltc_{raise,raise_one_move,lower,limit_high,limit_low}.dss` 与说明 `cases/oltc/README.md`：源 100 kVA 三相 / 230 V LN（0.39837168 kV LL），变压器漏阻抗 `0.03 + j0.05 p.u.`（`XHL=5.0`、`%Rs=[1.5, 1.5]`），三相平衡恒功率负荷 `0.28 + j0.09 p.u.`（28 kW + j9 kvar，`model=1`），档位 −6…+6 每档 2%（`NumTaps=12 MinTap=0.88 MaxTap=1.12`），每场景一台 `RegControl.oltc`（`winding=2`、`PTRatio=1`、`R=X=0` 无 LDC、`MaxTapChange=1`、`controlmode=static`），`VReg=target×230 V`、`Band=2×band×230 V`。
+- 新增 MoonBit 侧同网同参数示例 `examples/oltc_opendss_demo`（调用 `run_oltc`，输出五个场景的终档、受控母线电压、入带、动作次数、停止状态）与对照脚本 `scripts/check_oltc_opendss.py`（opendssdirect 0.9.4 实测，无桩，exit 0）。实测 5 场景：
+  - `raise`（源 1.0 p.u.、目标 1.03±0.01、max_moves=12）：两侧终档 +2，电压 OpenDSS 1.026336814 / 本库 1.027385697 p.u.（|dV| 1.049e-03），InBand；
+  - `raise_one_move`（目标 1.01±0.01、max_moves=1）：两侧 +1，1.006599572 / 1.007129609 p.u.（|dV| 5.300e-04），恰好一次调档入带；
+  - `lower`（源 1.05 p.u.、目标 0.99±0.01）：两侧 −2，0.996009754 / 0.994970813 p.u.（|dV| 1.039e-03），InBand；
+  - `limit_high`（目标 1.15±0.01 不可达）：两侧 +6，1.105285781 / 1.108314294 p.u.（|dV| 3.029e-03），AtUpperLimit；
+  - `limit_low`（源 1.05 p.u.、目标 0.80±0.01 不可达）：两侧 −6，0.913008933 / 0.909736579 p.u.（|dV| 3.272e-03），AtLowerLimit；
+  - 末行：`M5 OLTC criterion: PASS - 5 scenarios, max |dtap|=0 (criterion 0), max |dV|=3.272e-03 pu (criterion 0.02 pu); deadband / limits / max-moves scenario exercised, MaxTapChange=1`。按 SCOPE §5 M5 原判据（档位差 0、电压 ≤0.02 p.u.）达标，**M5 达标关闭并移入 `docs/SCOPE.md` §3 第 19 项**。
+- 新增白盒测试 1 条（`dist/oltc_test.mbt`，四后端 282 → **283**）：同网同参数五场景的终档、入带 / 限位与求解次数（raise +2 / 3 次求解、raise_one_move +1 / max_moves=1、lower −2、limit_high +6 AtUpperLimit、limit_low −6 AtLowerLimit）。
+- 证据 `docs/evidence/2026-12-31-m5-oltc/`（`README.md`、`check_oltc_opendss.txt`、`regression_rerun.txt`）；CI examples job 新增 `check_oltc_opendss.py` 步骤。
+- 文档：`docs/SCOPE.md` 新增 §3 第 19 项、M5 关闭记录与校准行；`docs/VERIFICATION.md` 新增 §3.11 并更新容差表 / §6 / 测试计数；`docs/ROADMAP.md` 新增 OLTC 外部对照行、更新 M2 行测试数、发布行与 tag 行；`cases/oltc/README.md`；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`moon.mod` 0.6.18。
+- 回归：未改求解器核心、容差、旧算例输入、旧 check 脚本判定数字或旧证据；四后端 283/283；`moon fmt --check`、`moon check --target all --deny-warn`、`scripts/check-release.ps1`、新脚本与既有对照脚本复跑通过；旧 `baseline.json` 若被改写已还原。
+
 ## [0.6.17] - 2026-12-31
 
 ### 新增（关闭 M8：第五组对照的同馈线变体）

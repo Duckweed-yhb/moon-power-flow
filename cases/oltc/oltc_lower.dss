@@ -1,0 +1,15 @@
+! M5 OLTC OpenDSS 外部对照 — 合成两母线算例（原创，非 IEEE 标准）
+! 对应 MoonBit `examples/oltc_opendss_demo` 场景 lower：
+! 源 pu=1.05，目标 0.99 p.u.、死区 ±0.01 p.u.，档位 −6…+6（每档 2%），
+! 初始 0 档；电压偏高，两侧都降档到 −2 档入带。
+Clear
+New Circuit.OLTC phases=3 bus1=sourcebus basekv=0.39837168 pu=1.05 angle=0 MVAsc3=1000000000 MVAsc1=1000000000
+New Transformer.tx phases=3 windings=2 buses=[sourcebus, bus2] conns=[wye, wye] kVs=[0.39837168, 0.39837168] kVAs=[100, 100] XHL=5.0 %Rs=[1.5, 1.5] taps=[1.0, 1.0] NumTaps=12 MinTap=0.88 MaxTap=1.12
+New Load.load1 bus1=bus2.1.2.3 phases=3 conn=wye model=1 kV=0.39837168 kW=28 kvar=9
+BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
+New RegControl.oltc transformer=tx winding=2 VReg=227.7 Band=4.6 PTRatio=1 CTPrim=1000 R=0 X=0 MaxTapChange=1
+Set VoltageBases=[0.39837168]
+CalcVoltageBases
+Set controlmode=static
+Set maxcontroliter=100
+Solve

@@ -1,0 +1,8 @@
+import {
+  "Duckweed/moon-power-flow/dist",
+  "Duckweed/moon-power-flow/model",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "wasm+wasm-gc+js+native"

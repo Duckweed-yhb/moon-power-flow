@@ -16,10 +16,10 @@
 ## 安装
 
 ```sh
-moon add Duckweed/moon-power-flow@0.6.17
+moon add Duckweed/moon-power-flow@0.6.18
 ```
 
-安装锚点为 `0.6.17`（源码树版本，2026-12-31 发布；`0.6.16` 及之前已发布包与 tag 不变）。当前版本定位：三相不平衡辐射配电网潮流内核（四后端各 282/282 测试）。`0.6.17` 关闭 M8：新增同馈线 OpenDSS 变体 `cases/ieee13/IEEE13-series-regcontrol.dss`（与 MoonBit 剖面同一张网），两侧停位均 +8/+5/+7（0 档差）、受控母线 rg60 max |dV| `9.251e-06 p.u.` ≤3.0e-4（见 `docs/VERIFICATION.md` §3.6.3）；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M2 仍未关闭（§3.10）。`0.6.16` 关闭 M3（CT rating 直读，§3.6.2）。完整逐版历史、边界声明与验证数字见 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`docs/VERIFICATION.md`](./docs/VERIFICATION.md)。
+安装锚点为 `0.6.18`（源码树版本，2026-12-31 发布；`0.6.17` 及之前已发布包与 tag 不变）。当前版本定位：三相不平衡辐射配电网潮流内核（四后端各 283/283 测试）。`0.6.18` 关闭 M5：新增 OLTC OpenDSS 外部对照（`cases/oltc/oltc_*.dss` + `examples/oltc_opendss_demo` + `scripts/check_oltc_opendss.py`），5 场景终档差 0 档、受控母线 max |dV| `3.272e-03 p.u.` ≤0.02（见 `docs/VERIFICATION.md` §3.11）；M2 仍未关闭（§3.10）。`0.6.17` 关闭 M8（同馈线变体，§3.6.3），`0.6.16` 关闭 M3（CT rating 直读，§3.6.2）。完整逐版历史、边界声明与验证数字见 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`docs/VERIFICATION.md`](./docs/VERIFICATION.md)。
 
 ## 快速开始
 
@@ -96,7 +96,7 @@ result json bytes=820
 
 ### 变压器、相移与 OLTC
 
-变压器支路支持复变比和相移。OLTC 可按 A 相、最差相或指定远端节点调压，并提供档位限制、死区与最大动作次数，避免把调压逻辑隐藏在求解器内部。**状态：后续里程碑**——控制器只有解析单测，尚无外部对照（`docs/SCOPE.md` §5 M5）。
+变压器支路支持复变比和相移。OLTC 可按 A 相、最差相或指定远端节点调压，并提供档位限制、死区与最大动作次数，避免把调压逻辑隐藏在求解器内部。**状态：已支持**——2026-12-31（0.6.18）新增 OLTC OpenDSS 外部对照（`cases/oltc/oltc_*.dss` + `examples/oltc_opendss_demo` + `scripts/check_oltc_opendss.py`）：升 / 降 / 单次调档 / 上限 / 下限 5 个场景终档差均 0 档、受控母线 max |dV| 3.272e-3 p.u. ≤0.02，见 `docs/VERIFICATION.md` §3.11 与 `docs/SCOPE.md` §3 第 19 项。
 
 ### ZIP 与缺相
 
@@ -384,7 +384,7 @@ moon test --target wasm
 pwsh scripts/check-release.ps1
 ```
 
-当前四个后端本机实测均为 `282/282`（2026-12-31 复测；0.6.17 未改测试（新增 §3.6.3 同馈线变体对照，M8 关闭）；0.6.16 新增 1 条 CT rating 直读白盒测试 `dist/ldc_test.mbt`（281 → 282）；0.6.15 未改测试；0.6.14 新增 4 条 IEEE 13 官方 ZIP 剖面白盒测试 `dist/cases_ieee13_zip_test.mbt`（277 → 281，四后端各 281/281）；0.6.13 新增 4 条定时控制测试（273 → 277）；0.6.11 / 0.6.12 未改测试；0.6.10 新增 4 条 IEEE 34 测试 `dist/ieee34_test.mbt`；此前为 `269/269`：`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数/恒阻抗低压功率/源阻抗根母线测试，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试（`dist/txshift_test.mbt`、`dist/ieee123_full_test.mbt`、`dist/regcontrol_test.mbt`）；js 后端需先把 node 目录加入 PATH，本机 node 不在默认 PATH）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归，并锁定单节点、空负荷、极端阻抗、多跳断相传播、多开关预置与变压器/OLTC 下游故障等边界工况；三角接法负荷另做支路电流-线注入换算的解析对照（平衡/不平衡、两相、零负荷、零线电压防 NaN）；跨基准变压器另做铭牌逐绕组求和、电压区基准派生量、非额定档位与非额定副边基准归算、容量基准不一致拒绝、两个 xfm1 剖面端到端求解与 JSON 往返一致性；线路对地电容另做折算闭式、半充电平分、断开相不挂电容与 13 节点剖面端到端抬升量级；provenance 另做「缺来源 / 缺电压区基准必须 Err」与导出文档字段核对；IEEE 4 / IEEE 13 剖面另做收敛、有限值与有功平衡自检；网络 JSON 读写含往返一致性与九类非法输入失败路径用例；CSV 网络输入覆盖合法馈线与变压器支路解析、CSV→JSON 往返一致及同类非法输入失败路径；网络 CSV 往返另加逐字段相等（`==`）用例，覆盖 `y_shunt`、`s_delta`、变压器支路与逐相变比；LDC 另做分相独立停位（不平衡负荷下三相停在三个不同档位）、一相限位不拖住其余相、以及真实剖面可复现停位（a=+8 / b=+5 / c=+7，9 次求解）的断言；结果 CSV 覆盖与结果 JSON 的往返容差一致及引号单元格拒绝用例。
+当前四个后端本机实测均为 `283/283`（2026-12-31 复测；0.6.18 新增 1 条 OLTC OpenDSS 对照白盒测试 `dist/oltc_test.mbt`（282 → 283）；0.6.17 未改测试（新增 §3.6.3 同馈线变体对照，M8 关闭）；0.6.16 新增 1 条 CT rating 直读白盒测试 `dist/ldc_test.mbt`（281 → 282）；0.6.15 未改测试；0.6.14 新增 4 条 IEEE 13 官方 ZIP 剖面白盒测试 `dist/cases_ieee13_zip_test.mbt`（277 → 281，四后端各 281/281）；0.6.13 新增 4 条定时控制测试（273 → 277）；0.6.11 / 0.6.12 未改测试；0.6.10 新增 4 条 IEEE 34 测试 `dist/ieee34_test.mbt`；此前为 `269/269`：`0.5.0` 发布时点为 244，其后 M1 第 1 段新增 5 条四线制测试、0.6.4 新增 1 条 `sw1` 换算回归测试 `dist/ieee123_cmatrix_test.mbt`、0.6.5 新增 5 条相间充电 C 矩阵测试 `dist/charging_matrix_test.mbt`，0.6.6 新增 2 条 `Y3` JSON 往返测试 `dist/network_io_test.mbt`，0.6.7 新增 2 条 IEEE 123 全模型计数/自洽求解测试，0.6.8 新增 3 条 ZIP 系数/恒阻抗低压功率/源阻抗根母线测试，0.6.9 新增 7 条 XFM1 Δ-Δ 相量/零序阻断与 RegControl 闭环白盒测试（`dist/txshift_test.mbt`、`dist/ieee123_full_test.mbt`、`dist/regcontrol_test.mbt`）；js 后端需先把 node 目录加入 PATH，本机 node 不在默认 PATH）。测试覆盖拓扑校验、三相扫描、互阻抗、设备模型、ZIP、缺相、逐相 N-1 故障扫描、批量时间序列、节点级负荷快照、风险汇总、时间标签定位、异常输入与数值回归，并锁定单节点、空负荷、极端阻抗、多跳断相传播、多开关预置与变压器/OLTC 下游故障等边界工况；三角接法负荷另做支路电流-线注入换算的解析对照（平衡/不平衡、两相、零负荷、零线电压防 NaN）；跨基准变压器另做铭牌逐绕组求和、电压区基准派生量、非额定档位与非额定副边基准归算、容量基准不一致拒绝、两个 xfm1 剖面端到端求解与 JSON 往返一致性；线路对地电容另做折算闭式、半充电平分、断开相不挂电容与 13 节点剖面端到端抬升量级；provenance 另做「缺来源 / 缺电压区基准必须 Err」与导出文档字段核对；IEEE 4 / IEEE 13 剖面另做收敛、有限值与有功平衡自检；网络 JSON 读写含往返一致性与九类非法输入失败路径用例；CSV 网络输入覆盖合法馈线与变压器支路解析、CSV→JSON 往返一致及同类非法输入失败路径；网络 CSV 往返另加逐字段相等（`==`）用例，覆盖 `y_shunt`、`s_delta`、变压器支路与逐相变比；LDC 另做分相独立停位（不平衡负荷下三相停在三个不同档位）、一相限位不拖住其余相、以及真实剖面可复现停位（a=+8 / b=+5 / c=+7，9 次求解）的断言；结果 CSV 覆盖与结果 JSON 的往返容差一致及引号单元格拒绝用例。
 
 `scan_single_phase_outages` 会在保持其余开关状态不变的前提下，依次断开每条支路的 a/b/c 相，并记录收敛状态、最低/最高电压、越限数量、有功损耗和迭代次数。场景先按 `ContingencyStatus` 分级：`Rejected`（配置/拓扑拒绝）、`NonConverged`（未收敛或非有限值）属于求解失败；`Nominal`、`VoltageViolation`、`DeEnergized` 属于成功工况。每条场景同时给出受影响节点数、失电相数、整节点断电数、失供有功（标幺）和严重度评分；`rank_phase_contingencies` 按严重度降序稳定排序，`phase_contingencies_to_csv` / `phase_contingencies_to_json` 可导出稳定、可复现的评审材料。当前能力是配电网单相导体故障筛查，不等同于完整支路三相退出、重构或保护配合分析。
 

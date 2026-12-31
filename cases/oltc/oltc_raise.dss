@@ -1,0 +1,20 @@
+! M5 OLTC OpenDSS 外部对照 — 合成两母线算例（原创，非 IEEE 标准）
+! 对应 MoonBit `examples/oltc_opendss_demo` 场景 raise：
+! 源 pu=1.0，目标 1.03 p.u.、死区 ±0.01 p.u.，档位 −6…+6（每档 2%），
+! 初始 0 档，最大调档次数 12。
+! p.u. 基准：100 kVA（三相）/ 230 V LN = 0.39837168 kV LL；
+! 变压器漏阻抗 0.03 + j0.05 p.u. → XHL=5.0%、%Rs=[1.5, 1.5]（总 3%）；
+! 负荷 0.28 + j0.09 p.u. = 28 kW + j9 kvar（model=1 恒功率）；
+! RegControl 无 LDC（R=0、X=0、PTRatio=1），VReg=1.03×230=236.9 V，
+! Band=2×0.01×230=4.6 V，MaxTapChange=1（每次控制动作一档）。
+Clear
+New Circuit.OLTC phases=3 bus1=sourcebus basekv=0.39837168 pu=1.0 angle=0 MVAsc3=1000000000 MVAsc1=1000000000
+New Transformer.tx phases=3 windings=2 buses=[sourcebus, bus2] conns=[wye, wye] kVs=[0.39837168, 0.39837168] kVAs=[100, 100] XHL=5.0 %Rs=[1.5, 1.5] taps=[1.0, 1.0] NumTaps=12 MinTap=0.88 MaxTap=1.12
+New Load.load1 bus1=bus2.1.2.3 phases=3 conn=wye model=1 kV=0.39837168 kW=28 kvar=9
+BatchEdit Load..* Vminpu=0.0 Vmaxpu=2.0
+New RegControl.oltc transformer=tx winding=2 VReg=236.9 Band=4.6 PTRatio=1 CTPrim=1000 R=0 X=0 MaxTapChange=1
+Set VoltageBases=[0.39837168]
+CalcVoltageBases
+Set controlmode=static
+Set maxcontroliter=100
+Solve

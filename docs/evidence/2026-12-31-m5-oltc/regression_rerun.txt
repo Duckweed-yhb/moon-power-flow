@@ -1,0 +1,98 @@
+===== moon fmt --check (exit 0) =====
+
+[stderr]
+Finished. moon: ran 160 tasks, now up to date
+
+===== moon check --target all --deny-warn (exit 0) =====
+
+[stderr]
+Finished. moon: ran 71 tasks, now up to date
+
+===== moon test --target native (exit 0) =====
+Total tests: 283, passed: 283, failed: 0.
+[stderr]
+   Creating library E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\_build\native\debug\test\dist\dist.blackbox_test.lib and object E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\_build\native\debug\test\dist\dist.blackbox_test.exp
+
+===== moon test --target wasm (exit 0) =====
+Total tests: 283, passed: 283, failed: 0.
+
+===== moon test --target wasm-gc (exit 0) =====
+Total tests: 283, passed: 283, failed: 0.
+
+===== moon test --target js (exit 0) =====
+Total tests: 283, passed: 283, failed: 0.
+
+===== powershell scripts/check-release.ps1 (exit 0) =====
+release consistency OK: Duckweed/moon-power-flow@0.6.18 [README.md, README_EN.md]
+
+===== scripts/check_oltc_opendss.py (exit 0) =====
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+MoonBit demo: examples/oltc_opendss_demo (run_oltc, constant-power load)
+
+         raise: OpenDSS tap=+2 v=['1.026336814', '1.026336814', '1.026336814'] | MoonBit tap=+2 v=1.027385697 reached=True moves=2 solves=3 stopped=InBand max_moves=12 | |dtap|=0 |dV|=1.049e-03 pu
+raise_one_move: OpenDSS tap=+1 v=['1.006599572', '1.006599572', '1.006599572'] | MoonBit tap=+1 v=1.007129609 reached=True moves=1 solves=2 stopped=InBand max_moves=1 | |dtap|=0 |dV|=5.300e-04 pu
+         lower: OpenDSS tap=-2 v=['0.996009754', '0.996009754', '0.996009754'] | MoonBit tap=-2 v=0.994970813 reached=True moves=2 solves=3 stopped=InBand max_moves=12 | |dtap|=0 |dV|=1.039e-03 pu
+    limit_high: OpenDSS tap=+6 v=['1.105285781', '1.105285781', '1.105285781'] | MoonBit tap=+6 v=1.108314294 reached=False moves=6 solves=7 stopped=AtUpperLimit max_moves=12 | |dtap|=0 |dV|=3.029e-03 pu
+     limit_low: OpenDSS tap=-6 v=['0.913008933', '0.913008933', '0.913008933'] | MoonBit tap=-6 v=0.909736579 reached=False moves=6 solves=7 stopped=AtLowerLimit max_moves=12 | |dtap|=0 |dV|=3.272e-03 pu
+
+M5 OLTC criterion: PASS - 5 scenarios, max |dtap|=0 (criterion 0), max |dV|=3.272e-03 pu (criterion 0.02 pu); deadband / limits / max-moves scenario exercised, MaxTapChange=1
+Boundary: synthetic balanced two-bus feeder, constant-power load, no LDC (R=X=0), controlmode=static; OpenDSS has no per-controller total-move budget, so max_moves is set ample (12) or exactly the needed 1 (raise_one_move); budget exhaustion is covered by dist/oltc_test.mbt white-box tests.
+
+===== scripts/check_ieee13_regcontrol_samefeeder_opendss.py (exit 0) =====
+variant: cases/ieee13/IEEE13-series-regcontrol.dss
+OpenDSS  same-feeder RegControl (controlmode=static): taps= [8, 5, 7]  rg60_pu= ['1.049900', '1.031186', '1.043655']
+MoonBit  LDC closed loop (case_ieee13_reg_profile(1.0)): taps= [8, 5, 7]  rg60_pu= ['1.049909', '1.031190', '1.043662']  in_band= in|in|in  sweeps= 9
+M8 same-feeder RegControl criterion: PASS - stop-tap diff=0 taps (criterion 0), max |dV| at rg60=9.251e-06 pu (criterion 0.0003 pu), all 3 phases in band, 9 MoonBit sweeps
+Boundary: this variant is the MoonBit series-model network (xfm1 and the 634 load bypassed, 671/692 delta loads flattened to wye, 646 unloaded, line charging off); the original full-official-feeder comparison and its KNOWN-DIFFERENCE verdict are unchanged (docs/VERIFICATION.md 3.6).
+
+===== scripts/check_ieee13_regcontrol_opendss.py (exit 0) =====
+OpenDSS  RegControl (controlmode=static): taps= [9, 6, 9]  rg60_pu= [1.056033, 1.037386, 1.05605]
+MoonBit  LDC closed loop:                 taps= [8, 5, 7]  rg60_pu= [1.049909, 1.03119, 1.043662]  in_band= in|in|in  sweeps= 9
+RegControl cross-check: KNOWN-DIFFERENCE (not a pass) - 3 phases, max |dtap|=2 (regression bound 2), max |dV| at rg60=1.239e-02 pu (bound 0.02 pu); MoonBit settled in 9 sweeps
+Note: downstream of rg60 the two models differ (xfm1 + 634 load bypassed and delta loads flattened on the MoonBit side), which is why the stop differs by 1-2 taps rather than 0. Because of that difference tap equality is not a well-posed test here, and the 2-tap bound (introduced in c0a5868) just covers the measured difference; it is a regression bound, not an acceptance threshold. Substitute criterion: a same-feeder DSS variant with a 0-tap requirement, implemented by check_ieee13_regcontrol_samefeeder_opendss.py (docs/VERIFICATION.md 3.6.3).
+
+===== scripts/check_ieee13_zip_opendss.py (exit 0) =====
+OpenDSS load readback: 646=model2(4.16kV,230.0kW,132.0kvar), 692=model5(4.16kV,170.0kW,151.0kvar), 611c=model5(2.4kV,170.0kW,80.0kvar), 652a=model2(2.4kV,128.0kW,86.0kvar)
+ZIP vs flattened constant-power delta profile: OpenDSS max |dV|=4.318e-03 pu @611.3, MoonBit max |dV|=4.314e-03 pu @611.3 (must exceed 1.0e-05 pu)
+IEEE 13 official ZIP profile: PASS (32 phases, max |dV|=3.476e-05 pu @611.3 [MoonBit |V|=0.904095161, OpenDSS |V|=0.904129920], max |dang|=7.522e-04 deg; tol 0.0003 pu / 0.02 deg info)
+
+===== scripts/check_ieee34_opendss.py (exit 0) =====
+official counts: {"buses": 56, "capacitors": 2, "line_charging_edges": 51, "lines": 51, "loads": 38, "loads_delta": 20, "loads_model1": 20, "loads_model2": 11, "loads_model5": 7, "loads_single_phase": 33, "loads_three_phase": 5, "loads_wye": 18, "network_edges": 55, "regcontrols": 6, "regulator_banks": 2, "regulators": 6, "transformer_branches": 4, "transformers": 8}
+partial: {"loads_model1_constant_power": 20, "loads_model2_zip": 11, "loads_model5_zip": 7, "loads_zip_applied": 18, "regcontrols_closed_loop": 6, "regulators_dynamic": 6, "regulators_fixed_default_tap": 0, "source_series_impedance_modeled": 1, "station_transformers_delta_wye": 1, "station_transformers_wye_wye": 1}
+[opendss reference] iterations=35 control_iterations=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[moonbit baseline] iterations=16 control_iters=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[IEEE 34 comparison] max |dV|=1.730434e-05 pu @ 890.1; max |dI|=2.950491e-03 pu @ l5.1; max |dVUF|=1.564627e-04 pp @ 888
+IEEE 34 criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-ieee34\baseline.json
+
+===== scripts/check_ieee123_full.py (exit 0) =====
+official counts: {"buses": 132, "capacitors": 4, "line_charging_edges": 126, "line_elements": 126, "linecode_lines": 118, "loads": 91, "loads_delta": 7, "loads_model1": 59, "loads_model2": 17, "loads_model5": 15, "loads_single_phase": 89, "loads_three_phase": 2, "loads_wye": 84, "network_edges": 131, "regcontrols": 7, "regulator_branches": 4, "regulators": 7, "switches": 8, "transformer_branches": 5, "transformers": 8, "xfm1": 1}
+partial: {"capacitors_loaded": 4, "line_elements_loaded": 126, "loads_loaded": 91, "loads_model1_constant_power": 59, "loads_model2_zip": 17, "loads_model5_zip": 15, "loads_zip_applied": 32, "loads_zip_voltage_sensitive_applied": 32, "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)", "regcontrol_windings": [2], "regcontrols_closed_loop": 7, "regcontrols_delay_sec": [15.0], "regcontrols_loaded": 7, "regcontrols_tap_delay_sec": [2.0], "regulator_branches": 4, "regulators_dynamic": 7, "regulators_fixed_default_tap": 0, "regulators_loaded": 7, "source_series_impedance_modeled": 1, "switches_loaded": 8, "xfm1_connection": "delta-delta", "xfm1_delta_delta_modeled": 1, "xfm1_loaded": 1, "xfm1_modeled_as_wye_equivalent": 0, "xfm1_zero_sequence_blocked": 1}
+[moonbit baseline] iterations=10 solver max |dV|=1.373e-11 pu max |I0|=58.849010 A @ l115 VUF max=1.061458 % @ 160
+[opendss reference] iterations=18 max |I0|=58.851012 A @ sw1 VUF max=1.061497 % @ 160
+[trend comparison new 0.6.9] max |dV|=5.486210e-06 pu @ 83.1; max |dI|=2.412898e-05 pu @ l115.3; max |dVUF|=1.555525e-04 pp @ 300
+[trend comparison previous 0.6.8] max |dV|=1.695597e-02 pu; max |dI|=9.739914e-03 pu; max |dVUF|=4.919258e-02 pp
+[regcontrol taps] moonbit={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6} opendss={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6}
+M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): PASS
+[defensive fixed-tap XFM1-only vs OpenDSS controlmode=off] max |dV|=2.464782e-03 pu @ 114.1; max |dI|=9.739914e-03 pu @ l115.1; max |dVUF|=4.919258e-02 pp @ 95
+defensive fixed-tap XFM1-only criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-xfm1-regcontrol\baseline.json
+
+===== git status after regression (baseline restore applied) =====
+ M .github/workflows/ci.yml
+ M CHANGELOG.md
+ M CONTRIBUTION.md
+ M DELIVERY.md
+ M README.md
+ M README_EN.md
+ M dist/oltc_test.mbt
+ M docs/ROADMAP.md
+ M docs/SCOPE.md
+ M docs/VERIFICATION.md
+ M moon.mod
+?? cases/oltc/
+?? docs/evidence/2026-12-31-m5-oltc/
+?? examples/oltc_opendss_demo/
+?? scripts/check_oltc_opendss.py
