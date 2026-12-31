@@ -1,0 +1,81 @@
+OpenDSS source excerpt: Controls_RegControl.pas
+Source mirror: dss-extensions/dss_capi master (OpenDSS SVN 3723; DSS C-API 0.14.5 as reported by opendssdirect 0.9.4)
+Retrieved 2026-12-31; line numbers as in the cached source file.
+
+---- TRegControlObj fields (lines 175-195) ----
+175:         TapLimitPerChange: Integer; // MaxTapChange
+176: 
+177:         InverseTime: LongBool; // IsInverseTime
+178:         LDCActive: Boolean; // UseLineDrop
+179:         IsReversible: LongBool; // UseReverseDrop
+180: 
+181:         TapDelay, // delay between taps // SubsequentDelay
+182:         Vlimit, // VoltageLimit
+183:         CTRating, // CT
+184:         PTRatio, // PT
+185:         Vreg, // TargetVoltage
+186:         revVreg, // RevTargetVoltage
+187:         Bandwidth, // BandVoltage
+188:         revBandwidth, // RevBandVoltage
+189:         R, // LineDropR
+190:         X, // LineDropX
+191:         revR, // RevLineDropR
+192:         revX: Double; // RevLineDropX
+193: 
+194:         constructor Create(ParClass: TDSSClass; const RegControlName: String);
+195:         destructor Destroy; OVERRIDE;
+
+---- property table: CTPrim maps to CTRating (lines 345-360) ----
+345:     PropertyType[ord(TProp.bus)] := TPropertyType.StringProperty;
+346:     PropertyOffset[ord(TProp.bus)] := ptruint(@obj.RegulatedBus);
+347: 
+348:     // double properties (default type)
+349:     PropertyOffset[ord(TProp.vreg)] := ptruint(@obj.Vreg);
+350:     PropertyFlags[ord(TProp.vreg)] := [TPropertyFlag.Units_V];
+351: 
+352:     PropertyOffset[ord(TProp.band)] := ptruint(@obj.Bandwidth);
+353:     PropertyOffset[ord(TProp.ptratio)] := ptruint(@obj.PTRatio);
+354: 
+355:     PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating);
+356:     PropertyFlags[ord(TProp.ctprim)] := [TPropertyFlag.Units_A];
+357: 
+358:     PropertyOffset[ord(TProp.R)] := ptruint(@obj.R);
+359:     PropertyOffset[ord(TProp.X)] := ptruint(@obj.X);
+360: 
+
+---- constructor default CTRating (lines 495-510) ----
+495:     FNPhases := 3;  // Directly set conds and phases
+496:     Fnconds := 3;
+497:     Nterms := 1;  // this forces allocation of terminals and conductors in base class
+498: 
+499:     Vreg := 120.0;
+500:     Bandwidth := 3.0;
+501:     PTRatio := 60.0;
+502:     RemotePTRatio := PTRatio;
+503:     CTRating := 300.0;
+504:     R := 0.0;
+505:     X := 0.0;
+506:     LDC_Z := 0.0;
+507:     TimeDelay := 15.0;
+508: 
+509:     FPTphase := 1;
+510: 
+
+---- Sample: ILDC and VLDC (lines 1035-1050) ----
+1035: 
+1036:      // Check for LDC
+1037:     if not UsingRegulatedBus and LDCActive then
+1038:     begin
+1039:         ControlledElement.GetCurrents(Cbuffer);
+1040:         // Convert current to control current by CTRating
+1041:         ILDC := (CBuffer[ControlledElement.Nconds * (ElementTerminal - 1) + ControlledPhase]) / CTRating;
+1042:         if LDC_Z = 0.0 then  // Standard R, X LDC
+1043:         begin
+1044:             if InReverseMode or InCogenMode then
+1045:                 VLDC := Cmplx(revR, revX) * ILDC
+1046:             else
+1047:                 VLDC := Cmplx(R, X) *  ILDC;
+1048:             Vcontrol := Vcontrol + VLDC;   // Direction on ILDC is INTO terminal, so this is equivalent to Vterm - (R+jX)*ILDC
+1049:         end
+1050:         else // Beckwith LDC_Z control mode
+

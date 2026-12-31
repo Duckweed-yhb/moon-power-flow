@@ -5,12 +5,17 @@ Why this script exists
 ----------------------
 OpenDSS's ``RegControl`` has a ``CTRating`` (and the regulator's own PT rating) which
 decide how the winding current is turned into the "per-unit" value that multiplies
-``R``/``X``. In the opendssdirect build used here (0.9.4) those fields are **not
-exposed**: ``dir(dss.RegControls)`` lists ``CTPrimary`` and ``PTRatio`` but no
-``CTRating``, and there is no getter for the internal scale either. Rather than
-pretend to read it, this script *derives* the scale from what is observable:
-the tap position the controller settles on, together with the winding current and
-the controlled-bus voltage at that same solution.
+``R``/``X``. The OpenDSS source maps the DSS property ``CTPrim`` onto that internal
+field (``PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating)`` in
+``Controls_RegControl.pas``), and the opendssdirect build used here (0.9.4) exposes
+``CTPrimary()`` and ``? regcontrol.<name>.ctprim``; ``dir(dss.RegControls)`` simply
+has no attribute literally named ``CTRating``. The earlier note that the internal
+scale was completely unreadable was therefore wrong: direct reading is verified by
+``scripts/check_regcontrol_ct_rating_opendss.py`` (2026-12-31, M3). This script is
+kept as an independent *reverse* cross-check: it derives the scale from the tap
+position the controller settles on, together with the winding current and the
+controlled-bus voltage at that same solution, and compares the result with the
+directly read value.
 
 Method (reproducible)
 ---------------------
@@ -64,8 +69,8 @@ def main() -> int:
     print("RegControls 暴露的属性：")
     print("  " + ", ".join(names))
     print(
-        "  CTRating / PTrating 是否可见：",
-        "CTRating" if "CTRating" in names else "CTRating 未暴露",
+        "  属性名 CTRating 是否可见：",
+        "CTRating" if "CTRating" in names else "未作为属性名暴露（内部字段 CTRating 的 DSS 属性名为 CTPrim，经 CTPrimary() 直读）",
         "/",
         "PTrating" if "PTrating" in names else "PTRatio 暴露（PT 一次:二次 变比）",
     )
@@ -123,8 +128,10 @@ def main() -> int:
     print(
         "结论：实测 k 在「个位到十位」量级，与乘了对齐角的 |z| 同阶；而「二次安培×欧姆」"
         "口径会给出 |z|/140 ≈ 0.068，相差两个数量级。据此判定 OpenDSS 把电流当「相对 "
-        "CT 一次额定的标尺值」、R/X 按伏特解释，本库 ct_current_pu 同口径。内部系数"
-        "（CTRating）在本构建不可读，只能由停位反推，不能直接引用。"
+        "CT 一次额定的标尺值」、R/X 按伏特解释，本库 ct_current_pu 同口径。内部系数 "
+        "CTRating 的直读（DSS 属性名 CTPrim / RegControls.CTPrimary()）及其与本反推"
+        "区间的一致性由 scripts/check_regcontrol_ct_rating_opendss.py 验证；本脚本保留"
+        "为反推交叉校验。"
     )
     print(f"（k 上界与 |z| 的最大差：{worst:.3f} V/单位，由对齐角解释，不代表口径不同）")
     return 0

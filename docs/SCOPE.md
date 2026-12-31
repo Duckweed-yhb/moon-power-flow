@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-31（`0.6.15`；README 安装段瘦身仅文档；M2 重新探查取得 OpenDSS 时间轴序列：终态与 60/60 抽头变化序列与库内一致，但 2/60 事件时刻早 1 s，严格「动作序列（动作时刻 + 档位）逐次一致」判据未达，M2 仍留在本文件 §5，未移入 §3；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-31（`0.6.16`；关闭 M3：OpenDSS 内部字段 `CTRating` 的 DSS 属性名为 `CTPrim`，opendssdirect 0.9.4 直读 IEEE 13 3×700 A / IEEE 34 6×100 A，直读重建控制电压 9/9 入带、与 §3.6.1 反推区间 3/3 一致，§3.6 第五组对照用直读值重做数字不变仍 `KNOWN-DIFFERENCE`，M3 移入 §3 第 17 项；M2 仍留 §5（0.6.15 时间轴探查 2/60 事件早 1 s，严格逐次一致未达）；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -57,6 +57,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 | 14 | IEEE 123 全模型（三线，132 母线；M1b：XFM1 Δ-Δ 零序阻断 + RegControl 7/7 闭环 + Model=2/5 ZIP + 源串联阻抗 + CMatrix 3×3） | `dist/ieee123_full.mbt`、`dist/regcontrol.mbt`、`dist/txshift.mbt`、`dist/zip.mbt`、`dist/sweep.mbt`、`dist/model.mbt` | `dist/ieee123_full_test.mbt`、`dist/regcontrol_test.mbt`、`dist/txshift_test.mbt`、`dist/zip_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `5.486210e-06 p.u.@83.1`（≤5e-3 达标）、max \|dI\| `2.412898e-05 p.u.@l115.3`、VUF 差 `1.555525e-04` 百分点@300；7 抽头 `6/0/2/0/10/4/6` 与 OpenDSS 逐项一致；`scripts/check_ieee123_full.py`；`docs/VERIFICATION.md` §3.1.12、证据 `docs/evidence/2026-12-19-xfm1-regcontrol/`；0.6.10 防御性固定档位口径 max \|dV\| `2.464782e-03 p.u.@114.1`（同判据 ≤5e-3 达标），两种口径并列见 §3.1.12 与 `docs/evidence/2026-12-19-defensive-xfm1-off/` |
 | 15 | IEEE 34 全模型（三线，Mod 2，56 母线；三电压等级 69/24.9/4.16 kV；SubXF Δ-Y + XFM1 Y-Y + 6 台单相调节器 / 6 RegControl 闭环；CMatrix 3×3 + ZIP 18 条 + Δ 负荷 20 条） | `dist/ieee34.mbt`、`dist/regcontrol.mbt`（`run_regcontrol_opendss_static`） | `dist/ieee34_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `1.730434e-05 p.u.@890.1`（≤5e-3 达标）、max \|dI\| `2.950491e-03 p.u.@l5.1`、max \|dVUF\| `1.564627e-04 pp@888`；6 最终抽头 `13/5/5/12/12/12` 与 OpenDSS 逐项一致；`scripts/check_ieee34_opendss.py`；`docs/VERIFICATION.md` §3.1.13、证据 `docs/evidence/2026-12-19-ieee34/` |
 | 16 | ZIP 静态负荷（恒功率 / 恒电流 / 恒阻抗，节点级 `LoadZip` 与全局 `Zip`；含星形逐相与三角支路线电压缩放） | `dist/model.mbt`、`dist/zip.mbt`、`dist/delta.mbt`、`dist/sweep.mbt`、`dist/cases.mbt` | `dist/zip_test.mbt`、`dist/cases_ieee13_zip_test.mbt`、`dist/ieee123_full_test.mbt` | E1：IEEE 13 官方 ZIP 剖面（646/652 model=2 恒阻抗、692/611 model=5 恒电流，参数逐项取自 `cases/ieee13/IEEE13-official.dss` 与 opendssdirect 回读；两侧同指数同比例），32 相模长 `3.476e-05 p.u.@611.3`（≤3.0e-4 达标；相角 `7.522e-04°` 仅报告）；ZIP 相对恒功率展平剖面效果 `4.318e-03` / `4.314e-03 p.u.`；`scripts/check_ieee13_zip_opendss.py`；`docs/VERIFICATION.md` §3.1.14、证据 `docs/evidence/2026-12-31-ieee13-zip-m6/` |
+| 17 | RegControl 的 CT rating 直读与 LDC 标尺口径（OpenDSS 属性 `CTPrim` = 内部字段 `CTRating`） | `dist/ldc.mbt`（`ct_current_pu` / `compensated`） | `dist/ldc_test.mbt`（直读值 700 / 100 与剖面常数一致，281 → 282） | E1：opendssdirect 0.9.4 直读 IEEE 13 3×700 A、IEEE 34 6×100 A（`RegControls.CTPrimary()` 与 `? regcontrol.<name>.ctprim` 互证；OpenDSS 源码 `PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating)`）；用直读 CTRating 精确重建控制电压 9/9 入带（按 CT 二次电流 / 原始安培反事实 0/9）；直读精确模长差落入 §3.6.1 反推区间 3/3；§3.6 第五组对照用直读值重做数字不变（+9/+6/+9 vs +8/+5/+7，max 2 档 / 1.239e-2 p.u.，仍 `KNOWN-DIFFERENCE`）；`scripts/check_regcontrol_ct_rating_opendss.py`；`docs/VERIFICATION.md` §3.6.1、§3.6.2；证据 `docs/evidence/2026-12-31-m3-ct-rating/` |
 
 ## 4. 三算例同解的唯一口径表
 
@@ -193,7 +194,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   按 `dt_sec = Δt` 与 `horizon_sec` 推进，把 spec 的 `delay_sec` / `tap_delay_sec`
   用 `ceil(seconds/Δt)` 落到事件拍，每事件一档，`TapDelay` 约束动作间隔；
   分接头动作次数上限 `max_tap_operations`，达上限返回 `OperationLimitReached`。
-  白盒 4 条（`dist/regcontrol_timing_test.mbt`，四后端 281/281），证据
+  白盒 4 条（`dist/regcontrol_timing_test.mbt`，四后端当前 282/282），证据
   `docs/evidence/2026-12-31-m2-timing/`、`docs/VERIFICATION.md` §3.10。
 - 2026-12-31（0.6.15）重新探查（`scripts/probe_ieee34_timing_opendss.py`，无桩，
   证据 `docs/evidence/2026-12-31-m2-timing-probe/`）：按 OpenDSS 源码确认正确时间步
@@ -210,12 +211,21 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   机械寿命模型（当前仅动作次数上限，不是机械磨损/寿命曲线）；原有控制拍接口保留。
 - 本轮不把 M2 移入 §3「已支持」。
 
-**M3 RegControl 的 CT rating 直读**
-- 缺：OpenDSS `RegControls` 不暴露 CT rating 字段（本机 opendssdirect 0.9.4 实测），
-  目前只能由停位反推 k（区间 4.28–6.85，`scripts/derive_regcontrol_ct_scale.py`）。
-- 卡在哪：上游库能力缺失，不是本库能补的。
-- 验收判据：若某版 opendssdirect 暴露该字段，用直读值重做 §3.6 对照，并与反推区间比对。
-- 本轮不做：缺上游能力。
+**M3 RegControl 的 CT rating 直读（2026-12-31，0.6.16 达标关闭并移入 §3 第 17 项）**
+- 原缺口（历史）：原先按属性名查 `dir(dss.RegControls)` 未见 `CTRating`，以为内部系数不可读，
+  只能由停位反推 k（区间 4.28–6.85，`scripts/derive_regcontrol_ct_scale.py`）。
+- 已达成（2026-12-31，0.6.16）：核对 OpenDSS 源码确认内部字段 `TRegControlObj.CTRating`
+  的 DSS 属性名就是 `CTPrim`（`PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating)`，
+  `Sample` 用 `ILDC := I_winding / CTRating`）；本机 opendssdirect 0.9.4 的
+  `RegControls.CTPrimary()` 与 `? regcontrol.<name>.ctprim` 直读 IEEE 13 3×700 A、
+  IEEE 34 6×100 A，与台账/剖面常数一致。用直读值按 OpenDSS 自身公式精确重建
+  `Vcontrol = V_wdg/PTRatio + (R+jX)(I_wdg/CTRating)`，static 停位处 9/9 落入
+  `[VReg−Band/2, VReg+Band/2]`（反事实按 CT 二次电流 0/9、原始安培 0/9）；直读精确
+  模长差 5.476/3.551/5.542 V 落入 §3.6.1 反推 drop 区间 3/3（k 6.450/5.717/6.206
+  落入 [4.50,6.85]/[2.54,5.76]/[4.28,6.52]）；用直读值重做 §3.6 第五组对照数字不变
+  （OpenDSS +9/+6/+9 vs 本库 +8/+5/+7，max 2 档 / 1.239e-2 p.u.，仍 `KNOWN-DIFFERENCE`，
+  不改旧判定）。`scripts/check_regcontrol_ct_rating_opendss.py`；白盒 1 条（281→282）；
+  证据 `docs/evidence/2026-12-31-m3-ct-rating/`、`docs/VERIFICATION.md` §3.6.2。
 
 **M4 pandapower 第二层升格为可采纳证据**
 - 缺：pandapower 侧标量序分量线路无法表达 3×3 相阻抗、无分相 shunt、无开相开关。

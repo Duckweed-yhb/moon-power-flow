@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 281/281（js 需先把 node 目录加入 PATH）
+moon test --target all                      # native/js/wasm/wasm-gc 各 282/282（js 需先把 node 目录加入 PATH）
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
@@ -25,6 +25,7 @@ python scripts/check_ieee13_angles_opendss.py # 32 相相角 7.921e-4°（容差
 python scripts/check_ieee13_delta_opendss.py # 32 相模长 3.027e-5 p.u.、相角 6.277e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_ieee13_zip_opendss.py  # 官方 ZIP 剖面（646/652 model2、692/611 model5）32 相模长 3.476e-5 p.u.（容差 3.0e-4）
 python scripts/probe_ieee34_timing_opendss.py  # M2 OpenDSS 时序探查：终态与 60/60 抽头序列一致，2/60 事件时刻早 1 s，M2 仍在 SCOPE §5（§3.10）
+python scripts/check_regcontrol_ct_rating_opendss.py # M3 CT rating 直读：IEEE 13 3×700 A / IEEE 34 6×100 A；直读重建控制电压 9/9 入带、反推区间 3/3；§3.6 对照数字不变（仍 KNOWN-DIFFERENCE）
 python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_fourwire_opendss.py    # 显式四线制算例（M1 验收 ①）：max |dV| 2.864e-5、max |dI| 1.262e-4 p.u.（容差 3e-4；参考解由 OpenDSS 求解、网络数据本仓构造）
 python scripts/check_ieee123_opendss.py     # IEEE 123 官方三线模型全模型 OpenDSS 基线（单侧）：132 母线 / 126 线路 / max |I0| 56.388417 A@l115 / VUF max 1.143379%@300
@@ -43,5 +44,5 @@ python scripts/check_ieee123_imbalance_multi.py # IEEE 123 官方节点多负荷
 
 本轮（2026-12-14）按「实现 + 测试 + 真实证据」三指头规则重新定级，三条从「已支持」调整为
 「后续里程碑」：OLTC 控制器、ZIP 静态负荷、中性点位移（后续由四线制取代）。判据分别见
-SCOPE §5 的 M5 / M6 / M7（其中 M6 ZIP 静态负荷外部对照已于 2026-12-31 0.6.14 达标关闭，移入 SCOPE §3 第 16 项）。另外两项仍是**永久非目标**而非待补：分配器累计分配量（运行
+SCOPE §5 的 M5 / M6 / M7（其中 M6 ZIP 静态负荷外部对照已于 2026-12-31 0.6.14 达标关闭，移入 SCOPE §3 第 16 项；M3 RegControl CT rating 直读已于 2026-12-31 0.6.16 达标关闭，移入 SCOPE §3 第 17 项）。另外两项仍是**永久非目标**而非待补：分配器累计分配量（运行
 时无计数接口，不建自建分配器）与与外部工具的墙钟 / 内存横向排名（口径不可比），见 SCOPE §6。

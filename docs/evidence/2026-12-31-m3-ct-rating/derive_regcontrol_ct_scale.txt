@@ -1,0 +1,18 @@
+RegControls 暴露的属性：
+  AllNames, CTPrimary, Count, Delay, First, ForwardBand, ForwardR, ForwardVreg, ForwardX, Idx, IsInverseTime, IsReversible, MaxTapChange, MonitoredBus, Name, Next, PTRatio, Reset, ReverseBand, ReverseR, ReverseVreg, ReverseX, TapDelay, TapNumber, TapWinding, Transformer, VoltageLimit, Winding
+  属性名 CTRating 是否可见： 未作为属性名暴露（内部字段 CTRating 的 DSS 属性名为 CTPrim，经 CTPrimary() 直读） / PTRatio 暴露（PT 一次:二次 变比）
+
+rg60 kVBase(LN) = 2.401777 kV, PTRatio = 20
+  reg  tap      |I| A   I_pu_ct    V_pt V        drop 区间 V  k = drop/I_pu
+------------------------------------------------------------------------------
+ reg1    9    594.256    0.8489   126.818   [  3.82,   5.82]  [  4.50,   6.85]
+ reg2    6    434.745    0.6211   124.578   [  1.58,   3.58]  [  2.54,   5.76]
+ reg3    9    625.084    0.8930   126.820   [  3.82,   5.82]  [  4.28,   6.52]
+
+|R + jX| = 9.4868 V 每单位标尺电流
+CT 变比 CTPrim/CTSec = 700/5 = 140 ⇒ 若按二次安培折算，k 应为 |z|/140 = 0.0678
+注意：上表的 drop 是**模长差**（V_pt 与 V_comp 的幅度之差），而补偿压降是复相量 z·I。两者差一个对齐角：Δ|V| ≈ |z|·I_pu·cos(z·I 与 V 的夹角)。台账工况下电流滞后约 30°、z 角 71.6°，cos ≈ 0.74，所以 |z|·I_pu·0.74 才是与上表可比的量。
+结论：实测 k 在「个位到十位」量级，与乘了对齐角的 |z| 同阶；而「二次安培×欧姆」口径会给出 |z|/140 ≈ 0.068，相差两个数量级。据此判定 OpenDSS 把电流当「相对 CT 一次额定的标尺值」、R/X 按伏特解释，本库 ct_current_pu 同口径。内部系数 CTRating 的直读（DSS 属性名 CTPrim / RegControls.CTPrimary()）及其与本反推区间的一致性由 scripts/check_regcontrol_ct_rating_opendss.py 验证；本脚本保留为反推交叉校验。
+（k 上界与 |z| 的最大差：3.725 V/单位，由对齐角解释，不代表口径不同）
+
+[exit code] 0

@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.16] - 2026-12-31
+
+### 新增（关闭 M3：RegControl CT rating 直读与 §3.6 对照重做）
+
+- 更正前提：旧记录「opendssdirect 0.9.4 不暴露 `CTRating`」只对字面属性名成立。OpenDSS 源码 `Controls_RegControl.pas` 中内部字段 `TRegControlObj.CTRating` 由 DSS 属性 `CTPrim` 映射（`PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating)`），`Sample` 用 `ILDC := I_winding / CTRating`；本机 opendssdirect 0.9.4 的 `RegControls.CTPrimary()` 与 `? regcontrol.<name>.ctprim` 读的就是这个字段。因此 CT rating 可直接读，不必只靠停位反推；旧反推脚本保留作独立交叉校验。
+- 新增 `scripts/check_regcontrol_ct_rating_opendss.py`（本机实测，无桩，exit 0）：直读 IEEE 13 reg1/2/3 各 700 A、IEEE 34 creg1a/1b/1c/2a/2b/2c 各 100 A（`CTPrimary()` 与 `? ctprim` 互证，与台账/剖面常数一致）；用直读 CTRating 按 OpenDSS 自身公式 `Vcontrol = V_wdg/PTRatio + (R+jX)(I_wdg/CTRating)` 精确重建，`controlmode=static` 停位处 9/9 落入 `[VReg−Band/2, VReg+Band/2]`（容差仅 1e-6 V 浮点舍入；反事实按 CT 二次电流 `I/(CTPrim/5)` 0/9、原始安培 0/9）；IEEE 13 直读精确模长差 5.476/3.551/5.542 V 落入 §3.6.1 反推 drop 区间 3/3（k 6.450/5.717/6.206 落入 [4.50,6.85]/[2.54,5.76]/[4.28,6.52]）；用直读值重做 §3.6 第五组对照，数字不变（OpenDSS +9/+6/+9 vs 本库 +8/+5/+7，max 2 档 / 1.239e-2 p.u.），仍判 `KNOWN-DIFFERENCE`（不改旧判定）。
+- 新增白盒测试 1 条（`dist/ldc_test.mbt`，四后端 281 → **282**）：IEEE 13 700 A / IEEE 34 100 A 直读值与剖面常数、CT 变比 140 / 20 及「电流相对 CT 一次额定的标尺值」口径一致。
+- 证据 `docs/evidence/2026-12-31-m3-ct-rating/`（`README.md`、`check_regcontrol_ct_rating_opendss.txt`、`derive_regcontrol_ct_scale.txt`、`opendss_source_excerpt.txt`、`regression_rerun.txt`）；CI examples job 新增该脚本步骤。
+- `scripts/derive_regcontrol_ct_scale.py` 只更正说明文字（数值方法、表格与输出数字不变，仍作反推交叉校验）；未改求解器核心、容差、旧算例输入或旧 check 脚本判定数字。
+- 文档：`docs/SCOPE.md` 新增 §3 第 17 项、M3 关闭记录与校准行；`docs/VERIFICATION.md` 新增 §3.6.2 并更新 §3.6 / §3.6.1 / §6 / §6.1 / 测试计数；`docs/ROADMAP.md` 更新 CT 行、M2 行测试数、发布行与 tag 行；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`moon.mod` 0.6.16。
+- 回归：四后端测试各 **282/282**；`moon fmt --check`、`moon check --target all --deny-warn`、`scripts/check-release.ps1`、新脚本与既有 `check_ieee123_full.py` / `check_ieee34_opendss.py` / `check_ieee13_zip_opendss.py` / `derive_regcontrol_ct_scale.py` 复跑通过；旧证据 `baseline.json` 的 Python 版本字段若被脚本改写已还原，未改旧证据。
+
 ## [0.6.15] - 2026-12-31
 
 ### 文档瘦身与 M2 OpenDSS 时序重新探查（M2 仍未关闭）

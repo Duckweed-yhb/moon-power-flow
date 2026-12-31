@@ -95,9 +95,13 @@ jobs:
       # 第二非 123 算例：IEEE 34 Mod 2（三线、三电压等级），两侧 controlmode=static，判据沿用 max |dV| <= 5e-3。
       - name: Compare IEEE 34 Mod 2 feeder with OpenDSS
         run: python3 scripts/check_ieee34_opendss.py
-      # 从停位反推 RegControl 的补偿标尺（CTRating 在本构建未暴露，不假装读到）
+      # 从停位反推 RegControl 的补偿标尺（保留作交叉校验）
       - name: Derive the RegControl compensation scale from the stop position
         run: python3 scripts/derive_regcontrol_ct_scale.py
+      # M3：直读 RegControls.CTPrimary()（= 内部字段 CTRating，DSS 属性名 CTPrim），
+      # 用直读值精确重建控制电压、比对 §3.6.1 反推区间并重做 §3.6 对照。
+      - name: Check RegControl CT rating direct read with OpenDSS
+        run: python3 scripts/check_regcontrol_ct_rating_opendss.py
       # IEEE 33 节点平衡算例：与 pandapower 的同一份解逐母线比对
       - name: Compare IEEE 33-bus feeder with pandapower
         run: python3 scripts/check_ieee33_pandapower.py

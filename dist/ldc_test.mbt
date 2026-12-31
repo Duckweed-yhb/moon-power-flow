@@ -305,3 +305,30 @@ test "with_reverse rejects invalid targets and bands" {
   assert_true(@dist.power_flows_reverse(v, @model.cx(-0.5, 0.0)))
   assert_true(!@dist.power_flows_reverse(v, @model.cx(0.5, 0.0)))
 }
+
+///|
+/// 直读 CT rating 值与剖面常数一致（2026-12-31 opendssdirect 0.9.4 实测：
+/// `RegControls.CTPrimary()` 读的正是 OpenDSS 内部字段 `CTRating`，其 DSS
+/// 属性名为 `CTPrim`，见 `scripts/check_regcontrol_ct_rating_opendss.py`）：
+/// IEEE 13 三台 700 A、IEEE 34 六台 100 A；标尺电流 = I_pu·I_base/CTPrim，
+/// R/X 按伏特解释。
+test "ct rating matches directly-read opendss values" {
+  let ieee13 = match @dist.LdcCompensator::ieee13_regulator(0) {
+    Ok(x) => x
+    Err(e) => fail(e)
+  }
+  assert_eq(ieee13.ct_prim(), 700.0)
+  assert_eq(ieee13.pt_ratio(), 20.0)
+  assert_eq(ieee13.ct_ratio(), 140.0)
+  let specs = @dist.ieee34_regcontrol_specs()
+  assert_eq(specs.length(), 6)
+  for spec in specs {
+    let c = spec.compensator()
+    assert_eq(c.ct_prim(), 100.0)
+    assert_eq(c.pt_ratio(), 120.0)
+    assert_eq(c.ct_ratio(), 20.0)
+    // 1.0 p.u. 电流（该电压区基准 1000 A）→ 1000/100 = 10 单位标尺值
+    let i = c.ct_current_pu(@model.cx(1.0, 0.0), 1000.0)
+    assert_true(ldc_near(@model.cx_abs(i), 10.0, 1.0e-12))
+  }
+}
