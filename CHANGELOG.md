@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.15] - 2026-12-31
+
+### 文档瘦身与 M2 OpenDSS 时序重新探查（M2 仍未关闭）
+
+- 文档瘦身（仅文档）：`README.md` / `README_EN.md` 的「安装」段原先堆叠 0.6.14 至 0.6.0 的长篇逐版说明，现只保留当前 `0.6.15` 定位与 1–2 句要点 + 指向 `CHANGELOG.md` 的链接；历史版本细节完整保留在 `CHANGELOG.md`，边界声明与验证数字未删；其余章节未动。
+- M2 重新探查：新增 `scripts/probe_ieee34_timing_opendss.py`（本机 opendssdirect 0.9.4 实测，无桩）与证据 `docs/evidence/2026-12-31-m2-timing-probe/`（`README.md`、`probe_ieee34_timing_opendss.txt`）。核对 OpenDSS 源码确认正确时间步用法：先 `set mode=daily` 再 `set stepsize=1s`、`set number=1`、`set controlmode=time`（`Set_Mode` 会把 `ControlMode` 重置为 `DefaultControlMode`，顺序必须先 mode 后 controlmode；脚本回读断言 mode=1 / controlmode=2 / stepsize=1.0 / number=1）。定位旧探查差异根因：OpenDSS 内置 `LoadShape.default.PMult` 首值 0.677，daily 模式按 `DefaultHourMult` 缩放负荷，旧探查未覆盖它，实际在约 0.677 倍负荷下运行才得到 `6/1/1/9/9/9`；现显式将 24 点全设为 1.0，使两侧同恒定负荷快照（首步总功率 -1801.7 kW）。
+- M2 对照实测：OpenDSS 时间轴（`dt=1s`、`horizon=120s`、IEEE 34、6 个 RegControl、`Delay=15/30 s`、`TapDelay=2 s`）得到 60 个事件、最终抽头 `13/5/5/12/13/12`，与库内 `run_regcontrol_timed` 的最终抽头及 60/60 个（控制器, from, to）抽头变化序列一致；但时间原点相差 1 s，且 2/60 个事件（`creg1c 4->5` OpenDSS 49 s vs 库内 50 s；`creg1b 4->5` 67 s vs 68 s）在 OpenDSS 同时间步动作后再采样下早 1 s；标准 daily 循环与 t=0 预采样两种对齐下均只有 58/60 事件时刻一致（`strict exact match: False`）。按 SCOPE M2 原文「动作序列（动作时刻 + 档位）逐次一致」严格判据未达，不放宽容差、不改库内控制语义、不写成已验证；M2 继续留 `docs/SCOPE.md` §5（未移入 §3）。
+- 文档：`docs/VERIFICATION.md` §3.10 补充已尝试路径、OpenDSS 源码确认的正确用法、LoadShape 根因、实测差值与卡点；`docs/SCOPE.md` 更新 §5 M2 剩余项与校准行（M2 仍在 §5）；`docs/ROADMAP.md` 更新 M2 行、发布行与 tag 行；`README.md` / `README_EN.md` 安装段瘦身并同步 0.6.15 锚点/定位；`DELIVERY.md`、`CONTRIBUTION.md`、`moon.mod` 0.6.15。
+- 回归：未改求解器核心、容差、既有算例输入或既有 check 脚本判定数字；四后端测试仍各 281/281（本版无新增测试）；`moon fmt --check`、`moon check --target all --deny-warn`、`scripts/check-release.ps1`、`scripts/check_ieee123_full.py`、`scripts/check_ieee34_opendss.py`、`scripts/check_ieee13_zip_opendss.py` 与 `scripts/probe_ieee34_timing_opendss.py` 复跑通过（旧证据 `baseline.json` 的 Python 版本字段差异如被重写将还原，未改旧证据）。
+
 ## [0.6.14] - 2026-12-31
 
 ### 新增（关闭 M6：IEEE 13 官方 ZIP 剖面与 OpenDSS 外部对照）

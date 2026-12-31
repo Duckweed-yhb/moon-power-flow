@@ -1,0 +1,250 @@
+$ python scripts/check_ieee123_full.py
+official counts: {"buses": 132, "capacitors": 4, "line_charging_edges": 126, "line_elements": 126, "linecode_lines": 118, "loads": 91, "loads_delta": 7, "loads_model1": 59, "loads_model2": 17, "loads_model5": 15, "loads_single_phase": 89, "loads_three_phase": 2, "loads_wye": 84, "network_edges": 131, "regcontrols": 7, "regulator_branches": 4, "regulators": 7, "switches": 8, "transformer_branches": 5, "transformers": 8, "xfm1": 1}
+partial: {"capacitors_loaded": 4, "line_elements_loaded": 126, "loads_loaded": 91, "loads_model1_constant_power": 59, "loads_model2_zip": 17, "loads_model5_zip": 15, "loads_zip_applied": 32, "loads_zip_voltage_sensitive_applied": 32, "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)", "regcontrol_windings": [2], "regcontrols_closed_loop": 7, "regcontrols_delay_sec": [15.0], "regcontrols_loaded": 7, "regcontrols_tap_delay_sec": [2.0], "regulator_branches": 4, "regulators_dynamic": 7, "regulators_fixed_default_tap": 0, "regulators_loaded": 7, "source_series_impedance_modeled": 1, "switches_loaded": 8, "xfm1_connection": "delta-delta", "xfm1_delta_delta_modeled": 1, "xfm1_loaded": 1, "xfm1_modeled_as_wye_equivalent": 0, "xfm1_zero_sequence_blocked": 1}
+[moonbit baseline] iterations=10 solver max |dV|=1.373e-11 pu max |I0|=58.849010 A @ l115 VUF max=1.061458 % @ 160
+[opendss reference] iterations=18 max |I0|=58.851012 A @ sw1 VUF max=1.061497 % @ 160
+[trend comparison new 0.6.9] max |dV|=5.486210e-06 pu @ 83.1; max |dI|=2.412898e-05 pu @ l115.3; max |dVUF|=1.555525e-04 pp @ 300
+[trend comparison previous 0.6.8] max |dV|=1.695597e-02 pu; max |dI|=9.739914e-03 pu; max |dVUF|=4.919258e-02 pp
+[regcontrol taps] moonbit={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6} opendss={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6}
+M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): PASS
+[defensive fixed-tap XFM1-only vs OpenDSS controlmode=off] max |dV|=2.464782e-03 pu @ 114.1; max |dI|=9.739914e-03 pu @ l115.1; max |dVUF|=4.919258e-02 pp @ 95
+defensive fixed-tap XFM1-only criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-xfm1-regcontrol\baseline.json
+exit=0
+
+$ python scripts/check_ieee34_opendss.py
+official counts: {"buses": 56, "capacitors": 2, "line_charging_edges": 51, "lines": 51, "loads": 38, "loads_delta": 20, "loads_model1": 20, "loads_model2": 11, "loads_model5": 7, "loads_single_phase": 33, "loads_three_phase": 5, "loads_wye": 18, "network_edges": 55, "regcontrols": 6, "regulator_banks": 2, "regulators": 6, "transformer_branches": 4, "transformers": 8}
+partial: {"loads_model1_constant_power": 20, "loads_model2_zip": 11, "loads_model5_zip": 7, "loads_zip_applied": 18, "regcontrols_closed_loop": 6, "regulators_dynamic": 6, "regulators_fixed_default_tap": 0, "source_series_impedance_modeled": 1, "station_transformers_delta_wye": 1, "station_transformers_wye_wye": 1}
+[opendss reference] iterations=35 control_iterations=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[moonbit baseline] iterations=16 control_iters=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[IEEE 34 comparison] max |dV|=1.730434e-05 pu @ 890.1; max |dI|=2.950491e-03 pu @ l5.1; max |dVUF|=1.564627e-04 pp @ 888
+IEEE 34 criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-ieee34\baseline.json
+exit=0
+
+$ python scripts/check_ieee13_zip_opendss.py
+OpenDSS load readback: 646=model2(4.16kV,230.0kW,132.0kvar), 692=model5(4.16kV,170.0kW,151.0kvar), 611c=model5(2.4kV,170.0kW,80.0kvar), 652a=model2(2.4kV,128.0kW,86.0kvar)
+ZIP vs flattened constant-power delta profile: OpenDSS max |dV|=4.318e-03 pu @611.3, MoonBit max |dV|=4.314e-03 pu @611.3 (must exceed 1.0e-05 pu)
+IEEE 13 official ZIP profile: PASS (32 phases, max |dV|=3.476e-05 pu @611.3 [MoonBit |V|=0.904095161, OpenDSS |V|=0.904129920], max |dang|=7.522e-04 deg; tol 0.0003 pu / 0.02 deg info)
+exit=0
+
+$ python scripts/probe_ieee34_timing_opendss.py
+M2 OpenDSS IEEE 34 Mod 2 time-axis probe
+python version: 3.13.5
+opendssdirect.py version: 0.9.4
+model=E:\future\yhb\03-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\cases\ieee34\ieee34Mod2.dss parameters: dt=1.0s horizon=120s tol=1e-10 max_iter=300 max_tap_operations=100
+========================================================================
+library timed run: events=60 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12} meta={'finished': 'true', 'elapsed_ticks': '69', 'elapsed_seconds': '69', 'sweeps': '28'}
+[library] event t=15.0 creg1a 0->1
+[library] event t=15.0 creg1b 0->1
+[library] event t=15.0 creg1c 0->1
+[library] event t=17.0 creg1a 1->2
+[library] event t=17.0 creg1b 1->2
+[library] event t=17.0 creg1c 1->2
+[library] event t=19.0 creg1a 2->3
+[library] event t=19.0 creg1b 2->3
+[library] event t=19.0 creg1c 2->3
+[library] event t=21.0 creg1a 3->4
+[library] event t=21.0 creg1b 3->4
+[library] event t=21.0 creg1c 3->4
+[library] event t=23.0 creg1a 4->5
+[library] event t=25.0 creg1a 5->6
+[library] event t=27.0 creg1a 6->7
+[library] event t=29.0 creg1a 7->8
+[library] event t=30.0 creg2a 0->1
+[library] event t=30.0 creg2b 0->1
+[library] event t=30.0 creg2c 0->1
+[library] event t=31.0 creg1a 8->9
+[library] event t=32.0 creg2a 1->2
+[library] event t=32.0 creg2b 1->2
+[library] event t=32.0 creg2c 1->2
+[library] event t=33.0 creg1a 9->10
+[library] event t=34.0 creg2a 2->3
+[library] event t=34.0 creg2b 2->3
+[library] event t=34.0 creg2c 2->3
+[library] event t=35.0 creg1a 10->11
+[library] event t=36.0 creg2a 3->4
+[library] event t=36.0 creg2b 3->4
+[library] event t=36.0 creg2c 3->4
+[library] event t=37.0 creg1a 11->12
+[library] event t=38.0 creg2a 4->5
+[library] event t=38.0 creg2b 4->5
+[library] event t=38.0 creg2c 4->5
+[library] event t=39.0 creg1a 12->13
+[library] event t=40.0 creg2a 5->6
+[library] event t=40.0 creg2b 5->6
+[library] event t=40.0 creg2c 5->6
+[library] event t=42.0 creg2a 6->7
+[library] event t=42.0 creg2b 6->7
+[library] event t=42.0 creg2c 6->7
+[library] event t=44.0 creg2a 7->8
+[library] event t=44.0 creg2b 7->8
+[library] event t=44.0 creg2c 7->8
+[library] event t=46.0 creg2a 8->9
+[library] event t=46.0 creg2b 8->9
+[library] event t=46.0 creg2c 8->9
+[library] event t=48.0 creg2a 9->10
+[library] event t=48.0 creg2b 9->10
+[library] event t=48.0 creg2c 9->10
+[library] event t=50.0 creg1c 4->5
+[library] event t=50.0 creg2a 10->11
+[library] event t=50.0 creg2b 10->11
+[library] event t=50.0 creg2c 10->11
+[library] event t=52.0 creg2a 11->12
+[library] event t=52.0 creg2b 11->12
+[library] event t=52.0 creg2c 11->12
+[library] event t=54.0 creg2b 12->13
+[library] event t=68.0 creg1b 4->5
+OpenDSS static reference: iterations=35 control_iterations=9 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+[standard] OpenDSS built-in LoadShape.default PMult before (npts=24): [0.677, 0.6256, 0.6087, 0.5833, 0.58028, 0.6025, 0.657, 0.7477, 0.832, 0.88, 0.94, 0.989, 0.985, 0.98, 0.9898, 0.999, 1.0, 0.958, 0.936, 0.913, 0.876, 0.876, 0.828, 0.756]
+[standard] LoadShape.default PMult after override: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+[standard] readback after time-mode setup: mode=1 (daily=1), controlmode=2 (time=2), stepsize=1.0s, number=1
+[standard] standard daily loop: first Solve advances to t=1s (SolveDaily calls IncrementTime before SolveSnap)
+[standard] initial taps={'creg1a': 0, 'creg1b': 0, 'creg1c': 0, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+[standard] OpenDSS time-axis events=60 final t=120.0s final taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12}
+[standard] event t=16.0 creg1a 0->1
+[standard] event t=16.0 creg1b 0->1
+[standard] event t=16.0 creg1c 0->1
+[standard] event t=18.0 creg1a 1->2
+[standard] event t=18.0 creg1b 1->2
+[standard] event t=18.0 creg1c 1->2
+[standard] event t=20.0 creg1a 2->3
+[standard] event t=20.0 creg1b 2->3
+[standard] event t=20.0 creg1c 2->3
+[standard] event t=22.0 creg1a 3->4
+[standard] event t=22.0 creg1b 3->4
+[standard] event t=22.0 creg1c 3->4
+[standard] event t=24.0 creg1a 4->5
+[standard] event t=26.0 creg1a 5->6
+[standard] event t=28.0 creg1a 6->7
+[standard] event t=30.0 creg1a 7->8
+[standard] event t=31.0 creg2a 0->1
+[standard] event t=31.0 creg2b 0->1
+[standard] event t=31.0 creg2c 0->1
+[standard] event t=32.0 creg1a 8->9
+[standard] event t=33.0 creg2a 1->2
+[standard] event t=33.0 creg2b 1->2
+[standard] event t=33.0 creg2c 1->2
+[standard] event t=34.0 creg1a 9->10
+[standard] event t=35.0 creg2a 2->3
+[standard] event t=35.0 creg2b 2->3
+[standard] event t=35.0 creg2c 2->3
+[standard] event t=36.0 creg1a 10->11
+[standard] event t=37.0 creg2a 3->4
+[standard] event t=37.0 creg2b 3->4
+[standard] event t=37.0 creg2c 3->4
+[standard] event t=38.0 creg1a 11->12
+[standard] event t=39.0 creg2a 4->5
+[standard] event t=39.0 creg2b 4->5
+[standard] event t=39.0 creg2c 4->5
+[standard] event t=40.0 creg1a 12->13
+[standard] event t=41.0 creg2a 5->6
+[standard] event t=41.0 creg2b 5->6
+[standard] event t=41.0 creg2c 5->6
+[standard] event t=43.0 creg2a 6->7
+[standard] event t=43.0 creg2b 6->7
+[standard] event t=43.0 creg2c 6->7
+[standard] event t=45.0 creg2a 7->8
+[standard] event t=45.0 creg2b 7->8
+[standard] event t=45.0 creg2c 7->8
+[standard] event t=47.0 creg2a 8->9
+[standard] event t=47.0 creg2b 8->9
+[standard] event t=47.0 creg2c 8->9
+[standard] event t=49.0 creg2a 9->10
+[standard] event t=49.0 creg2b 9->10
+[standard] event t=49.0 creg2c 9->10
+[standard] event t=50.0 creg1c 4->5
+[standard] event t=51.0 creg2a 10->11
+[standard] event t=51.0 creg2b 10->11
+[standard] event t=51.0 creg2c 10->11
+[standard] event t=53.0 creg2a 11->12
+[standard] event t=53.0 creg2b 11->12
+[standard] event t=53.0 creg2c 11->12
+[standard] event t=55.0 creg2b 12->13
+[standard] event t=68.0 creg1b 4->5
+[prearm-t0] OpenDSS built-in LoadShape.default PMult before (npts=24): [0.677, 0.6256, 0.6087, 0.5833, 0.58028, 0.6025, 0.657, 0.7477, 0.832, 0.88, 0.94, 0.989, 0.985, 0.98, 0.9898, 0.999, 1.0, 0.958, 0.936, 0.913, 0.876, 0.876, 0.828, 0.756]
+[prearm-t0] LoadShape.default PMult after override: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+[prearm-t0] readback after time-mode setup: mode=1 (daily=1), controlmode=2 (time=2), stepsize=1.0s, number=1
+[prearm-t0] pre-armed at t=0.0s via SolveNoControl + SampleDoControlActions
+[prearm-t0] initial taps={'creg1a': 0, 'creg1b': 0, 'creg1c': 0, 'creg2a': 0, 'creg2b': 0, 'creg2c': 0}
+[prearm-t0] OpenDSS time-axis events=60 final t=120.0s final taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12}
+[prearm-t0] event t=15.0 creg1a 0->1
+[prearm-t0] event t=15.0 creg1b 0->1
+[prearm-t0] event t=15.0 creg1c 0->1
+[prearm-t0] event t=17.0 creg1a 1->2
+[prearm-t0] event t=17.0 creg1b 1->2
+[prearm-t0] event t=17.0 creg1c 1->2
+[prearm-t0] event t=19.0 creg1a 2->3
+[prearm-t0] event t=19.0 creg1b 2->3
+[prearm-t0] event t=19.0 creg1c 2->3
+[prearm-t0] event t=21.0 creg1a 3->4
+[prearm-t0] event t=21.0 creg1b 3->4
+[prearm-t0] event t=21.0 creg1c 3->4
+[prearm-t0] event t=23.0 creg1a 4->5
+[prearm-t0] event t=25.0 creg1a 5->6
+[prearm-t0] event t=27.0 creg1a 6->7
+[prearm-t0] event t=29.0 creg1a 7->8
+[prearm-t0] event t=30.0 creg2a 0->1
+[prearm-t0] event t=30.0 creg2b 0->1
+[prearm-t0] event t=30.0 creg2c 0->1
+[prearm-t0] event t=31.0 creg1a 8->9
+[prearm-t0] event t=32.0 creg2a 1->2
+[prearm-t0] event t=32.0 creg2b 1->2
+[prearm-t0] event t=32.0 creg2c 1->2
+[prearm-t0] event t=33.0 creg1a 9->10
+[prearm-t0] event t=34.0 creg2a 2->3
+[prearm-t0] event t=34.0 creg2b 2->3
+[prearm-t0] event t=34.0 creg2c 2->3
+[prearm-t0] event t=35.0 creg1a 10->11
+[prearm-t0] event t=36.0 creg2a 3->4
+[prearm-t0] event t=36.0 creg2b 3->4
+[prearm-t0] event t=36.0 creg2c 3->4
+[prearm-t0] event t=37.0 creg1a 11->12
+[prearm-t0] event t=38.0 creg2a 4->5
+[prearm-t0] event t=38.0 creg2b 4->5
+[prearm-t0] event t=38.0 creg2c 4->5
+[prearm-t0] event t=39.0 creg1a 12->13
+[prearm-t0] event t=40.0 creg2a 5->6
+[prearm-t0] event t=40.0 creg2b 5->6
+[prearm-t0] event t=40.0 creg2c 5->6
+[prearm-t0] event t=42.0 creg2a 6->7
+[prearm-t0] event t=42.0 creg2b 6->7
+[prearm-t0] event t=42.0 creg2c 6->7
+[prearm-t0] event t=44.0 creg2a 7->8
+[prearm-t0] event t=44.0 creg2b 7->8
+[prearm-t0] event t=44.0 creg2c 7->8
+[prearm-t0] event t=46.0 creg2a 8->9
+[prearm-t0] event t=46.0 creg2b 8->9
+[prearm-t0] event t=46.0 creg2c 8->9
+[prearm-t0] event t=48.0 creg2a 9->10
+[prearm-t0] event t=48.0 creg2b 9->10
+[prearm-t0] event t=48.0 creg2c 9->10
+[prearm-t0] event t=49.0 creg1c 4->5
+[prearm-t0] event t=50.0 creg2a 10->11
+[prearm-t0] event t=50.0 creg2b 10->11
+[prearm-t0] event t=50.0 creg2c 10->11
+[prearm-t0] event t=52.0 creg2a 11->12
+[prearm-t0] event t=52.0 creg2b 11->12
+[prearm-t0] event t=52.0 creg2c 11->12
+[prearm-t0] event t=54.0 creg2b 12->13
+[prearm-t0] event t=67.0 creg1b 4->5
+========================================================================
+OpenDSS static final taps: {'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 12, 'creg2c': 12}
+========================================================================
+COMPARE standard daily time (first Solve t=1s): OpenDSS events=60, library events=60
+tap transitions identical (controller, from, to): True
+best time offset OpenDSS + (-1.0) s: 58 / 60 events match exactly; mismatches=2
+  event[51]: OpenDSS t=49.0s creg1c 4->5 vs library t=50.0s creg1c 4->5 (delta=-1.0s)
+  event[59]: OpenDSS t=67.0s creg1b 4->5 vs library t=68.0s creg1b 4->5 (delta=-1.0s)
+strict exact match (time + tap, zero offset): False
+========================================================================
+COMPARE pre-armed at t=0 daily time: OpenDSS events=60, library events=60
+tap transitions identical (controller, from, to): True
+best time offset OpenDSS + (+0.0) s: 58 / 60 events match exactly; mismatches=2
+  event[51]: OpenDSS t=49.0s creg1c 4->5 vs library t=50.0s creg1c 4->5 (delta=-1.0s)
+  event[59]: OpenDSS t=67.0s creg1b 4->5 vs library t=68.0s creg1b 4->5 (delta=-1.0s)
+strict exact match (time + tap, zero offset): False
+========================================================================
+final taps check: library={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12} standard={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12} prearm={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12} library==standard:True library==prearm:True
+verdict: M2 SCOPE acceptance (event-by-event identical action sequence time + tap) is NOT met strictly: tap transitions match, final taps match, but time origin differs by 1 s and 2 of 60 events (creg1c 4->5 at 49 vs 50 s, creg1b 4->5 at 67 vs 68 s) are 1 s earlier under OpenDSS same-timestep control resampling.  M2 stays in SCOPE §5.
+exit=0

@@ -24,6 +24,7 @@ python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容�
 python scripts/check_ieee13_angles_opendss.py # 32 相相角 7.921e-4°（容差 0.02°）
 python scripts/check_ieee13_delta_opendss.py # 32 相模长 3.027e-5 p.u.、相角 6.277e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_ieee13_zip_opendss.py  # 官方 ZIP 剖面（646/652 model2、692/611 model5）32 相模长 3.476e-5 p.u.（容差 3.0e-4）
+python scripts/probe_ieee34_timing_opendss.py  # M2 OpenDSS 时序探查：终态与 60/60 抽头序列一致，2/60 事件时刻早 1 s，M2 仍在 SCOPE §5（§3.10）
 python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_fourwire_opendss.py    # 显式四线制算例（M1 验收 ①）：max |dV| 2.864e-5、max |dI| 1.262e-4 p.u.（容差 3e-4；参考解由 OpenDSS 求解、网络数据本仓构造）
 python scripts/check_ieee123_opendss.py     # IEEE 123 官方三线模型全模型 OpenDSS 基线（单侧）：132 母线 / 126 线路 / max |I0| 56.388417 A@l115 / VUF max 1.143379%@300
