@@ -233,3 +233,63 @@ test "timed regcontrol rejects invalid timing parameters" {
   }
   assert_true(bad_ops.describe().contains("max_tap_operations"))
 }
+
+///|
+/// 同拍重采样回归：OpenDSS `SolveSnap` 在同一时间步内动作后会重解并再次采样；
+/// 因另一控制器动作而刚刚出带的控制器，其 Delay 从本拍起算。IEEE 34 Mod 2
+/// 时间轴因此得到 60 个事件，且两个边界事件 `creg1c 4->5` 在 t=49 s、
+/// `creg1b 4->5` 在 t=67 s（旧版每拍仅动作前采样一次时会晚 1 s 到 50/68 s）。
+test "timed regcontrol resamples same tick like OpenDSS SolveSnap" {
+  let net = @dist.case_ieee34()
+  let topo = match @dist.build_topology(net) {
+    Ok(t) => t
+    Err(e) => fail(e.describe())
+  }
+  let zone = match @dist.ZoneBase::new(24.9, 5000.0) {
+    Ok(z) => z
+    Err(e) => fail(e)
+  }
+  let run = match
+    @dist.run_regcontrol_timed(
+      net,
+      topo,
+      @dist.ieee34_regcontrol_specs(),
+      zone,
+      1.0e-10,
+      300,
+      1.0,
+      120.0,
+      100,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_true(run.finished())
+  assert_eq(run.events().length(), 60)
+  assert_eq(run.taps()[0], 13)
+  assert_eq(run.taps()[1], 5)
+  assert_eq(run.taps()[2], 5)
+  assert_eq(run.taps()[3], 12)
+  assert_eq(run.taps()[4], 13)
+  assert_eq(run.taps()[5], 12)
+  assert_eq(run.elapsed_ticks(), 67)
+  assert_eq(run.sweep_count(), 29)
+  let mut seen_c = false
+  let mut seen_b = false
+  for ev in run.events() {
+    if ev.controller_name() == "creg1c" &&
+      ev.from_tap() == 4 &&
+      ev.to_tap() == 5 {
+      seen_c = true
+      assert_eq(ev.time_sec(), 49.0)
+    }
+    if ev.controller_name() == "creg1b" &&
+      ev.from_tap() == 4 &&
+      ev.to_tap() == 5 {
+      seen_b = true
+      assert_eq(ev.time_sec(), 67.0)
+    }
+  }
+  assert_true(seen_c)
+  assert_true(seen_b)
+}

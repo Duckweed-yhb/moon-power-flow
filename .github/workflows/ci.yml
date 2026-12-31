@@ -79,6 +79,10 @@ jobs:
       # M5：合成两母线 OLTC 外部对照（与 dist/oltc.mbt 同网同参数；档位差 0、|dV| ≤0.02 p.u.）
       - name: Compare OLTC controller with OpenDSS RegControl
         run: python3 scripts/check_oltc_opendss.py
+      # M2：IEEE 34 Mod 2 秒级定时闭环与 OpenDSS 严格对照（预采样 t=0 时间轴 60/60 事件零偏移一致，
+      # 标准 daily 统一 +1 s 原点差下同样 60/60；脚本会调 moon run examples/ieee34_timed_demo --target native）
+      - name: Compare IEEE 34 Mod 2 timed control with OpenDSS
+        run: python3 scripts/check_ieee34_timing_opendss.py
       # 显式四线制算例（本仓自建、4 导体、根中性点经 1e-6 欧线路接地）：OpenDSS 参考解 vs
       # sweep4 逐导体对照。4x4 矩阵来自同一份 JSON，两侧不各写常量。
       - name: Compare explicit four-wire case with OpenDSS

@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-31（`0.6.18`；关闭 M5：新增 OLTC OpenDSS 外部对照算例 `cases/oltc/oltc_*.dss` 与 `scripts/check_oltc_opendss.py`，5 个场景（升 / 降 / 单次调档 / 上限 / 下限）终档差 0 档、受控母线 max |dV| 3.272e-03 p.u. ≤0.02 p.u. 达标，M5 移入 §3 第 19 项；M8 仍关闭于 §3 第 18 项；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M3 仍关闭于 §3 第 17 项；M2 仍留 §5（0.6.15 时间轴探查 2/60 事件早 1 s，严格逐次一致未达）；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-31（`0.6.19`；M2 真秒级时序根因修复与严格对照：OpenDSS `SolveSnap` 同拍重采样口径下 60/60 事件（时刻+档位，零偏移）严格一致，终态 `13/5/5/12/13/12`；但真实负荷曲线 / 分接头机械寿命模型未做，M2 仍留 §5，不移入 §3；M5 仍关闭于 §3 第 19 项；M8 仍关闭于 §3 第 18 项；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M3 仍关闭于 §3 第 17 项；M2 仍留 §5（真实负荷曲线与分接头机械寿命模型未做；0.6.15 旧探查的 2/60 早 1 s 已由 0.6.19 根因修复消除）；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -191,27 +191,28 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 - 2026-12-19（0.6.10）：IEEE 123 两种口径并列达标（口径 A 闭环 `controlmode=static` max |dV| 5.486210e-06 p.u.@83.1；口径 B 防御性 `controlmode=off` + 仅补 XFM1 Δ-Δ + 固定 tap=1 max |dV| 2.464782e-03 p.u.@114.1，均 ≤5e-3；口径 B 的 max |dI|/VUF 仍是 0.6.8 残差，结论严格限定为 max |dV| 判据）；第二非 123 算例 IEEE 34 Mod 2 已纳入 §3 第 15 项；IEEE 123 第二参照保持 OpenDSS（pandapower 不能表达 123 的逐项清单见 `docs/PANDAPOWER-123.md`），已有 IEEE 33 / IEEE 13 pandapower 对照口径不变。
 
 **M2 调压器真秒级时序与分接头机械约束**
-- 现状（2026-12-31，0.6.15）：库内离散事件定时闭环 `dist/regcontrol_timing.mbt`
+- 现状（2026-12-31，0.6.19）：库内离散事件定时闭环 `dist/regcontrol_timing.mbt`
   （`run_regcontrol_timed` / `TimedRegControlRun` / `TimedTapEvent` / `TimedControlStop`）：
-  按 `dt_sec = Δt` 与 `horizon_sec` 推进，把 spec 的 `delay_sec` / `tap_delay_sec`
-  用 `ceil(seconds/Δt)` 落到事件拍，每事件一档，`TapDelay` 约束动作间隔；
-  分接头动作次数上限 `max_tap_operations`，达上限返回 `OperationLimitReached`。
-  白盒 4 条（`dist/regcontrol_timing_test.mbt`，四后端当前 282/282），证据
-  `docs/evidence/2026-12-31-m2-timing/`、`docs/VERIFICATION.md` §3.10。
+  按 `dt_sec = Δt` 与 `horizon_sec` 推进，把 `delay_sec` / `tap_delay_sec` 用
+  `ceil(seconds/Δt)` 落到采样拍；0.6.19 修复同拍控制迭代：同一 tick 内动作后
+  重解并重新采样所有控制器（与 OpenDSS `SolveSnap` 同口径），因其他控制器动作
+  刚出带的控制器 Delay 从本拍起算。白盒 5 条（`dist/regcontrol_timing_test.mbt`，
+  四后端当前 284/284），新增 1 条锁定 IEEE 34 同拍重采样与 `creg1c 4->5` t=49 s、
+  `creg1b 4->5` t=67 s。
 - 2026-12-31（0.6.15）重新探查（`scripts/probe_ieee34_timing_opendss.py`，无桩，
-  证据 `docs/evidence/2026-12-31-m2-timing-probe/`）：按 OpenDSS 源码确认正确时间步
+  证据 `docs/evidence/2026-12-31-m2-timing-probe/`）按 OpenDSS 源码确认正确时间步
   用法（先 `set mode=daily` 再 `set stepsize=1s`、`set number=1`、`set controlmode=time`，
   因 `Set_Mode` 会重置 ControlMode）并显式把内置 `LoadShape.default.PMult` 由默认
-  0.677 改为全 1.0（旧探查未覆盖它，实际在约 0.677 倍负荷下运行才得到 6/1/1/9/9/9）。
-  同参数 OpenDSS 时间轴得到 60 事件、最终抽头 `13/5/5/12/13/12` 与库内一致，
-  60/60 抽头变化序列一致；但时间原点相差 1 s，且 2/60 个事件（`creg1c 4->5`
-  OpenDSS 49 s vs 库内 50 s；`creg1b 4->5` 67 s vs 68 s）在 OpenDSS 同时间步
-  动作后再采样下早 1 s，标准 daily 与 t=0 预采样两种对齐均只有 58/60 时刻一致。
-  按原验收「动作序列（动作时刻 + 档位）逐次一致」严格判据未达（不放宽容差）；
-  M2 保持后续里程碑，不移入 §3。
-- 仍缺：真实负荷曲线 / 事件级负荷变化、OpenDSS 严格逐次一致的时序对照、分接头
-  机械寿命模型（当前仅动作次数上限，不是机械磨损/寿命曲线）；原有控制拍接口保留。
-- 本轮不把 M2 移入 §3「已支持」。
+  0.677 改为全 1.0；旧实现 58/60 事件时刻一致（2/60 因动作后未同拍重采样早 1 s）。
+- 2026-12-31（0.6.19）严格对照：新增 `scripts/check_ieee34_timing_opendss.py`
+  （opendssdirect 0.9.4，无桩，exit 0；`examples/ieee34_timed_demo` 对 OpenDSS 预置
+  t=0 采样后的 daily 时间轴），60/60 事件（时刻 + 控制器 + 起止档位，零偏移）
+  严格一致，终态 `13/5/5/12/13/12` 一致；标准 daily 因 `SolveDaily` 首次 Solve 在
+  t=1 s，统一 +1 s 时间戳原点下同样 60/60 一致；证据
+  `docs/evidence/2026-12-31-m2-timing-strict/`、`docs/VERIFICATION.md` §3.10。
+- 仍缺：真实负荷曲线 / 事件级负荷变化、分接头机械寿命模型（当前仍只有动作次数
+  上限，不是机械磨损/寿命曲线）。M2 原「动作时刻 + 档位逐次一致」严格判据已于 0.6.19 达到，
+  但按约定（真实负荷曲线 / 机械寿命模型未做）M2 继续留 §5，不移入 §3「已支持」；原有控制拍接口保留。
 
 **M3 RegControl 的 CT rating 直读（2026-12-31，0.6.16 达标关闭并移入 §3 第 17 项）**
 - 原缺口（历史）：原先按属性名查 `dir(dss.RegControls)` 未见 `CTRating`，以为内部系数不可读，

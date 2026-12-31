@@ -1,0 +1,12 @@
+$ python scripts/check_ieee34_timing_opendss.py
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+library timed run: events=60 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12} meta={'finished': 'true', 'elapsed_ticks': '67', 'elapsed_seconds': '67', 'sweeps': '29', 'events': '60'}
+OpenDSS prearmed t=0 daily timeline: events=60 final taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12}
+OpenDSS standard daily timeline (first Solve t=1s): events=60 final taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12}
+prearmed t=0 strict exact (time + controller + from/to tap, zero offset): True (60/60 events)
+standard daily strict exact after uniform -1.0 s time-origin shift (SolveDaily first sample at t=1s): True (60/60 events)
+final taps identical: True ({'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12})
+M2 IEEE 34 timing strict criterion: PASS - 60/60 events identical (time + controller + from/to tap, zero offset, prearmed t=0 daily timeline), final taps 13/5/5/12/13/12 identical; standard daily matches with uniform +1.0 s SolveDaily timestamp origin
+exit=0

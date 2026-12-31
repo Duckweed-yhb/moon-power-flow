@@ -2,6 +2,19 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.19] - 2026-12-31
+
+### 修复（M2：真秒级时序根因修复与严格对照；M2 仍留 SCOPE §5）
+
+- 根因：OpenDSS `TSolutionObj.SolveSnap`（`Common_Solution.pas`）在同一时间步内循环控制迭代——每轮 `SolveCircuit` 后 `CheckControls` → `Sample_DoControlActions` 采样全部控制器并执行 `actionTime <= t` 的动作（`Common_ControlQueue.pas` `DoActions` → `DoPendingAction`）；动作后同一 t 重新求解并再次采样全部控制器，因另一控制器动作而刚出带的控制器其 `ComputeTimeDelay`（`Controls_RegControl.pas`；`IsInverseTime=false` 返回 `TimeDelay`）推到 `t + Delay`，从该 t 起算。旧 `run_regcontrol_timed` 每 tick 只在动作前采样一次（动作后到下一 tick 才重新评估），这类重新武装的 Delay 从 `t+1` 起算，导致 `creg1c 4->5`（49 vs 50 s）与 `creg1b 4->5`（67 vs 68 s）晚 1 s。
+- 修复：`dist/regcontrol_timing.mbt` 的 `run_regcontrol_timed` 主循环内加同 tick 控制迭代：同一采样拍内「评估全部控制器 → 执行到期动作 → 若动作则重解并 `sweep`（`sweeps += 1`）→ 再次评估」，直到一拍内无动作；`same_tick_iters > 10000` 报错。原有语义（`max_tap_operations`、`blocked_until` / TapDelay、`pending_since` / Delay、`in_band` / `stop` / `v_comp`、`finished`、`elapsed_ticks`、`elapsed_sec`）不变，未改求解器核心与容差。
+- 严格对照（`scripts/check_ieee34_timing_opendss.py`，opendssdirect 0.9.4 实测，无桩，exit 0）：IEEE 34 Mod 2、`dt=1s`、`horizon=120s`；OpenDSS 显式将 `LoadShape.default` 24 点 `PMult` 设为 1.0，按 `set mode=daily` → `set stepsize=1s` → `set number=1` → `set controlmode=time` 设置。结果：**60/60 事件（时刻 + 控制器 + from/to 档位，零偏移）严格一致**、终态抽头一致 `13/5/5/12/13/12`；`creg1c 4->5` 在 49 s、`creg1b 4->5` 在 67 s；修复前为 50 s / 68 s（`elapsed_ticks=69`、`sweeps=28`），修复后 `elapsed_ticks=67`、`sweeps=29`、`finished=true`。时间原点约定：`SolveDaily` 先 `IncrementTime` 再求解，标准 daily 循环首次采样在 t=1 s；脚本用 t=0 预采样（`SolveNoControl()` + `SampleDoControlActions()`，不推进时间）对齐库内 `tick * dt` 口径，标准 daily 循环在统一 -1 s 时间原点差下同样 60/60 一致（时间戳定义差，非事件差）。
+- 新增 `examples/ieee34_timed_demo`（打印 6 个终档、`meta` 与 60 条 `event` 行）与 `scripts/check_ieee34_timing_opendss.py`；CI examples job 新增该脚本步骤。
+- 新增白盒测试 1 条（`dist/regcontrol_timing_test.mbt`，四后端 283 → **284**）：`timed regcontrol resamples same tick like OpenDSS SolveSnap`，断言 60 事件、终档 `13/5/5/12/13/12`、`elapsed_ticks=67`、`sweep_count=29`、`creg1c 4->5` t=49 s、`creg1b 4->5` t=67 s；原有 4 条定时控制测试仍全过。
+- 文档：`docs/VERIFICATION.md` 新增 0.6.19 根因修复与严格 60/60 对照段（§3.10 前）并更新容差表 / §6 / 测试计数；`docs/SCOPE.md` 更新校准行与 §5 M2 剩余项（**原「动作时刻 + 档位逐次一致」严格判据已达到，但真实负荷曲线 / 机械寿命模型未做，M2 仍留 §5、未移入 §3**）；`docs/ROADMAP.md` 更新 M2 行与发布 / tag 行；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`moon.mod` 0.6.19；证据 `docs/evidence/2026-12-31-m2-timing-strict/`。
+- 边界：只覆盖恒定负荷快照（`LoadShape.default` 全 1.0）、单一 120 s 时间轴、Δt=1 s、IEEE 34 Mod 2；真实负荷曲线 / 事件级负荷变化与分接头机械寿命模型未做；旧 0.6.15 探查脚本 `probe_ieee34_timing_opendss.py`、旧证据目录与旧判定数字原样保留。
+- 回归：未改求解器核心、容差、旧算例输入、旧 check 脚本判定数字或旧证据；四后端 284/284；`moon fmt --check`、`moon check --target all --deny-warn`、`scripts/check-release.ps1`、新脚本与既有对照脚本复跑通过；旧 `baseline.json` 若被改写已还原。
+
 ## [0.6.18] - 2026-12-31
 
 ### 新增（关闭 M5：OLTC 控制器外部对照）

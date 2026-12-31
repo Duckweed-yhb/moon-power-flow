@@ -217,7 +217,9 @@ fn timing_ceil_ticks(seconds : Double, dt : Double) -> Int32 {
 ///   `TapDelay`（秒）。
 ///
 /// 事件发生在 `t` 后，立即按新档位重解一次潮流；事件顺序按采样拍升序，
-/// 同一拍内按控制器输入顺序排列。
+/// 同一拍内按控制器输入顺序排列。与 OpenDSS `SolveSnap` 一致：同一采样拍内
+/// 动作后会重解并**重新采样所有控制器**；因其他控制器动作而刚出带的控制器
+/// 从本拍起算 Delay（不会推迟到下一拍）。
 pub fn run_regcontrol_timed(
   net : DistNet,
   topo : Topology,
@@ -323,110 +325,135 @@ pub fn run_regcontrol_timed(
   let mut elapsed_ticks = 0
   let mut elapsed_sec = 0.0
   let mut finished = false
-  while tick <= max_ticks {
+  let mut outer_stop = false
+  while tick <= max_ticks && !outer_stop {
     elapsed_ticks = tick
     elapsed_sec = tick.to_double() * dt_sec
-    let mut all_terminal = true
-    for p in 0..<n {
-      let (status, mag) = match
-        regcontrol_evaluate(current_net, current_solved, active[p], zone) {
-        Ok(x) => x
-        Err(e) => return Err(e)
-      }
-      v_comp[p] = mag
-      let inb = status is InBand
-      in_band[p] = inb
-      if limit_hit[p] {
-        stop[p] = TimedControlStop::OperationLimitReached
-        dirs[p] = 0
-      } else {
-        let dir = if status is RaiseTap {
-          1
-        } else if status is LowerTap {
-          -1
-        } else {
-          0
+    // OpenDSS `SolveSnap` repeats control iterations at the *same* time step:
+    // after a tap action it re-solves and re-samples all controls at the same
+    // time. A controller that becomes out-of-band because of another
+    // controller's action therefore starts its Delay at this tick, not the
+    // next one. Repeat evaluation + due actions at this tick until no action
+    // changes the network, then advance the clock.
+    let mut same_tick_iters = 0
+    let mut tick_done = false
+    while !tick_done {
+      let mut all_terminal = true
+      for p in 0..<n {
+        let (status, mag) = match
+          regcontrol_evaluate(current_net, current_solved, active[p], zone) {
+          Ok(x) => x
+          Err(e) => return Err(e)
         }
-        dirs[p] = dir
-        if dir == 0 {
-          pending_dir[p] = 0
-          pending_since[p] = tick
-          if status is AtUpperLimit {
-            stop[p] = TimedControlStop::AtUpperLimit
-          } else if status is AtLowerLimit {
-            stop[p] = TimedControlStop::AtLowerLimit
-          } else {
-            stop[p] = TimedControlStop::InBand
-          }
+        v_comp[p] = mag
+        let inb = status is InBand
+        in_band[p] = inb
+        if limit_hit[p] {
+          stop[p] = TimedControlStop::OperationLimitReached
+          dirs[p] = 0
         } else {
-          if pending_dir[p] != dir {
-            pending_dir[p] = dir
-            pending_since[p] = tick
+          let dir = if status is RaiseTap {
+            1
+          } else if status is LowerTap {
+            -1
+          } else {
+            0
           }
-          if operations[p] >= max_tap_operations {
-            limit_hit[p] = true
-            stop[p] = TimedControlStop::OperationLimitReached
-            dirs[p] = 0
+          dirs[p] = dir
+          if dir == 0 {
             pending_dir[p] = 0
+            pending_since[p] = tick
+            if status is AtUpperLimit {
+              stop[p] = TimedControlStop::AtUpperLimit
+            } else if status is AtLowerLimit {
+              stop[p] = TimedControlStop::AtLowerLimit
+            } else {
+              stop[p] = TimedControlStop::InBand
+            }
           } else {
-            stop[p] = TimedControlStop::Pending
+            if pending_dir[p] != dir {
+              pending_dir[p] = dir
+              pending_since[p] = tick
+            }
+            if operations[p] >= max_tap_operations {
+              limit_hit[p] = true
+              stop[p] = TimedControlStop::OperationLimitReached
+              dirs[p] = 0
+              pending_dir[p] = 0
+            } else {
+              stop[p] = TimedControlStop::Pending
+            }
+          }
+        }
+        if !(inb ||
+          status is AtUpperLimit ||
+          status is AtLowerLimit ||
+          limit_hit[p]) {
+          all_terminal = false
+        }
+      }
+      if all_terminal {
+        finished = true
+        outer_stop = true
+        break
+      }
+      if tick == max_ticks {
+        tick_done = true
+        break
+      }
+      let mut changed = false
+      for p in 0..<n {
+        if !limit_hit[p] &&
+          dirs[p] != 0 &&
+          pending_dir[p] == dirs[p] &&
+          tick - pending_since[p] >= delay_ticks[p] &&
+          tick >= blocked_until[p] {
+          let before = active[p].tap()
+          let dir = dirs[p]
+          let comp = active[p].compensator()
+          let next_comp = if dir > 0 {
+            comp.raise_tap()
+          } else {
+            comp.lower_tap()
+          }
+          active[p] = active[p].with_compensator(next_comp)
+          let after = active[p].tap()
+          if after != before {
+            operations[p] += 1
+            events.push({
+              tick,
+              time_sec: tick.to_double() * dt_sec,
+              controller_index: p,
+              controller_name: active[p].name(),
+              from_tap: before,
+              to_tap: after,
+              direction: dir,
+            })
+            blocked_until[p] = tick + tap_delay_ticks[p]
+            changed = true
           }
         }
       }
-      if !(inb ||
-        status is AtUpperLimit ||
-        status is AtLowerLimit ||
-        limit_hit[p]) {
-        all_terminal = false
-      }
-    }
-    if all_terminal {
-      finished = true
-      break
-    }
-    if tick == max_ticks {
-      break
-    }
-    let mut changed = false
-    for p in 0..<n {
-      if !limit_hit[p] &&
-        dirs[p] != 0 &&
-        pending_dir[p] == dirs[p] &&
-        tick - pending_since[p] >= delay_ticks[p] &&
-        tick >= blocked_until[p] {
-        let before = active[p].tap()
-        let dir = dirs[p]
-        let comp = active[p].compensator()
-        let next_comp = if dir > 0 {
-          comp.raise_tap()
-        } else {
-          comp.lower_tap()
+      if changed {
+        same_tick_iters += 1
+        if same_tick_iters > 10000 {
+          return Err(
+            Control("timed control exceeded same-tick control iteration budget"),
+          )
         }
-        active[p] = active[p].with_compensator(next_comp)
-        let after = active[p].tap()
-        if after != before {
-          operations[p] += 1
-          events.push({
-            tick,
-            time_sec: tick.to_double() * dt_sec,
-            controller_index: p,
-            controller_name: active[p].name(),
-            from_tap: before,
-            to_tap: after,
-            direction: dir,
-          })
-          blocked_until[p] = tick + tap_delay_ticks[p]
-          changed = true
+        current_net = regcontrol_apply_taps(net, active)
+        current_solved = match sweep(current_net, topo, tol, max_iter) {
+          Ok(x) => x
+          Err(e) => return Err(RegControlErr::Sweep(e))
         }
+        sweeps += 1
+        // Re-sample at the same tick; loop again.
+      } else {
+        tick_done = true
       }
     }
-    if changed {
-      current_net = regcontrol_apply_taps(net, active)
-      current_solved = match sweep(current_net, topo, tol, max_iter) {
-        Ok(x) => x
-        Err(e) => return Err(RegControlErr::Sweep(e))
-      }
-      sweeps += 1
+    if outer_stop {
+      break
     }
     tick += 1
   }
