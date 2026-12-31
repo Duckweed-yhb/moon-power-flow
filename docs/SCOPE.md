@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-31（`0.6.13`；新增 M2 库内秒级定时控制 API 与白盒测试（OpenDSS 时序对照未完成，M2 仍在本文件 §5）；控制语义双入口说明见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2026-12-31（`0.6.14`；关闭 M6：新增 IEEE 13 官方 ZIP 剖面（646/652 model=2、692/611 model=5）与 OpenDSS 外部对照 32 相 max |dV| `3.476e-05 p.u.@611.3` ≤3.0e-4 达标，ZIP 静态负荷移入本文件 §3 第 16 项、§5 M6 关闭；M2 库内秒级定时控制 API 与白盒测试仍在本文件 §5（OpenDSS 时序对照未完成）；控制语义双入口说明见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -56,6 +56,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 | 13 | 三算例同输入同解对照（IEEE 33 / CIGRE MV / Kerber） | `dist/case33.mbt`、`dist/cigre_mv.mbt`、`dist/kerber.mbt` | `dist/case33_test.mbt`、`dist/cigre_mv_test.mbt`、`dist/kerber_test.mbt` | E1：逐母线最大差 `2.247e-9` / `1.406e-8` / `8.943e-10 p.u.`，口径见 §4 |
 | 14 | IEEE 123 全模型（三线，132 母线；M1b：XFM1 Δ-Δ 零序阻断 + RegControl 7/7 闭环 + Model=2/5 ZIP + 源串联阻抗 + CMatrix 3×3） | `dist/ieee123_full.mbt`、`dist/regcontrol.mbt`、`dist/txshift.mbt`、`dist/zip.mbt`、`dist/sweep.mbt`、`dist/model.mbt` | `dist/ieee123_full_test.mbt`、`dist/regcontrol_test.mbt`、`dist/txshift_test.mbt`、`dist/zip_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `5.486210e-06 p.u.@83.1`（≤5e-3 达标）、max \|dI\| `2.412898e-05 p.u.@l115.3`、VUF 差 `1.555525e-04` 百分点@300；7 抽头 `6/0/2/0/10/4/6` 与 OpenDSS 逐项一致；`scripts/check_ieee123_full.py`；`docs/VERIFICATION.md` §3.1.12、证据 `docs/evidence/2026-12-19-xfm1-regcontrol/`；0.6.10 防御性固定档位口径 max \|dV\| `2.464782e-03 p.u.@114.1`（同判据 ≤5e-3 达标），两种口径并列见 §3.1.12 与 `docs/evidence/2026-12-19-defensive-xfm1-off/` |
 | 15 | IEEE 34 全模型（三线，Mod 2，56 母线；三电压等级 69/24.9/4.16 kV；SubXF Δ-Y + XFM1 Y-Y + 6 台单相调节器 / 6 RegControl 闭环；CMatrix 3×3 + ZIP 18 条 + Δ 负荷 20 条） | `dist/ieee34.mbt`、`dist/regcontrol.mbt`（`run_regcontrol_opendss_static`） | `dist/ieee34_test.mbt` | E1：OpenDSS `controlmode=static` 同口径，max \|dV\| `1.730434e-05 p.u.@890.1`（≤5e-3 达标）、max \|dI\| `2.950491e-03 p.u.@l5.1`、max \|dVUF\| `1.564627e-04 pp@888`；6 最终抽头 `13/5/5/12/12/12` 与 OpenDSS 逐项一致；`scripts/check_ieee34_opendss.py`；`docs/VERIFICATION.md` §3.1.13、证据 `docs/evidence/2026-12-19-ieee34/` |
+| 16 | ZIP 静态负荷（恒功率 / 恒电流 / 恒阻抗，节点级 `LoadZip` 与全局 `Zip`；含星形逐相与三角支路线电压缩放） | `dist/model.mbt`、`dist/zip.mbt`、`dist/delta.mbt`、`dist/sweep.mbt`、`dist/cases.mbt` | `dist/zip_test.mbt`、`dist/cases_ieee13_zip_test.mbt`、`dist/ieee123_full_test.mbt` | E1：IEEE 13 官方 ZIP 剖面（646/652 model=2 恒阻抗、692/611 model=5 恒电流，参数逐项取自 `cases/ieee13/IEEE13-official.dss` 与 opendssdirect 回读；两侧同指数同比例），32 相模长 `3.476e-05 p.u.@611.3`（≤3.0e-4 达标；相角 `7.522e-04°` 仅报告）；ZIP 相对恒功率展平剖面效果 `4.318e-03` / `4.314e-03 p.u.`；`scripts/check_ieee13_zip_opendss.py`；`docs/VERIFICATION.md` §3.1.14、证据 `docs/evidence/2026-12-31-ieee13-zip-m6/` |
 
 ## 4. 三算例同解的唯一口径表
 
@@ -221,12 +222,19 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 - 验收判据：受控母线电压与最终档位与 OpenDSS 一致（档位差 0，电压 `0.02 p.u.` 以内）。
 - 本轮不做：不新增对照。
 
-**M6 ZIP 静态负荷的外部对照（本轮由「已支持」降级）**
-- 缺：恒阻抗 / 恒电流分量只有解析单测；OpenDSS 侧的 IEEE 13 负荷（model2/model5）
-  在既有对照里被统一展平为恒功率，ZIP 没有被外部验证过。
-- 卡在哪：要先把 IEEE 13 的 model2/model5 按官方参数接入剖面，才能两侧同口径比。
-- 验收判据：两侧同为 ZIP（同指数、同比例）时逐相电压 `3.0e-4 p.u.` 以内。
-- 本轮不做：那会改动 `cases/` 的算例输入，而本轮一个输入都不许动。
+**M6 ZIP 静态负荷的外部对照（2026-12-31，0.6.14 达标关闭并移入 §3 第 16 项）**
+- 原缺口（历史）：恒阻抗 / 恒电流分量只有解析单测；OpenDSS 侧的 IEEE 13 负荷
+  （model2/model5）在既有对照里被统一展平为恒功率，ZIP 没有被外部验证过。
+- 已达成（2026-12-31，0.6.14）：新增独立官方 ZIP 剖面 `case_ieee13_zip_profile()`
+  与 `cases/ieee13/IEEE13-series-zip.dss`，按 `cases/ieee13/IEEE13-official.dss` 与
+  opendssdirect 回读参数把 646/652（model=2 恒阻抗）与 692/611（model=5 恒电流）
+  两侧同指数同比例接入（v0 按电压基准推导：三角 √3、星形 2.4/(4.16/√3)），其余
+  负荷保持 model=1；`scripts/check_ieee13_zip_opendss.py` 比较 32 个带电相，
+  max |dV| `3.476e-05 p.u.@611.3` ≤ `3.0e-4 p.u.` 判据达标（相角 `7.522e-04°`
+  仅报告；ZIP 相对展平效果两侧 `4.318e-03` / `4.314e-03 p.u.`，非空过）；证据
+  `docs/evidence/2026-12-31-ieee13-zip-m6/`、`docs/VERIFICATION.md` §3.1.14。
+- 历史验收判据：两侧同为 ZIP（同指数、同比例）时逐相电压 `3.0e-4 p.u.` 以内。
+  既有星形 / 三角剖面与旧输入不改（仍按恒功率 model=1 展平）。
 
 **M7 中性点位移近似（本轮并入 M1）**
 - 现状：`dist/neutral.mbt` 是「中性线阻抗 + 电流」的一阶后处理近似，只有解析单测。

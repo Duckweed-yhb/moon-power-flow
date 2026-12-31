@@ -162,6 +162,38 @@ pub fn case_ieee13_delta_profile() -> DistNet {
 }
 
 ///|
+/// IEEE 13「官方 ZIP」剖面：在三角变体拓扑上，把官方台账
+/// `cases/ieee13/IEEE13-official.dss` 中明确标为 model=2 / model=5 的四个
+/// 负荷按节点级 `LoadZip` 静特性接入，其余负荷保持恒功率（model=1）。
+/// - 646（delta b-c，230/132 kVA）：官方 model=2 → (a0,a1,a2)=(0,0,1)，
+///   电压基准为线电压 4.16 kV，MoonBit p.u. 相电压基准 4.16/√3 kV → v0=√3；
+/// - 692（delta c-a，170/151 kVA）：官方 model=5 → (0,1,0)，v0=√3；
+/// - 611（wye c 相，170/80 kVA）：官方 model=5 → (0,1,0)，v0=2.4/(4.16/√3)；
+/// - 652（wye a 相，128/86 kVA）：官方 model=2 → (0,0,1)，v0=2.4/(4.16/√3)。
+///
+/// 拓扑、线路与电容与 `case_ieee13_delta_profile()` 完全一致；既有三角剖面
+/// 与星形剖面本身不改（两侧仍按恒功率展平）。
+pub fn case_ieee13_zip_profile() -> DistNet {
+  let (nodes, edges) = ieee13_downstream(true)
+  // 线电压 / 相电压基准之比：4.16 / (4.16/√3)。
+  let delta_v0 = 1.7320508075688772
+  // 单相星形额定相电压 2.4 kV /（4.16/√3 kV）。
+  let wye_v0 = 0.9992600812897368
+  let zip_nodes : Array[DistNode] = []
+  for node in nodes {
+    let updated = match node.id() {
+      8 => node.with_load_zip(LoadZip::new(0.0, 0.0, 1.0, delta_v0).unwrap()) // 646 model=2
+      9 => node.with_load_zip(LoadZip::new(0.0, 1.0, 0.0, delta_v0).unwrap()) // 692 model=5
+      12 => node.with_load_zip(LoadZip::new(0.0, 1.0, 0.0, wye_v0).unwrap()) // 611 model=5
+      13 => node.with_load_zip(LoadZip::new(0.0, 0.0, 1.0, wye_v0).unwrap()) // 652 model=2
+      _ => node
+    }
+    zip_nodes.push(updated)
+  }
+  DistNet::make(zip_nodes, edges, 1, Phasor::balanced(1.0, 0.0))
+}
+
+///|
 
 ///|
 /// IEEE 13 馈线的下游网络（不含源侧调压器）：13 个母线、13 条支路。

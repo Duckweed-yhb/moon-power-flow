@@ -2,6 +2,16 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.14] - 2026-12-31
+
+### 新增（关闭 M6：IEEE 13 官方 ZIP 剖面与 OpenDSS 外部对照）
+
+- 新增独立 IEEE 13「官方 ZIP」剖面 `case_ieee13_zip_profile()`（`dist/cases.mbt`）与 `examples/ieee13_zip_demo`：在三角变体拓扑上，按 `cases/ieee13/IEEE13-official.dss` 与 opendssdirect 回读的官方参数，把 646（delta b-c，230/132 kVA）与 652（wye a，128/86 kVA）按 model=2 恒阻抗 `LoadZip(0,0,1)`、692（delta c-a，170/151 kVA）与 611（wye c，170/80 kVA）按 model=5 恒电流 `LoadZip(0,1,0)` 接入；三角支路 v0=√3（线电压基准 4.16 kV 对 p.u. 相基准 4.16/√3 kV）、星形单相 v0=2.4/(4.16/√3)=0.999260；其余负荷保持 model=1 恒功率。既有星形 / 三角剖面、旧算例输入、旧脚本与旧判定均不改（两侧仍按恒功率 model=1 展平）。
+- 新增独立 OpenDSS 侧参考 DSS `cases/ieee13/IEEE13-series-zip.dss` 与对照脚本 `scripts/check_ieee13_zip_opendss.py`（opendssdirect 0.9.4 实测，无桩；先回读并核对 646/692/611c/652a 的 model/kV/kW/kvar，再按 SCOPE M6 判据逐相电压 ≤3.0e-4 p.u. 比较 32 个带电相，并设 ZIP vs 展平效果 ≥1e-5 p.u. 防空过）：本机 max |dV| `3.476e-05 p.u.@611.3`（MoonBit 0.904095161 / OpenDSS 0.904129920），相角 7.522e-4°（仅作信息），**PASS**；ZIP 相对展平三角剖面的效果两侧 4.318e-3 / 4.314e-3 p.u.@611.3。判据严格按 SCOPE §5 M6、未放宽容差；M6 达标关闭并移入 `docs/SCOPE.md` §3 第 16 项。
+- 新增白盒测试 4 条（`dist/cases_ieee13_zip_test.mbt`，四后端 277 → **281**）：官方 model=2/5 系数与 v0 基准（√3 / 0.999260）；model=2 二次 / model=5 一次缩放（0.9 倍额定下 0.81 / 0.9）；新剖面收敛且功率平衡（`root_injection_active = 实际取用 + 损耗`，实际取用小于铭牌恒功率总和，与展平剖面的电压差在 1e-5~1e-2 p.u.）；既有三角剖面保持恒功率、新剖面只对 8/9/12/13 四节点启用 ZIP 且节点 s/s_delta/shunt 逐项不变。
+- 证据：`docs/evidence/2026-12-31-ieee13-zip-m6/`（`README.md`、`check_ieee13_zip_opendss.txt`、`whitebox_test_output.txt`、`regression_rerun.txt`）；`docs/VERIFICATION.md` 新增 §3.1.14、§2 数据源行、§3.1 结果表、§5 容差行、§6.1 三角负荷行；`docs/SCOPE.md` §3 新增第 16 项并关闭 §5 M6；`docs/ROADMAP.md` 新增 ZIP 行、更新三角行 / 缺口盘点行 / 发布行与 tag 行；`cases/ieee13/README.md` 新增官方 ZIP 变体说明；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`moon.mod` 0.6.14；CI 新增 `check_ieee13_zip_opendss.py` 步骤。
+- 回归：既有 `scripts/check_ieee13_*.py`（星形 / 相角 / 三角 / 固定档位 / xfm1 / 电容）与 `scripts/check_ieee123_full.py`、`scripts/check_ieee34_opendss.py` 复跑数字与 0.6.13 完全一致；`moon fmt --check`、`moon check --target all --deny-warn`、四后端 `moon test` 各 281/281、`scripts/check-release.ps1` 通过；旧证据 `baseline.json` 的 Python 版本字段差异已还原，未改旧证据。
+
 ## [0.6.13] - 2026-12-31
 
 ### 新增（M2 库内秒级定时控制 API 与分接头动作次数上限；OpenDSS 时序对照未完成）

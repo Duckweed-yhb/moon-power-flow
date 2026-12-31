@@ -46,9 +46,31 @@ MoonBit 侧对应 `case_ieee13_delta_profile()`，支路功率经 `s_delta` 按�
 `6.277e-4°`（容差 3.0e-4 p.u. / 0.02°）；启用前 / 启用后逐相模长与相角对照表
 见 `docs/VERIFICATION.md` §3.1.1。
 
-变体剖面边界：调压器控制器与线路对地电容两侧仍旁路；646 model2、692 model5 的
-电压敏感负荷特性未建模，两侧统一按恒功率（model=1）展平；该对照不覆盖完整官方馈线。
-633→634 跨基准变压器由下方 xfm1 变体剖面单独覆盖。
+变体剖面边界：调压器控制器与线路对地电容两侧仍旁路；该三角变体剖面本身仍把
+646 model2、692 model5 按恒功率（model=1）展平（官方 ZIP 变体剖面见下节）；
+该对照不覆盖完整官方馈线。633→634 跨基准变压器由下方 xfm1 变体剖面单独覆盖。
+
+## 官方 ZIP 变体剖面
+
+在三角变体拓扑上新增独立剖面，不改星形 / 三角既有剖面与输入：按同目录
+`IEEE13-official.dss` 把官方 model=2 / model=5 的四条负荷按 ZIP 静特性接入：
+
+- 646（delta b-c，230/132 kVA）：model=2 恒阻抗 → 节点级 `LoadZip(0,0,1,v0=√3)`；
+- 692（delta c-a，170/151 kVA）：model=5 恒电流 → `LoadZip(0,1,0,v0=√3)`；
+- 611（wye c 相，170/80 kVA）：model=5 恒电流 → `LoadZip(0,1,0,v0=2.4/(4.16/√3))`；
+- 652（wye a 相，128/86 kVA）：model=2 恒阻抗 → `LoadZip(0,0,1,v0=2.4/(4.16/√3))`。
+
+三角支路电压基准为线电压 4.16 kV（p.u. 相电压基准 4.16/√3 kV），故 v0=√3；
+星形单相额定相电压 2.4 kV 对应 v0≈0.99926。其余负荷保持 model=1 恒功率。
+MoonBit 侧 `case_ieee13_zip_profile()`，demo `examples/ieee13_zip_demo`；
+OpenDSS 侧参考 DSS `IEEE13-series-zip.dss`；对照脚本
+`scripts/check_ieee13_zip_opendss.py` 先回读 OpenDSS 负荷 model/kV/kW/kvar 逐项核对，
+再以 SCOPE M6 判据（逐相电压 ≤3.0e-4 p.u.）比较 32 个带电相：本机最大模长误差
+`3.476e-5 p.u.@611.3`（相角 7.522e-4° 仅作信息），**PASS**；ZIP 相对展平三角剖面的
+效果两侧分别 `4.318e-3` / `4.314e-3 p.u.@611.3`（下限 1e-5 p.u. 防空过）。
+见 `docs/VERIFICATION.md` §3.1.14 与 `docs/evidence/2026-12-31-ieee13-zip-m6/`。
+边界：调压器控制器与线路对地电容仍旁路；沿用简化剖面的三线制与拓扑，
+不覆盖完整官方馈线。
 
 ## 固定档位调压器变体剖面
 

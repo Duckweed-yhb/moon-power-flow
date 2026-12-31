@@ -1,0 +1,5 @@
+$ python scripts/check_ieee13_zip_opendss.py
+OpenDSS load readback: 646=model2(4.16kV,230.0kW,132.0kvar), 692=model5(4.16kV,170.0kW,151.0kvar), 611c=model5(2.4kV,170.0kW,80.0kvar), 652a=model2(2.4kV,128.0kW,86.0kvar)
+ZIP vs flattened constant-power delta profile: OpenDSS max |dV|=4.318e-03 pu @611.3, MoonBit max |dV|=4.314e-03 pu @611.3 (must exceed 1.0e-05 pu)
+IEEE 13 official ZIP profile: PASS (32 phases, max |dV|=3.476e-05 pu @611.3 [MoonBit |V|=0.904095161, OpenDSS |V|=0.904129920], max |dang|=7.522e-04 deg; tol 0.0003 pu / 0.02 deg info)
+exit=0

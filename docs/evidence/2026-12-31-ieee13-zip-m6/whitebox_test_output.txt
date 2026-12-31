@@ -1,0 +1,3 @@
+$ moon test --target native --filter "*ieee13 zip*"
+Total tests: 4, passed: 4, failed: 0.
+exit=0
