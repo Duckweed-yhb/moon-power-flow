@@ -1,0 +1,181 @@
+///|
+/// M2 白盒测试：分接头机械寿命 / 磨损预算模型（纯计算、确定性、非法参数拒绝、
+/// 耗尽前后与边界，以及与 `max_tap_operations` 单次仿真上限的区别）。
+test "tap life rejects invalid parameters" {
+  let neg_ops = @dist.TapLifeModel::new(-1, 10.0, 1.0)
+  assert_true(
+    match neg_ops {
+      Err(e) => e.contains("life_operations")
+      Ok(_) => false
+    },
+  )
+  let neg_wear = @dist.TapLifeModel::new(10, -1.0, 1.0)
+  assert_true(
+    match neg_wear {
+      Err(e) => e.contains("wear_budget")
+      Ok(_) => false
+    },
+  )
+  let nan_wear = @dist.TapLifeModel::new(10, 0.0 / 0.0, 1.0)
+  assert_true(
+    match nan_wear {
+      Err(e) => e.contains("wear_budget")
+      Ok(_) => false
+    },
+  )
+  let zero_per = @dist.TapLifeModel::new(10, 10.0, 0.0)
+  assert_true(
+    match zero_per {
+      Err(e) => e.contains("wear_per_operation")
+      Ok(_) => false
+    },
+  )
+  let nan_per = @dist.TapLifeModel::new(10, 10.0, 0.0 / 0.0)
+  assert_true(
+    match nan_per {
+      Err(e) => e.contains("wear_per_operation")
+      Ok(_) => false
+    },
+  )
+}
+
+///|
+test "tap life enforces operation budget boundary" {
+  let model = @dist.TapLifeModel::new(2, 100.0, 1.0).unwrap()
+  let s0 = @dist.TapLifeState::initial(model)
+  assert_eq(s0.operations(), 0)
+  assert_eq(s0.remaining_operations(), 2)
+  assert_true(!s0.exhausted())
+  assert_true(rt_near(s0.remaining_life_fraction(), 1.0, 1.0e-12))
+  let s1 = match s0.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("first operation should be allowed")
+  }
+  assert_eq(s1.operations(), 1)
+  assert_eq(s1.remaining_operations(), 1)
+  assert_true(!s1.exhausted())
+  assert_true(rt_near(s1.remaining_life_fraction(), 0.5, 1.0e-12))
+  let s2 = match s1.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("second operation should be allowed")
+  }
+  assert_eq(s2.operations(), 2)
+  assert_eq(s2.remaining_operations(), 0)
+  assert_true(s2.exhausted())
+  assert_true(rt_near(s2.remaining_life_fraction(), 0.0, 1.0e-12))
+  let s3 = s2.apply_operation()
+  assert_true(
+    match s3 {
+      Err(OperationBudgetExhausted) => true
+      _ => false
+    },
+  )
+  // 拒绝后原状态不变（纯值语义）。
+  assert_eq(s2.operations(), 2)
+  assert_eq(s2.remaining_operations(), 0)
+}
+
+///|
+test "tap life enforces wear budget boundary and exhaustion" {
+  let model = @dist.TapLifeModel::new(10, 2.0, 1.0).unwrap()
+  let s0 = @dist.TapLifeState::initial(model)
+  assert_true(rt_near(s0.remaining_wear(), 2.0, 1.0e-12))
+  let s1 = match s0.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("first operation should be allowed")
+  }
+  assert_true(rt_near(s1.wear(), 1.0, 1.0e-12))
+  assert_true(rt_near(s1.remaining_wear(), 1.0, 1.0e-12))
+  assert_true(!s1.exhausted())
+  assert_true(rt_near(s1.remaining_life_fraction(), 0.5, 1.0e-12))
+  let s2 = match s1.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("exact-budget operation should be allowed")
+  }
+  assert_true(rt_near(s2.wear(), 2.0, 1.0e-12))
+  assert_true(rt_near(s2.remaining_wear(), 0.0, 1.0e-12))
+  assert_true(s2.exhausted())
+  assert_true(rt_near(s2.remaining_life_fraction(), 0.0, 1.0e-12))
+  let s3 = s2.apply_operation()
+  assert_true(
+    match s3 {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  // 磨损预算为 0：初始即耗尽，任何动作都拒绝。
+  let zero = @dist.TapLifeModel::new(10, 0.0, 1.0).unwrap()
+  let z0 = @dist.TapLifeState::initial(zero)
+  assert_true(z0.exhausted())
+  assert_true(rt_near(z0.remaining_life_fraction(), 0.0, 1.0e-12))
+  assert_true(
+    match z0.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  // 操作次数为 0：初始即耗尽，优先报操作次数预算。
+  let no_ops = @dist.TapLifeModel::new(0, 10.0, 1.0).unwrap()
+  let n0 = @dist.TapLifeState::initial(no_ops)
+  assert_true(n0.exhausted())
+  assert_true(
+    match n0.apply_operation() {
+      Err(OperationBudgetExhausted) => true
+      _ => false
+    },
+  )
+}
+
+///|
+test "tap life decrements deterministically and separates from timed max operations" {
+  let model = @dist.TapLifeModel::new(3, 100.0, 0.5).unwrap()
+  let s0 = @dist.TapLifeState::initial(model)
+  let s1 = s0.apply_operation().unwrap()
+  let s2 = s1.apply_operation().unwrap()
+  let s3 = s2.apply_operation().unwrap()
+  assert_eq(s3.operations(), 3)
+  assert_true(rt_near(s3.wear(), 1.5, 1.0e-12))
+  assert_true(s3.exhausted())
+  assert_true(rt_near(s3.remaining_life_fraction(), 0.0, 1.0e-12))
+  assert_true(
+    match s3.apply_operation() {
+      Err(OperationBudgetExhausted) => true
+      _ => false
+    },
+  )
+  // 与单次定时仿真的 `max_tap_operations=100` 独立：该次定时跑出 4 个事件，
+  // 寿命预算 3 次在回放事件时拒绝第 4 次（跨多次仿真累计、不会随仿真重置）。
+  let (net, topo, zone) = tp_simple_net()
+  let run = match
+    @dist.run_regcontrol_timed(
+      net,
+      topo,
+      [tp_spec()],
+      zone,
+      1.0e-12,
+      100,
+      1.0,
+      30.0,
+      100,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_eq(run.events().length(), 4)
+  let mut state = @dist.TapLifeState::initial(model)
+  let mut applied = 0
+  let mut rejected = false
+  for _ in run.events() {
+    match state.apply_operation() {
+      Ok(next) => {
+        state = next
+        applied += 1
+      }
+      Err(OperationBudgetExhausted) => rejected = true
+      Err(_) => ()
+    }
+  }
+  assert_eq(applied, 3)
+  assert_true(rejected)
+  assert_true(state.exhausted())
+}

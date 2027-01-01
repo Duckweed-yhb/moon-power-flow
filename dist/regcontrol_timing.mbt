@@ -220,6 +220,9 @@ fn timing_ceil_ticks(seconds : Double, dt : Double) -> Int32 {
 /// 同一拍内按控制器输入顺序排列。与 OpenDSS `SolveSnap` 一致：同一采样拍内
 /// 动作后会重解并**重新采样所有控制器**；因其他控制器动作而刚出带的控制器
 /// 从本拍起算 Delay（不会推迟到下一拍）。
+///
+/// 本入口使用恒定负荷快照（倍率 1.0），行为与 0.6.19 完全一致；需要时变
+/// 负荷时改用 `run_regcontrol_timed_with_profile`。
 pub fn run_regcontrol_timed(
   net : DistNet,
   topo : Topology,
@@ -230,6 +233,73 @@ pub fn run_regcontrol_timed(
   dt_sec : Double,
   horizon_sec : Double,
   max_tap_operations : Int32,
+) -> Result[TimedRegControlRun, RegControlErr] {
+  run_regcontrol_timed_impl(
+    net,
+    topo,
+    specs,
+    zone,
+    tol,
+    max_iter,
+    dt_sec,
+    horizon_sec,
+    max_tap_operations,
+    None,
+  )
+}
+
+///|
+/// 带显式时变负荷剖面的定时控制闭环。
+///
+/// 与 `run_regcontrol_timed` 相同的参数、同拍控制迭代 / 重采样与 Delay 起算
+/// 语义；额外在每个采样拍 `tick` 先按剖面求 `factor = profile.multiplier_at(tick · Δt)`，
+/// 用 `factor` 缩放全部母线的星形负荷 `s` 与三角支路负荷 `s_delta`（`LoadZip`
+/// 系数、并联导纳、线路、变压器、开关、根电压与源阻抗不变），重解潮流后再
+/// 评估控制器；同一拍内动作后仍以本拍负荷重解并重新采样。
+///
+/// 带剖面运行时不会因某一拍全部入带而提前结束，而是走完整个 `horizon_sec`
+/// （负荷在后续拍可能再次把控制器推出带）；`finished` 表示最后一个采样拍
+/// 全部控制器处于终止状态（入带 / 限位 / 动作次数上限），`elapsed_ticks`
+/// 为最后的采样拍号，`network` / `result` 为最后一拍的负荷与最终档位下的解。
+/// 最后一个采样拍仍按既有语义只评估不动作。
+pub fn run_regcontrol_timed_with_profile(
+  net : DistNet,
+  topo : Topology,
+  specs : Array[RegControlSpec],
+  zone : ZoneBase,
+  tol : Double,
+  max_iter : Int32,
+  dt_sec : Double,
+  horizon_sec : Double,
+  max_tap_operations : Int32,
+  profile : TimedLoadProfile,
+) -> Result[TimedRegControlRun, RegControlErr] {
+  run_regcontrol_timed_impl(
+    net,
+    topo,
+    specs,
+    zone,
+    tol,
+    max_iter,
+    dt_sec,
+    horizon_sec,
+    max_tap_operations,
+    Some(profile),
+  )
+}
+
+///|
+fn run_regcontrol_timed_impl(
+  net : DistNet,
+  topo : Topology,
+  specs : Array[RegControlSpec],
+  zone : ZoneBase,
+  tol : Double,
+  max_iter : Int32,
+  dt_sec : Double,
+  horizon_sec : Double,
+  max_tap_operations : Int32,
+  profile : TimedLoadProfile?,
 ) -> Result[TimedRegControlRun, RegControlErr] {
   if dt_sec != dt_sec || dt_sec <= 0.0 || dt_sec > 1.0e308 {
     return Err(Control("dt_sec must be a positive finite number"))
@@ -314,8 +384,21 @@ pub fn run_regcontrol_timed(
     delay_ticks.push(timing_ceil_ticks(active[p].delay_sec(), dt_sec))
     tap_delay_ticks.push(timing_ceil_ticks(active[p].tap_delay_sec(), dt_sec))
   }
+  let has_profile = match profile {
+    Some(_) => true
+    None => false
+  }
+  let initial_factor = match profile {
+    Some(p) => p.multiplier_at(0.0)
+    None => 1.0
+  }
+  let mut current_base = if has_profile {
+    timed_scale_loads(net, initial_factor)
+  } else {
+    net
+  }
   let events : Array[TimedTapEvent] = []
-  let mut current_net = regcontrol_apply_taps(net, active)
+  let mut current_net = regcontrol_apply_taps(current_base, active)
   let mut current_solved = match sweep(current_net, topo, tol, max_iter) {
     Ok(x) => x
     Err(e) => return Err(RegControlErr::Sweep(e))
@@ -329,6 +412,21 @@ pub fn run_regcontrol_timed(
   while tick <= max_ticks && !outer_stop {
     elapsed_ticks = tick
     elapsed_sec = tick.to_double() * dt_sec
+    if tick > 0 {
+      match profile {
+        Some(p) => {
+          let factor = p.multiplier_at(elapsed_sec)
+          current_base = timed_scale_loads(net, factor)
+          current_net = regcontrol_apply_taps(current_base, active)
+          current_solved = match sweep(current_net, topo, tol, max_iter) {
+            Ok(x) => x
+            Err(e) => return Err(RegControlErr::Sweep(e))
+          }
+          sweeps += 1
+        }
+        None => ()
+      }
+    }
     // OpenDSS `SolveSnap` repeats control iterations at the *same* time step:
     // after a tap action it re-solves and re-samples all controls at the same
     // time. A controller that becomes out-of-band because of another
@@ -392,7 +490,14 @@ pub fn run_regcontrol_timed(
           all_terminal = false
         }
       }
+      if has_profile {
+        finished = all_terminal
+      }
       if all_terminal {
+        if has_profile {
+          tick_done = true
+          break
+        }
         finished = true
         outer_stop = true
         break
@@ -441,7 +546,7 @@ pub fn run_regcontrol_timed(
             Control("timed control exceeded same-tick control iteration budget"),
           )
         }
-        current_net = regcontrol_apply_taps(net, active)
+        current_net = regcontrol_apply_taps(current_base, active)
         current_solved = match sweep(current_net, topo, tol, max_iter) {
           Ok(x) => x
           Err(e) => return Err(RegControlErr::Sweep(e))
