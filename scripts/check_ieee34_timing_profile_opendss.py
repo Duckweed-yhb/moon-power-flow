@@ -259,7 +259,9 @@ def main() -> int:
         f"M2 IEEE 34 timing profile criterion: PASS - {len(lib['events'])}/"
         f"{len(lib['events'])} events identical (time + controller + from/to "
         "tap, zero offset, prearmed t=0 daily timeline, linear load profile "
-        "1.0->0.85 over 60 s then hold), final taps 10/4/3/10/9/10 identical"
+        "1.0->0.85 over 60 s then hold), final taps "
+       f"{'/'.join(str(lib['taps'][name]) for name in CONTROLLERS)} (library) / "
+       f"{'/'.join(str(final_taps[name]) for name in CONTROLLERS)} (OpenDSS) identical"
     )
     return 0
 

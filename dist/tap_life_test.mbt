@@ -179,3 +179,73 @@ test "tap life decrements deterministically and separates from timed max operati
   assert_true(rejected)
   assert_true(state.exhausted())
 }
+
+///|
+test "tap life zero budget rejects even minuscule wear and keeps state" {
+  let model = @dist.TapLifeModel::new(10, 0.0, 1.0e-13).unwrap()
+  let s0 = @dist.TapLifeState::initial(model)
+  assert_true(s0.exhausted())
+  assert_true(rt_near(s0.remaining_life_fraction(), 0.0, 1.0e-12))
+  assert_eq(s0.operations(), 0)
+  assert_true(rt_near(s0.wear(), 0.0, 1.0e-15))
+  assert_true(
+    match s0.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  // 拒绝不改状态。
+  assert_eq(s0.operations(), 0)
+  assert_true(rt_near(s0.wear(), 0.0, 1.0e-15))
+  assert_true(rt_near(s0.remaining_wear(), 0.0, 1.0e-15))
+  // 次数预算也为 0 时保持优先 OperationBudgetExhausted。
+  let both = @dist.TapLifeModel::new(0, 0.0, 1.0e-13).unwrap()
+  let b0 = @dist.TapLifeState::initial(both)
+  assert_true(
+    match b0.apply_operation() {
+      Err(OperationBudgetExhausted) => true
+      _ => false
+    },
+  )
+  assert_eq(b0.operations(), 0)
+  assert_true(rt_near(b0.wear(), 0.0, 1.0e-15))
+}
+
+///|
+test "tap life relative wear tolerance scales with sub-unit budget" {
+  // 预算 1e-6 < 1：旧实现绝对容差 1e-12 会错误放行超过预算 5e-13 的动作；
+  // 新实现容差为 1e-12 * budget = 1e-18，拒绝且不改变状态。
+  let budget = 1.0e-6
+  let model_over = @dist.TapLifeModel::new(10, budget, budget + 5.0e-13).unwrap()
+  let o0 = @dist.TapLifeState::initial(model_over)
+  assert_true(!o0.exhausted())
+  assert_true(
+    match o0.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  assert_eq(o0.operations(), 0)
+  assert_true(rt_near(o0.wear(), 0.0, 1.0e-18))
+  assert_true(rt_near(o0.remaining_wear(), budget, 1.0e-18))
+  // 相对容差内（超预算 5e-19 < 1e-18）允许并钳制到预算；之后已耗尽，再申请
+  // 仍拒绝且不再改变状态。
+  let model_within = @dist.TapLifeModel::new(10, budget, budget + 5.0e-19).unwrap()
+  let w0 = @dist.TapLifeState::initial(model_within)
+  let w1 = match w0.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("within relative tolerance should be allowed")
+  }
+  assert_eq(w1.operations(), 1)
+  assert_true(rt_near(w1.wear(), budget, 1.0e-18))
+  assert_true(rt_near(w1.remaining_wear(), 0.0, 1.0e-18))
+  assert_true(w1.exhausted())
+  assert_true(
+    match w1.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  assert_eq(w1.operations(), 1)
+  assert_true(rt_near(w1.wear(), budget, 1.0e-18))
+}

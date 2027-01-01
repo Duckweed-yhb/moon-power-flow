@@ -8,11 +8,16 @@
 // - 与既有 `run_regcontrol_timed` 的 `max_tap_operations` 不同：后者是**单次
 //   定时仿真内**每个控制器允许的动作次数上限（随仿真重新开始），本模型是
 //   **跨多次仿真累计**的寿命预算，状态 `TapLifeState` 由调用方保存并跨调用
-//   传递；
+//   传递；本模型是独立纯值模型，需要调用方手动逐个动作调用 `apply_operation`
+//   接入，`run_regcontrol_timed*` 当前不会自动受机械寿命约束；
 // - `apply_operation` 在动作前检查预算：操作次数已达上限返回
-//   `OperationBudgetExhausted`；本次动作后累计磨损会超出磨损预算（允许恰好
-//   用完，浮点比较留 1e-12 相对容差并钳制到预算）返回 `WearBudgetExhausted`；
-//   两者同时命中时优先报 `OperationBudgetExhausted`。拒绝时状态不变；
+//   `OperationBudgetExhausted`；两者同时命中时优先报 `OperationBudgetExhausted`；
+//   随后磨损预算 `<= 0`（含 0）或当前磨损已达/超过预算时直接返回
+//   `WearBudgetExhausted`（零预算任何动作都不允许，包括极小磨损）；正预算时
+//   本次动作后累计磨损超出预算返回 `WearBudgetExhausted`（允许恰好用完，
+//   浮点比较容差为 `1e-12 * wear_budget`，相对该预算本身而不是固定绝对下限，
+//   并把磨损钳制到预算）；
+// - 任何拒绝都不改变原状态；
 // - 不改变、也不据此推翻任何既有 OpenDSS 对照（OpenDSS 没有等价的机械寿命
 //   模型，既有对照仍按原判据与旧证据保留）。
 
@@ -21,7 +26,7 @@
 ///
 /// - `life_operations`：累计分接头操作次数上限（非负整数；0 表示一开始即耗尽）；
 /// - `wear_budget`：累计磨损 / 行程预算（非负有限数，工程自定义单位；0 表示
-///   任何一次动作都超出预算）；
+///   任何一次动作都超出预算，`apply_operation` 直接拒绝且不改变状态）；
 /// - `wear_per_operation`：每次分接头动作消耗的磨损量（正有限数）。
 pub struct TapLifeModel {
   life_operations : Int32
@@ -171,6 +176,9 @@ pub fn TapLifeState::remaining_life_fraction(self : TapLifeState) -> Double {
 ///|
 /// 申请一次分接头动作：预算足够则返回消耗后的新状态（恰好用完预算合法，
 /// 返回状态 `exhausted()` 为真）；预算不足则返回拒绝原因且不改变原状态。
+/// 先查次数上限（`OperationBudgetExhausted`）；磨损预算 `<= 0` 或已耗尽时任何
+/// 动作都返回 `WearBudgetExhausted`；正预算的浮点容差为 `1e-12 * wear_budget`
+/// （相对预算本身）。
 pub fn TapLifeState::apply_operation(
   self : TapLifeState,
 ) -> Result[TapLifeState, TapLifeExhausted] {
@@ -178,8 +186,10 @@ pub fn TapLifeState::apply_operation(
     return Err(OperationBudgetExhausted)
   }
   let budget = self.model.wear_budget
-  let scale = if budget > 1.0 { budget } else { 1.0 }
-  let tol = 1.0e-12 * scale
+  if budget <= 0.0 || self.wear >= budget {
+    return Err(WearBudgetExhausted)
+  }
+  let tol = 1.0e-12 * budget
   let next_wear = self.wear + self.model.wear_per_operation
   if next_wear > budget + tol {
     return Err(WearBudgetExhausted)
