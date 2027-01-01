@@ -1,0 +1,3 @@
+$ moon test --target native --filter *timed regcontrol*
+Total tests: 5, passed: 5, failed: 0.
+exit=0

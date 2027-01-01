@@ -1,0 +1,5 @@
+$ moon run examples/tap_life_demo --target native
+timed_run max_tap_operations=100 events_total=60 creg1a_events=13
+life_a applied=7 rejected=6 operations=7 wear=7 remaining_ops=13 remaining_wear=0 remaining_fraction=0 exhausted=true
+life_b applied=10 rejected=3 operations=10 wear=5 remaining_ops=0 remaining_wear=95 remaining_fraction=0 exhausted=true
+exit=0

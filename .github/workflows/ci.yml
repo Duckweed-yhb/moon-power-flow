@@ -83,6 +83,13 @@ jobs:
       # 标准 daily 统一 +1 s 原点差下同样 60/60；脚本会调 moon run examples/ieee34_timed_demo --target native）
       - name: Compare IEEE 34 Mod 2 timed control with OpenDSS
         run: python3 scripts/check_ieee34_timing_opendss.py
+      # M2：IEEE 34 Mod 2 秒级定时闭环 + 时变负荷剖面严格对照（线性负荷 1.0→0.85 / 60 s 后保持，
+      # 预采样 t=0 时间轴 46/46 事件零偏移一致；脚本会调 moon run examples/ieee34_timed_profile_demo）
+      - name: Compare IEEE 34 Mod 2 timed control with time-varying load profile (OpenDSS)
+        run: python3 scripts/check_ieee34_timing_profile_opendss.py
+      # M2：分接头机械寿命模型演示（跨仿真累计预算，非 OpenDSS/IEC 标准语义）
+      - name: Run examples/tap_life_demo (tap mechanical life model)
+        run: moon run examples/tap_life_demo --target native
       # 显式四线制算例（本仓自建、4 导体、根中性点经 1e-6 欧线路接地）：OpenDSS 参考解 vs
       # sweep4 逐导体对照。4x4 矩阵来自同一份 JSON，两侧不各写常量。
       - name: Compare explicit four-wire case with OpenDSS

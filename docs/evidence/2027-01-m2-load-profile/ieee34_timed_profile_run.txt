@@ -1,0 +1,55 @@
+$ moon run examples/ieee34_timed_profile_demo --target native
+tap creg1a 10 ops=10
+tap creg1b 4 ops=4
+tap creg1c 3 ops=3
+tap creg2a 10 ops=10
+tap creg2b 9 ops=9
+tap creg2c 10 ops=10
+meta finished=true elapsed_ticks=120 elapsed_seconds=120 sweeps=141 events=46
+event t=15 controller=creg1a from=0 to=1
+event t=15 controller=creg1b from=0 to=1
+event t=15 controller=creg1c from=0 to=1
+event t=17 controller=creg1a from=1 to=2
+event t=17 controller=creg1b from=1 to=2
+event t=17 controller=creg1c from=1 to=2
+event t=19 controller=creg1a from=2 to=3
+event t=19 controller=creg1b from=2 to=3
+event t=19 controller=creg1c from=2 to=3
+event t=21 controller=creg1a from=3 to=4
+event t=21 controller=creg1b from=3 to=4
+event t=23 controller=creg1a from=4 to=5
+event t=25 controller=creg1a from=5 to=6
+event t=27 controller=creg1a from=6 to=7
+event t=29 controller=creg1a from=7 to=8
+event t=30 controller=creg2a from=0 to=1
+event t=30 controller=creg2b from=0 to=1
+event t=30 controller=creg2c from=0 to=1
+event t=31 controller=creg1a from=8 to=9
+event t=32 controller=creg2a from=1 to=2
+event t=32 controller=creg2b from=1 to=2
+event t=32 controller=creg2c from=1 to=2
+event t=33 controller=creg1a from=9 to=10
+event t=34 controller=creg2a from=2 to=3
+event t=34 controller=creg2b from=2 to=3
+event t=34 controller=creg2c from=2 to=3
+event t=36 controller=creg2a from=3 to=4
+event t=36 controller=creg2b from=3 to=4
+event t=36 controller=creg2c from=3 to=4
+event t=38 controller=creg2a from=4 to=5
+event t=38 controller=creg2b from=4 to=5
+event t=38 controller=creg2c from=4 to=5
+event t=40 controller=creg2a from=5 to=6
+event t=40 controller=creg2b from=5 to=6
+event t=40 controller=creg2c from=5 to=6
+event t=42 controller=creg2a from=6 to=7
+event t=42 controller=creg2b from=6 to=7
+event t=42 controller=creg2c from=6 to=7
+event t=44 controller=creg2a from=7 to=8
+event t=44 controller=creg2b from=7 to=8
+event t=44 controller=creg2c from=7 to=8
+event t=46 controller=creg2a from=8 to=9
+event t=46 controller=creg2b from=8 to=9
+event t=46 controller=creg2c from=8 to=9
+event t=48 controller=creg2a from=9 to=10
+event t=48 controller=creg2c from=9 to=10
+exit=0

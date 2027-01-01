@@ -1,0 +1,12 @@
+$ python scripts/check_ieee34_timing_profile_opendss.py
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+profile: linear t=0s mult=1.0 -> t=60s mult=0.85, hold to 120s (sample t=0..120, dt=1s)
+library timed profile run: events=46 taps={'creg1a': 10, 'creg1b': 4, 'creg1c': 3, 'creg2a': 10, 'creg2b': 9, 'creg2c': 10} meta={'finished': 'true', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '141', 'events': '46'}
+OpenDSS daily shape: npts=121 sinterval=1s PMult=[f(1)..f(120),f(0)] prearmed t=0 total P=-1801.747190 kW
+OpenDSS prearmed t=0 daily timeline: events=46 final taps={'creg1a': 10, 'creg1b': 4, 'creg1c': 3, 'creg2a': 10, 'creg2b': 9, 'creg2c': 10}
+prearmed t=0 strict exact (time + controller + from/to tap, zero offset): True (46/46 events)
+final taps identical: True ({'creg1a': 10, 'creg1b': 4, 'creg1c': 3, 'creg2a': 10, 'creg2b': 9, 'creg2c': 10})
+M2 IEEE 34 timing profile criterion: PASS - 46/46 events identical (time + controller + from/to tap, zero offset, prearmed t=0 daily timeline, linear load profile 1.0->0.85 over 60 s then hold), final taps 10/4/3/10/9/10 identical
+exit=0
