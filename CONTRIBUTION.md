@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 292/292（js 需先把 node 目录加入 PATH）
+moon test --target all                      # native/js/wasm/wasm-gc 各 294/294（js 需先把 node 目录加入 PATH）
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
@@ -26,7 +26,7 @@ python scripts/check_ieee13_delta_opendss.py # 32 相模长 3.027e-5 p.u.、相�
 python scripts/check_ieee13_zip_opendss.py  # 官方 ZIP 剖面（646/652 model2、692/611 model5）32 相模长 3.476e-5 p.u.（容差 3.0e-4）
 python scripts/check_ieee34_timing_opendss.py  # M2 严格时序对照：预采样 t=0 60/60 事件（时刻+控制器+起止档位）零偏移一致、终态 13/5/5/12/13/12；标准 daily 统一 +1 s 原点差下同样 60/60（§3.10）
 python scripts/check_ieee34_timing_profile_opendss.py  # M2 时变负荷剖面严格对照：线性剖面 1.0→0.85/60 s 后保持，预采样 t=0 46/46 事件零偏移一致、终态 10/4/3/10/9/10（§3.12）
-python scripts/probe_ieee34_timing_opendss.py  # M2 0.6.15 旧探查（历史记录：终态与 60/60 抽头序列一致，2/60 事件时刻早 1 s；0.6.19 已由 check_ieee34_timing_opendss.py 严格 60/60 取代；M2 已于 2027-01 Unreleased 移入 SCOPE §3 第 20 项）
+python scripts/probe_ieee34_timing_opendss.py  # M2 0.6.15 旧探查（历史记录：终态与 60/60 抽头序列一致，2/60 事件时刻早 1 s；0.6.19 已由 check_ieee34_timing_opendss.py 严格 60/60 取代；M2 剩余两项于 2027-01-01 Unreleased 实现完成，但 0.6.19 已发布包不含，暂留 SCOPE §5，待 0.6.20 发布后移入 §3 第 20 项）
 python scripts/check_regcontrol_ct_rating_opendss.py # M3 CT rating 直读：IEEE 13 3×700 A / IEEE 34 6×100 A；直读重建控制电压 9/9 入带、反推区间 3/3；§3.6 对照数字不变（仍 KNOWN-DIFFERENCE）
 python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）
 python scripts/check_ieee13_regcontrol_samefeeder_opendss.py # M8 第五组同馈线变体（OpenDSS RegControl vs 本库 LDC）：停位 8/5/7 两侧 0 档差、rg60 max |dV| 9.251e-6 p.u. ≤3.0e-4 PASS（§3.6.3）
@@ -48,5 +48,5 @@ python scripts/check_ieee123_imbalance_multi.py # IEEE 123 官方节点多负荷
 
 本轮（2026-12-14）按「实现 + 测试 + 真实证据」三指头规则重新定级，三条从「已支持」调整为
 「后续里程碑」：OLTC 控制器、ZIP 静态负荷、中性点位移（后续由四线制取代）。判据分别见
-SCOPE §5 的 M5 / M6 / M7（其中 M6 ZIP 静态负荷外部对照已于 2026-12-31 0.6.14 达标关闭，移入 SCOPE §3 第 16 项；M3 RegControl CT rating 直读已于 2026-12-31 0.6.16 达标关闭，移入 SCOPE §3 第 17 项；M8 第五组对照的同馈线变体已于 2026-12-31 0.6.17 达标关闭，移入 SCOPE §3 第 18 项；M5 OLTC 外部对照已于 2026-12-31 0.6.18 达标关闭，移入 SCOPE §3 第 19 项；M2 调压器真秒级时序与分接头机械约束已于 2027-01 Unreleased 达标关闭并移入 SCOPE §3 第 20 项（0.6.19 恒定快照严格 60/60；Unreleased 时变负荷剖面严格 46/46 与分接头机械寿命模型白盒+demo；机械寿命模型为本项目工程近似、非 OpenDSS/IEC 语义）。另外两项仍是**永久非目标**而非待补：分配器累计分配量（运行
+SCOPE §5 的 M5 / M6 / M7（其中 M6 ZIP 静态负荷外部对照已于 2026-12-31 0.6.14 达标关闭，移入 SCOPE §3 第 16 项；M3 RegControl CT rating 直读已于 2026-12-31 0.6.16 达标关闭，移入 SCOPE §3 第 17 项；M8 第五组对照的同馈线变体已于 2026-12-31 0.6.17 达标关闭，移入 SCOPE §3 第 18 项；M5 OLTC 外部对照已于 2026-12-31 0.6.18 达标关闭，移入 SCOPE §3 第 19 项；M2 调压器真秒级时序与分接头机械约束的剩余两项（时变负荷剖面、分接头机械寿命模型）已于 2027-01-01 Unreleased 实现完成并有证据（0.6.19 恒定快照严格 60/60；Unreleased 时变负荷剖面严格 46/46；分接头机械寿命模型白盒 6 条 + demo），但 0.6.19 已发布包不含这些功能，按约定暂留 SCOPE §5，待 0.6.20 发布后移入 §3 第 20 项；机械寿命模型为独立纯值模型（需调用方手动逐个动作接入，run_regcontrol_timed* 不会自动受约束）、本项目工程近似非 OpenDSS/IEC 语义。另外两项仍是**永久非目标**而非待补：分配器累计分配量（运行
 时无计数接口，不建自建分配器）与与外部工具的墙钟 / 内存横向排名（口径不可比），见 SCOPE §6。

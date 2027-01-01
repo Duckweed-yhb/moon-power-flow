@@ -1,3 +1,4 @@
+# 验证时间: 2027-01-01 17:28:23
 $ moon fmt --check
 Finished. moon: ran 170 tasks, now up to date
 exit=0

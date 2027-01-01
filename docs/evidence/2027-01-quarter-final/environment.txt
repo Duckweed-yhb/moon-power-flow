@@ -1,11 +1,13 @@
+验证时间: 2027-01-01 17:28:23
+环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.19 (Unreleased)
 git rev-parse HEAD:
-796957c99d8aacdccb27128663f73fbe9c03af9d
+b15c333b550d802aacc45e52c2c24563eabc587b
 
 git log -4 --oneline:
+b15c333 fix(tap-life): 零预算拒绝与相对磨损容差边界，动态对照成功行（Unreleased）
+1ee5e95 docs(m2): M2 收口、季度汇总与最终验证证据（Unreleased，待发 0.6.20）
 796957c feat(m2): 时变负荷剖面 OpenDSS 严格对照、示例与证据（Unreleased）
 a43e262 feat(m2): 新增时变负荷剖面与分接头机械寿命模型及白盒测试（Unreleased）
-c778a18 fix(regcontrol): M2 同拍重采样根因修复与严格 60/60 时序对照（0.6.19）
-d6d74d7 feat(oltc): 关闭 M5 OLTC 控制器外部对照（0.6.18）
 
 git status --short (before adding this evidence):
  M CHANGELOG.md
@@ -13,10 +15,26 @@ git status --short (before adding this evidence):
  M DELIVERY.md
  M README.md
  M README_EN.md
+ M docs/QUARTERLY-2026-11_2027-01.md
  M docs/ROADMAP.md
  M docs/SCOPE.md
  M docs/VERIFICATION.md
-?? docs/evidence/2027-01-quarter-final/
+ M docs/evidence/2027-01-m2-load-profile/README.md
+ M docs/evidence/2027-01-m2-load-profile/check_ieee34_timing_profile_opendss.txt
+ M docs/evidence/2027-01-m2-load-profile/ieee34_timed_profile_run.txt
+ M docs/evidence/2027-01-m2-load-profile/regression_constant_timing.txt
+ M docs/evidence/2027-01-m2-load-profile/regression_timed_control_tests.txt
+ M docs/evidence/2027-01-m2-load-profile/whitebox_tests.txt
+ M docs/evidence/2027-01-m2-tap-life/README.md
+ M docs/evidence/2027-01-m2-tap-life/tap_life_demo.txt
+ M docs/evidence/2027-01-m2-tap-life/whitebox_tests.txt
+ M docs/evidence/2027-01-quarter-final/README.md
+ M docs/evidence/2027-01-quarter-final/check_all.txt
+ M docs/evidence/2027-01-quarter-final/check_release.txt
+ M docs/evidence/2027-01-quarter-final/examples_run.txt
+ M docs/evidence/2027-01-quarter-final/fmt_check.txt
+ M docs/evidence/2027-01-quarter-final/opendss_checks.txt
+ M docs/evidence/2027-01-quarter-final/tests_four_backends.txt
 
 moon version:
 moon 0.1.20261207 (454d7df 2026-12-07)

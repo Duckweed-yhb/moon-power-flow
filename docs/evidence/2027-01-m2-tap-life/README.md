@@ -1,4 +1,4 @@
-# M2 分接头机械寿命模型（P2）证据（Unreleased，待发 0.6.20；基于 0.6.19）
+# M2 分接头机械寿命模型（P2）证据（Unreleased，待发 0.6.20；基于 0.6.19；验证日期 2027-01-01）
 
 ## 目的与结论
 
@@ -8,7 +8,9 @@
 
 **结论：P2 完成。** 模型不是 OpenDSS / IEC 标准语义，不冒充任何厂商寿命曲线，也不据此
 推翻既有 OpenDSS 对照；它只是本项目公开定义的「累计动作次数上限 + 每次动作磨损/行程预算
-+ 剩余寿命读数」工程近似。
++ 剩余寿命读数」工程近似。**它是独立纯值模型，需调用方手动逐个动作调用 `apply_operation`
+接入，`run_regcontrol_timed*` 当前不会自动受机械寿命约束**；且 0.6.19 已发布包不含此模型，
+M2 暂留 SCOPE §5，待 0.6.20 发布后移入 §3 第 20 项。
 
 ## 模型契约
 
@@ -22,10 +24,11 @@
   `remaining_wear()`、`exhausted()`、`remaining_life_fraction()`（取次数比例与磨损比例较小值，
   0..1；任一预算为 0 时为 0）。
 - `apply_operation()`：纯函数，返回 `Result[TapLifeState, TapLifeExhausted]`：
-  - 动作次数已达上限 → `Err(OperationBudgetExhausted)`；
-  - 本次动作后累计磨损超过预算 → `Err(WearBudgetExhausted)`；恰好用完预算合法
-    （浮点比较留 `1e-12` 相对容差并把磨损钳制到预算）；
-  - 两者同时命中时优先 `OperationBudgetExhausted`；
+  - 先查动作次数上限：已达上限 → `Err(OperationBudgetExhausted)`（与磨损同时命中时优先此原因）；
+  - 磨损预算 `<= 0`（含 0）或当前磨损已达/超过预算 → 任何动作直接
+    `Err(WearBudgetExhausted)`（零预算即使每次磨损极小如 `1e-13` 也拒绝，不再钳到 0 后放行）；
+  - 正预算本次动作后累计磨损超过预算 → `Err(WearBudgetExhausted)`；恰好用完预算合法
+    （浮点容差为 `1e-12 * wear_budget`，相对该预算本身而非固定 1.0 绝对下限，并把磨损钳制到预算）；
   - 拒绝时原状态不变（可在耗尽后重复调用验证）。
 - 与 `max_tap_operations` 的区别：`max_tap_operations` 是单次 `run_regcontrol_timed`
   内每控制器的动作上限（随每次仿真重新开始）；`TapLifeState` 是**跨多次仿真累计**的寿命
@@ -52,7 +55,7 @@ life_b applied=10 rejected=3 operations=10 wear=5 remaining_ops=0 remaining_wear
   先耗尽，允许 10 次（`wear=5`）、拒绝后续 3 次，`remaining_ops=0`、`remaining_wear=95`、
   `remaining_fraction=0`、`exhausted=true`。
 
-## 白盒测试（4 条，`dist/tap_life_test.mbt`）
+## 白盒测试（6 条，`dist/tap_life_test.mbt`）
 
 1. `tap life rejects invalid parameters`：负数次数 / 负磨损预算 / NaN 预算 / 0 每次磨损 /
    NaN 每次磨损均返回带字段名的错误。
@@ -66,13 +69,21 @@ life_b applied=10 rejected=3 operations=10 wear=5 remaining_ops=0 remaining_wear
    `life_operations=3` 限定 3 次、`wear=1.5` 后耗尽；回放 `max_tap_operations=100` 定时
    闭环产生的 4 个事件时只允许 3 次、第 4 次被 `OperationBudgetExhausted` 拒绝，验证其独立
    于单次仿真动作次数上限且跨调用累计。
+5. `tap life zero budget rejects even minuscule wear and keeps state`：`wear_budget=0`、
+   `wear_per_operation=1e-13` 时初始 `exhausted=true`，`apply_operation` 返回
+   `WearBudgetExhausted` 且状态（操作次数 / 磨损 / 剩余预算）不变；`life_operations=0` 且
+   预算 0 时优先 `OperationBudgetExhausted`。
+6. `tap life relative wear tolerance scales with sub-unit budget`：预算 `1e-6`（<1）时，
+   每次磨损 `budget + 5e-13`（相对超差 5e-7，旧绝对容差 1e-12 会误放行）被
+   `WearBudgetExhausted` 拒绝且状态不变；每次磨损 `budget + 5e-19`（相对超差 5e-13 <
+   `1e-12`）允许并钳制到预算，之后已耗尽再申请仍拒绝且状态不变。
 
 ## 文件
 
 | 文件 | 内容 |
 |---|---|
 | `tap_life_demo.txt` | `moon run examples/tap_life_demo --target native` 原始输出 |
-| `whitebox_tests.txt` | `moon test --target native --filter "*tap life*"` 原始输出（4/4 pass） |
+| `whitebox_tests.txt` | `moon test --target native --filter "*tap life*"` 原始输出（6/6 pass） |
 
 ## 复现
 
@@ -86,6 +97,9 @@ moon test --target native --filter "*tap life*"
 - 本项目公开定义的工程近似模型，不是 OpenDSS / IEC 标准语义；没有第三方寿命曲线对照，
   也不把它当作外部通过性证据；不推翻、也不修改任何既有 OpenDSS 对照与旧证据；
 - 磨损/行程单位为工程自定义；模型是纯累计预算 + 拒绝，不建模温度、负荷电流、机械老化
-  曲线或检修恢复；调用方负责跨调用保存 `TapLifeState`；`run_regcontrol_timed` 的运行入口
-  参数与停止状态语义未改（仍由 `max_tap_operations` 控制单次仿真上限）。
+  曲线或检修恢复；调用方负责跨调用保存 `TapLifeState` 并手动逐个动作调用 `apply_operation`；
+  `run_regcontrol_timed*` 当前不会自动受机械寿命约束，运行入口参数与停止状态语义未改
+  （仍由 `max_tap_operations` 控制单次仿真上限）。
+- 验证环境：2027-01-01，Windows 本机；`moon test --target native --filter "*tap life*"`
+  6/6 pass；`examples/tap_life_demo` exit 0（输出见上，模型 A/B 数字未因边界修复变化）。
 - 既有旧证据目录全部原样保留。

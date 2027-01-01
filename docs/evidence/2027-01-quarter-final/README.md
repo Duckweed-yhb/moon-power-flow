@@ -1,18 +1,22 @@
 # 2026-11 至 2027-01 季度收口最终验证证据（Unreleased，基于 0.6.19）
 
-本目录记录 2027-01 季度收口在最终源码树内容上的本机完整验证原始日志。版本号按任务要求
-保持 `0.6.19` 未改（Unreleased；建议下一版 0.6.20 待用户确认）；未 push / tag / publish。
+本目录记录 2027-01-01 季度收口（含 tap_life 边界修复与动态 PASS 行复核）在当前源码树内容上的
+本机完整验证原始日志。版本号按任务要求保持 `0.6.19` 未改（Unreleased；建议下一版 0.6.20
+待用户确认）；未 push / tag / publish。M2 两项实现完成但 0.6.19 已发布包不含，暂留
+SCOPE §5，待 0.6.20 发布后移入 §3 第 20 项；机械寿命模型为独立纯值模型，需调用方手动
+逐个动作接入。
 
 ## 环境
 
+- 验证日期：2027-01-01
 - OS：Windows 本机
 - Python：3.13.5（`E:/py/anconda_download/python.exe`）
 - OpenDSS：`opendssdirect.py 0.9.4`；DSS C-API 0.14.5 rev
   87d85c2622c8281b92255335bc7c09b11191b21d，OpenDSS SVN 3723（[FPC 3.2.2] 64-bit build）；
   完整版本行见 `opendss_checks.txt` 首段
 - js 后端测试需把本机 node 目录加入 PATH（脚本内已注入）
-- 最终验证运行时的 git HEAD 记录在 `environment.txt`（为文档/季度收口提交前的源码树
-  `796957c`；本次提交只加入文档与本证据目录，代码与脚本内容不变）
+- 最终验证运行时的 git HEAD / 时间 / 工作区状态记录在 `environment.txt`（验证在最终代码
+  提交 `b15c333` 之上执行；本次提交只更新文档与证据记录，代码与脚本不变）
 
 ## 结果摘要
 
@@ -20,10 +24,10 @@
 |---|---|
 | `moon fmt --check` | exit 0（`fmt_check.txt`） |
 | `moon check --target all --deny-warn` | exit 0（`check_all.txt`） |
-| `moon test --target native` | **292/292**，exit 0 |
-| `moon test --target js` | **292/292**，exit 0 |
-| `moon test --target wasm-gc` | **292/292**，exit 0 |
-| `moon test --target wasm` | **292/292**，exit 0 |
+| `moon test --target native` | **294/294**，exit 0（新增 10 条：profile 4 + tap_life 6） |
+| `moon test --target js` | **294/294**，exit 0 |
+| `moon test --target wasm-gc` | **294/294**，exit 0 |
+| `moon test --target wasm` | **294/294**，exit 0 |
 | `scripts/check-release.ps1` | `release consistency OK: Duckweed/moon-power-flow@0.6.19`，exit 0（`check_release.txt`） |
 | `scripts/check_ieee34_timing_opendss.py` | exit 0（恒定快照 60/60 事件零偏移一致、终态 13/5/5/12/13/12） |
 | `scripts/check_ieee34_timing_profile_opendss.py` | exit 0（时变负荷线性剖面 46/46 事件零偏移一致、终态 10/4/3/10/9/10） |
@@ -35,7 +39,7 @@
 | `scripts/check_ieee123_full.py` | exit 0（旧判定与数字不变；baseline.json 已还原） |
 | `examples/ieee34_timed_demo` | exit 0（60 事件 / 终态 13/5/5/12/13/12） |
 | `examples/ieee34_timed_profile_demo` | exit 0（46 事件 / 终态 10/4/3/10/9/10） |
-| `examples/tap_life_demo` | exit 0（模型 A 7 允许/6 拒绝、模型 B 10/3） |
+| `examples/tap_life_demo` | exit 0（模型 A 7 允许/6 拒绝、模型 B 10/3；demo 数字未因边界修复变化） |
 
 ## 文件
 

@@ -1,4 +1,4 @@
-# M2 时变负荷曲线（P1）证据（Unreleased，待发 0.6.20；基于 0.6.19）
+# M2 时变负荷曲线（P1）证据（Unreleased，待发 0.6.20；基于 0.6.19；验证日期 2027-01-01）
 
 ## 目的与结论
 
@@ -20,15 +20,16 @@ OpenDSS 0.9.4 + opendssdirect 做同 Δt、同采样原点的严格对照（判�
   1 s daily 循环；t=0 预采样总有功 `-1801.747190 kW`（与恒定快照一致）。结果：46 个事件、
   终态抽头同上；`prearmed t=0 strict exact (time + controller + from/to tap, zero offset):
   True (46/46 events)`，`final taps identical: True`。
-- 新脚本末行：`M2 IEEE 34 timing profile criterion: PASS - 46/46 events identical (time +
-  controller + from/to tap, zero offset, prearmed t=0 daily timeline, linear load profile
-  1.0->0.85 over 60 s then hold), final taps 10/4/3/10/9/10 identical`。
+- 新脚本末行（终档从两侧实测动态格式化，仅在 events_ok 且 taps_ok 后打印）：`M2 IEEE 34
+  timing profile criterion: PASS - 46/46 events identical (time + controller + from/to tap,
+  zero offset, prearmed t=0 daily timeline, linear load profile 1.0->0.85 over 60 s then
+  hold), final taps 10/4/3/10/9/10 (library) / 10/4/3/10/9/10 (OpenDSS) identical`。
 - 既有 0.6.19 恒定快照严格对照未改：`check_ieee34_timing_opendss.py` 复跑仍 60/60 零偏移一致
   （见 `regression_constant_timing.txt`）。
 
 ## 环境与时间原点
 
-- 环境：Windows 本机，Python 3.13.5，`opendssdirect.py 0.9.4`；OpenDSS 版本见原始输出首行；
+- 环境：2027-01-01，Windows 本机，Python 3.13.5，`opendssdirect.py 0.9.4`；OpenDSS 版本见原始输出首行；
   模型 `cases/ieee34/ieee34Mod2.dss`（经 `scripts/ieee34_loader.py` 临时目录编译，不改官方文件）。
 - 时间原点：与 0.6.19 相同，脚本用 t=0 预采样（`SolveNoControl` + `SampleDoControlActions`，
   不推进时间）对齐库内 `tick · dt` 口径，再跑 `Solve()` 120 次（t=1..120 s）；`set mode=daily`

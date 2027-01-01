@@ -1,3 +1,5 @@
+# 验证时间: 2027-01-01 17:28:12
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.19 (Unreleased)
 $ python scripts/check_ieee34_timing_opendss.py
 OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
 DSS-Python version: 0.15.7
