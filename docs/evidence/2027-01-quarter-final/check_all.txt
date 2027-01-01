@@ -1,0 +1,3 @@
+$ moon check --target all --deny-warn
+Finished. moon: ran 263 tasks, now up to date
+exit=0

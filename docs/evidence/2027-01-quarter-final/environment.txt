@@ -1,0 +1,22 @@
+git rev-parse HEAD:
+796957c99d8aacdccb27128663f73fbe9c03af9d
+
+git log -4 --oneline:
+796957c feat(m2): 时变负荷剖面 OpenDSS 严格对照、示例与证据（Unreleased）
+a43e262 feat(m2): 新增时变负荷剖面与分接头机械寿命模型及白盒测试（Unreleased）
+c778a18 fix(regcontrol): M2 同拍重采样根因修复与严格 60/60 时序对照（0.6.19）
+d6d74d7 feat(oltc): 关闭 M5 OLTC 控制器外部对照（0.6.18）
+
+git status --short (before adding this evidence):
+ M CHANGELOG.md
+ M CONTRIBUTION.md
+ M DELIVERY.md
+ M README.md
+ M README_EN.md
+ M docs/ROADMAP.md
+ M docs/SCOPE.md
+ M docs/VERIFICATION.md
+?? docs/evidence/2027-01-quarter-final/
+
+moon version:
+moon 0.1.20261207 (454d7df 2026-12-07)

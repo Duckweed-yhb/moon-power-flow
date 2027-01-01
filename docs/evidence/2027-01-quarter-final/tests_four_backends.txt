@@ -1,0 +1,5 @@
+$ 四后端 moon test（仅摘录 Total tests 行与 exit；完整输出由本机运行产生）
+native: Total tests: 292, passed: 292, failed: 0. exit=0
+js: Total tests: 292, passed: 292, failed: 0. exit=0
+wasm-gc: Total tests: 292, passed: 292, failed: 0. exit=0
+wasm: Total tests: 292, passed: 292, failed: 0. exit=0

@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [Unreleased]
+
+### 新增（M2 剩余两项：时变负荷剖面与分接头机械寿命模型；M2 移入 SCOPE §3 第 20 项）
+
+- 新增显式时变负荷剖面 API（`dist/timed_load_profile.mbt`）：`TimedLoadInterp::{PiecewiseConstant, Linear}`、`TimedLoadPoint::new(time_sec, multiplier)`、`TimedLoadProfile::new(interp, points)`（至少 1 点、最多 100000 点、时间严格递增、时间非负有限、倍率非负有限；非法参数返回带原因错误）、`multiplier_at(time_sec)`（首点前取首点、末点后保持末点；分段常数段起点生效；线性相邻点间插值）；新增入口 `run_regcontrol_timed_with_profile`（`dist/regcontrol_timing.mbt`）：每个采样拍按 `multiplier_at(tick·Δt)` 缩放每条母线星形负荷 `s` 与三角支路负荷 `s_delta`（含 `LoadZip` 电压特性系数不变；不动 `y_shunt`/`y_shunt_matrix`、线路、变压器、开关、根电压与源阻抗）后重解并评估控制器，保留 0.6.19 同拍控制迭代/重采样与 Delay 起算语义；带剖面运行走完 `horizon_sec`（不提前终止），`finished` 表示最后采样拍全部终止；旧入口 `run_regcontrol_timed` 行为/结果/API 不变。
+- 新增严格外部对照 `scripts/check_ieee34_timing_profile_opendss.py`（opendssdirect 0.9.4 实测，无桩，exit 0）与 `examples/ieee34_timed_profile_demo`：IEEE 34 Mod 2、线性剖面 t=0 1.0 → t=60 0.85 后保持到 120 s、`dt=1s`、`horizon=120s`；OpenDSS 侧把 `LoadShape.default` 改为 `npts=121`、`sinterval=1`、`PMult=[f(1),…,f(120),f(0)]`（实测 daily LoadShape 索引 t=0 取末点、t=k 取第 k 个点），按 `mode=daily → stepsize=1s → number=1 → controlmode=time` 并在 t=0 预采样对齐：**46/46 事件（时刻 + 控制器 + from/to 档位）零偏移严格一致**、终态抽头 `10/4/3/10/9/10` 一致（末事件 `creg2c 9->10` t=48 s；库内 `elapsed_ticks=120`、`sweeps=141`、`finished=true`）。既有 `scripts/check_ieee34_timing_opendss.py` 恒定快照对照复跑仍 60/60 零偏移一致。
+- 新增分接头机械寿命 / 磨损预算模型 `dist/tap_life.mbt`：`TapLifeModel::new(life_operations, wear_budget, wear_per_operation)`（负次数 / 负或非有限磨损预算 / 非正或非有限每次磨损拒绝）；纯值 `TapLifeState::initial` + `apply_operation() -> Result[TapLifeState, TapLifeExhausted]`（允许恰好用完预算，超预算或次数耗尽拒绝且原状态不变，两者同时命中优先 `OperationBudgetExhausted`），读数 `operations` / `wear` / `remaining_operations` / `remaining_wear` / `exhausted` / `remaining_life_fraction`；与单次仿真 `max_tap_operations` 区分（跨调用累计，由调用方保存状态）；示例 `examples/tap_life_demo` 输出模型 A 7 允许/6 拒绝、模型 B 10/3。**本项目公开定义的工程近似模型，不冒充 OpenDSS/IEC 标准语义，不推翻既有对照。**
+- 新增白盒测试 8 条：`dist/regcontrol_load_profile_test.mbt` 4 条（点表/范围校验、分段常数与线性边界、非平凡负荷变化改变事件与确定性、IEEE 34 线性剖面 46 事件回归）与 `dist/tap_life_test.mbt` 4 条（非法参数、次数预算边界、磨损预算边界与耗尽、与 `max_tap_operations` 区别 + 事件回放）；四后端 284 → **292/292**（本机实测）。
+- 证据：`docs/evidence/2027-01-m2-load-profile/`（README、新脚本输出、demo 输出、白盒输出、旧恒定对照复跑）；`docs/evidence/2027-01-m2-tap-life/`（README、demo 输出、白盒输出）；`docs/evidence/2027-01-quarter-final/`。CI examples job 新增新对照脚本步骤与 `examples/tap_life_demo` 运行步骤。
+- 文档：`docs/VERIFICATION.md` 新增 §3.12 / §3.13 并更新测试计数 / 容差表 / §6 / 全量重跑清单；`docs/SCOPE.md` M2 现状更新并**按规则移入 §3 第 20 项**（校准行同步）；`docs/ROADMAP.md` M2 行与未发布行；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md` 未发布说明与测试数；新增 `docs/QUARTERLY-2026-11_2027-01.md`；`moon.mod` 版本号**保持 0.6.19 未改**（建议下一版 0.6.20，待确认；未 push / tag / publish）。
+- 回归：未改求解器核心、容差、旧算例输入、旧 check 脚本判定数字或旧证据；四后端 292/292；`moon fmt --check`、`moon check --target all --deny-warn`、受影响 OpenDSS 对照（新旧时序、OLTC/RegControl 回归）与 `scripts/check-release.ps1` 通过；旧 `baseline.json` 若被改写已还原。
+
 ## [0.6.19] - 2026-12-31
 
 ### 修复（M2：真秒级时序根因修复与严格对照；M2 仍留 SCOPE §5）

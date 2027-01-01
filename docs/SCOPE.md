@@ -3,7 +3,7 @@
 > 本文件是**全仓唯一的范围出处**。能力有没有、算不算交付、数字是多少，只在这里定义一次；
 > `README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md`、`docs/ROADMAP.md`、
 > `docs/VERIFICATION.md` 一律只引用本节，不再各自复述能力清单或数字。
-> 最后校准：2026-12-31（`0.6.19`；M2 真秒级时序根因修复与严格对照：OpenDSS `SolveSnap` 同拍重采样口径下 60/60 事件（时刻+档位，零偏移）严格一致，终态 `13/5/5/12/13/12`；但真实负荷曲线 / 分接头机械寿命模型未做，M2 仍留 §5，不移入 §3；M5 仍关闭于 §3 第 19 项；M8 仍关闭于 §3 第 18 项；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M3 仍关闭于 §3 第 17 项；M2 仍留 §5（真实负荷曲线与分接头机械寿命模型未做；0.6.15 旧探查的 2/60 早 1 s 已由 0.6.19 根因修复消除）；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；范围内容不随发版改动，发版只同步版本号与安装锚点）。
+> 最后校准：2027-01（Unreleased，基于 0.6.19，版本号暂不改，建议下一版 0.6.20 待确认）：M2 时变负荷剖面（线性/分段常数、显式秒级点表，星形/三角/ZIP 负荷倍率）与分接头机械寿命模型（本项目定义的工程近似，非 OpenDSS/IEC 标准语义）完成，M2 原严格判据已达到并移入 §3 第 20 项；M5 仍关闭于 §3 第 19 项；M8 仍关闭于 §3 第 18 项；旧全馈线第五组对照仍 `KNOWN-DIFFERENCE`（数字与回归上界不改）；M3 仍关闭于 §3 第 17 项；M6 仍关闭于 §3 第 16 项；控制语义双入口见 `docs/VERIFICATION.md` §3.9；四后端当前 292/292（Unreleased，本机实测）；范围内容不随发版改动，发版只同步版本号与安装锚点）。
 
 ## 1. 三种状态，没有第四种
 
@@ -60,6 +60,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
 | 17 | RegControl 的 CT rating 直读与 LDC 标尺口径（OpenDSS 属性 `CTPrim` = 内部字段 `CTRating`） | `dist/ldc.mbt`（`ct_current_pu` / `compensated`） | `dist/ldc_test.mbt`（直读值 700 / 100 与剖面常数一致，281 → 282） | E1：opendssdirect 0.9.4 直读 IEEE 13 3×700 A、IEEE 34 6×100 A（`RegControls.CTPrimary()` 与 `? regcontrol.<name>.ctprim` 互证；OpenDSS 源码 `PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating)`）；用直读 CTRating 精确重建控制电压 9/9 入带（按 CT 二次电流 / 原始安培反事实 0/9）；直读精确模长差落入 §3.6.1 反推区间 3/3；§3.6 第五组对照用直读值重做数字不变（+9/+6/+9 vs +8/+5/+7，max 2 档 / 1.239e-2 p.u.，仍 `KNOWN-DIFFERENCE`）；`scripts/check_regcontrol_ct_rating_opendss.py`；`docs/VERIFICATION.md` §3.6.1、§3.6.2；证据 `docs/evidence/2026-12-31-m3-ct-rating/` |
 | 18 | 第五组对照的同馈线变体（OpenDSS RegControl 与 MoonBit LDC 同网 0 档对齐） | `dist/ldc.mbt`、`dist/ldc_loop.mbt`、`dist/cases.mbt` | `dist/ldc_test.mbt`、`dist/ldc_loop_test.mbt` | E1：新增同馈线 DSS 变体 `cases/ieee13/IEEE13-series-regcontrol.dss`（与 `IEEE13-series-reg.dss` 同一张网：源 650、xfm1/634 旁路、671/692 三角负荷展平星形、646 不挂负荷、线路充电不投；挂三台台账参数 RegControl、`controlmode=static`）；`scripts/check_ieee13_regcontrol_samefeeder_opendss.py` 两侧同口径：OpenDSS 停位 8/5/7 = MoonBit 8/5/7（3 相 0 档差），受控母线 rg60 max \|dV\| `9.251e-06 p.u.` ≤ `3.0e-4 p.u.` 判据达标，MoonBit 3 相全部入带、9 次求解；旧全馈线对照（§3.6）仍 `KNOWN-DIFFERENCE`、数字与回归上界不改；`docs/VERIFICATION.md` §3.6.3；证据 `docs/evidence/2026-12-31-m8-samefeeder/` |
 | 19 | OLTC 调压控制器外部对照（整数档位、死区、限位、最大动作次数；与 OpenDSS RegControl 同口径） | `dist/oltc.mbt` | `dist/oltc_test.mbt`（OpenDSS 同参数五场景白盒，282 → 283） | E1：`cases/oltc/oltc_{raise,raise_one_move,lower,limit_high,limit_low}.dss`（原创合成两母线，源 100 kVA / 230 V LN、变压器 0.03+j0.05 p.u.、负荷 0.28+j0.09 p.u.、档位 −6…+6 每档 2%，OpenDSS `RegControl` MaxTapChange=1、controlmode=static）对 `examples/oltc_opendss_demo` / `scripts/check_oltc_opendss.py`：5 场景终档均相同（档位差 0 档），受控母线 max \|dV\| `3.272e-03 p.u.` ≤ `0.02 p.u.` 判据达标（死区、上限 +6、下限 −6、max_moves=1 场景覆盖）；`docs/VERIFICATION.md` §3.11；证据 `docs/evidence/2026-12-31-m5-oltc/` |
+| 20 | M2 调压器真秒级定时闭环（同拍重采样 / Delay 起算 / 时变负荷剖面）与分接头机械寿命模型（本项目工程近似） | `dist/regcontrol_timing.mbt`、`dist/timed_load_profile.mbt`、`dist/tap_life.mbt` | `dist/regcontrol_timing_test.mbt`、`dist/regcontrol_load_profile_test.mbt`、`dist/tap_life_test.mbt`（284 → 292） | E1：OpenDSS 0.9.4 预采样 t=0 daily 1 s 时间轴严格零偏移 60/60（恒定快照，0.6.19）与 46/46（线性时变负荷 1.0→0.85 / 60 s 后保持，终态 10/4/3/10/9/10；`scripts/check_ieee34_timing_opendss.py`、`check_ieee34_timing_profile_opendss.py`，§3.10、§3.12，证据 `docs/evidence/2026-12-31-m2-timing-strict/`、`docs/evidence/2027-01-m2-load-profile/`）；E2/E3：机械寿命模型纯计算白盒 4 条 + `examples/tap_life_demo` 可复现实测（模型 A 7 允许 / 6 拒绝、模型 B 10 / 3；§3.13、`docs/evidence/2027-01-m2-tap-life/`）。边界：全局统一负荷倍率仅作用于 `s` / `s_delta`（含 `LoadZip`，不动电容/线路/源）；机械寿命模型为项目定义的累计次数+磨损预算工程近似，非 OpenDSS/IEC 标准语义，不推翻旧对照；未建模 EMT/动态/逐负荷时间表 |
 
 ## 4. 三算例同解的唯一口径表
 
@@ -190,7 +191,7 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   放宽容差、不改既有 `KNOWN-DIFFERENCE`，也不把 M1 升到 §3「已支持」。
 - 2026-12-19（0.6.10）：IEEE 123 两种口径并列达标（口径 A 闭环 `controlmode=static` max |dV| 5.486210e-06 p.u.@83.1；口径 B 防御性 `controlmode=off` + 仅补 XFM1 Δ-Δ + 固定 tap=1 max |dV| 2.464782e-03 p.u.@114.1，均 ≤5e-3；口径 B 的 max |dI|/VUF 仍是 0.6.8 残差，结论严格限定为 max |dV| 判据）；第二非 123 算例 IEEE 34 Mod 2 已纳入 §3 第 15 项；IEEE 123 第二参照保持 OpenDSS（pandapower 不能表达 123 的逐项清单见 `docs/PANDAPOWER-123.md`），已有 IEEE 33 / IEEE 13 pandapower 对照口径不变。
 
-**M2 调压器真秒级时序与分接头机械约束**
+**M2 调压器真秒级时序与分接头机械约束（2027-01 Unreleased 达标关闭并移入 §3 第 20 项）**
 - 现状（2026-12-31，0.6.19）：库内离散事件定时闭环 `dist/regcontrol_timing.mbt`
   （`run_regcontrol_timed` / `TimedRegControlRun` / `TimedTapEvent` / `TimedControlStop`）：
   按 `dt_sec = Δt` 与 `horizon_sec` 推进，把 `delay_sec` / `tap_delay_sec` 用
@@ -210,9 +211,30 @@ ZIP 静态负荷、中性点位移（后者的替代方案是 §5 的 IEEE 123 �
   严格一致，终态 `13/5/5/12/13/12` 一致；标准 daily 因 `SolveDaily` 首次 Solve 在
   t=1 s，统一 +1 s 时间戳原点下同样 60/60 一致；证据
   `docs/evidence/2026-12-31-m2-timing-strict/`、`docs/VERIFICATION.md` §3.10。
-- 仍缺：真实负荷曲线 / 事件级负荷变化、分接头机械寿命模型（当前仍只有动作次数
-  上限，不是机械磨损/寿命曲线）。M2 原「动作时刻 + 档位逐次一致」严格判据已于 0.6.19 达到，
-  但按约定（真实负荷曲线 / 机械寿命模型未做）M2 继续留 §5，不移入 §3「已支持」；原有控制拍接口保留。
+- 2027-01（Unreleased）P1 时变负荷曲线：新增 `dist/timed_load_profile.mbt`
+  （`TimedLoadInterp::{PiecewiseConstant, Linear}`、`TimedLoadPoint`、
+  `TimedLoadProfile`，秒级时间点、严格递增与非负有限倍率校验、首尾钳制）与
+  `run_regcontrol_timed_with_profile`；每个采样拍按 `profile.multiplier_at(tick·Δt)` 缩放
+  星形负荷 `s` 与三角支路 `s_delta`（含 `LoadZip`，不动并联导纳/线路/源），重解后再评估，
+  保留 0.6.19 同拍控制迭代与 Delay 起算；旧入口 `run_regcontrol_timed` 行为/结果/API 不变。
+  白盒 4 条（`dist/regcontrol_load_profile_test.mbt`）锁定校验、分段/线性边界、
+  非平凡负荷改变事件与确定性；严格外部对照 `scripts/check_ieee34_timing_profile_opendss.py`
+  （opendssdirect 0.9.4，无桩，exit 0）在预采样 t=0 daily 1 s 时间轴、
+  线性剖面 1.0→0.85（60 s 后保持）下 **46/46 事件（时刻+控制器+起止档位）零偏移一致**，
+  终态 `10/4/3/10/9/10` 一致；证据 `docs/evidence/2027-01-m2-load-profile/`、
+  `examples/ieee34_timed_profile_demo`、`docs/VERIFICATION.md` §3.12。
+- 2027-01（Unreleased）P2 分接头机械寿命模型：新增 `dist/tap_life.mbt` 的
+  `TapLifeModel`（`life_operations` / `wear_budget` / `wear_per_operation`）与纯值状态
+  `TapLifeState`（`apply_operation` 允许恰好用完预算、越界拒绝且状态不变、拒绝原因
+  `TapLifeExhausted`，剩余次数/磨损/寿命比例读数）；白盒 4 条（`dist/tap_life_test.mbt`）
+  覆盖非法参数、两个预算耗尽前后与边界、与 `max_tap_operations`（单次仿真上限）的区别；
+  `examples/tap_life_demo` 可复现实测（模型 A 7 允许/6 拒绝、模型 B 10/3）；证据
+  `docs/evidence/2027-01-m2-tap-life/`、`docs/VERIFICATION.md` §3.13。
+  **边界**：本项目公开定义的工程近似模型，不冒充 OpenDSS/IEC 标准语义，不推翻既有对照。
+- 结论（2027-01 Unreleased）：原「动作时刻 + 档位逐次一致」严格判据在恒定快照 60/60
+  与时变负荷剖面 46/46 均达到，时变负荷曲线与机械寿命模型两项均完成且有证据；按 SCOPE
+  规则 M2 移入 §3 第 20 项。边界如实保留：负荷倍率为全局统一倍率（非逐负荷/逐相分配、
+  无时变电容/源、无 EMT/动态），机械寿命模型为项目工程近似（非外部标准）。
 
 **M3 RegControl 的 CT rating 直读（2026-12-31，0.6.16 达标关闭并移入 §3 第 17 项）**
 - 原缺口（历史）：原先按属性名查 `dir(dss.RegControls)` 未见 `CTRating`，以为内部系数不可读，

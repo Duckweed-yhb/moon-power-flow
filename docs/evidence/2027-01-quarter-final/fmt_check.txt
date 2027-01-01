@@ -1,0 +1,3 @@
+$ moon fmt --check
+Finished. moon: ran 170 tasks, now up to date
+exit=0
