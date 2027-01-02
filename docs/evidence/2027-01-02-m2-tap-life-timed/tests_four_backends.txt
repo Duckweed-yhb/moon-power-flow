@@ -1,0 +1,7 @@
+# 验证时间: 2027-01-02 19:21:02
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.22
+$ 四后端 moon test（仅摘录 Total tests 行与 exit；js 需把 node 目录加入 PATH）
+native: Total tests: 312, passed: 312, failed: 0. exit=0
+js: Total tests: 312, passed: 312, failed: 0. exit=0
+wasm-gc: Total tests: 312, passed: 312, failed: 0. exit=0
+wasm: Total tests: 312, passed: 312, failed: 0. exit=0

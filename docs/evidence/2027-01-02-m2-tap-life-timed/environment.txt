@@ -1,0 +1,32 @@
+验证时间: 2027-01-02 19:21:02
+环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.22
+git rev-parse HEAD:
+67965b59cbb861302bf1265e3e1e18c2fa385cd5
+
+git log -6 --oneline:
+67965b5 chore(release): 发布 0.6.21（M2 加固与升台阶队列语义修复）
+4d791ee docs(m2): 旧加固证据摘要加修复后更正指路（Unreleased）
+16bbfc9 docs(m2): 升台阶根因诊断证据与队列语义边界/计数更新（Unreleased，300→301）
+30e7d8d fix(regcontrol-timing): 复现并修复升台阶曲线 OpenDSS TIMEDRIVEN 队列语义（Unreleased）
+a5995ca ci/docs: 接入阶跃对照门禁并更新 SCOPE/VERIFICATION/CHANGELOG（Unreleased，候选 0.6.21）
+e8ebc15 feat(m2): 分段常数阶跃剖面示例、OpenDSS 严格对照 53/53 与证据（Unreleased）
+
+git status --short (before adding this evidence):
+ M .github/workflows/ci.yml
+ M CHANGELOG.md
+ M CONTRIBUTION.md
+ M DELIVERY.md
+ M README.md
+ M README_EN.md
+ M dist/regcontrol_timing.mbt
+ M docs/QUARTERLY-2026-11_2027-01.md
+ M docs/ROADMAP.md
+ M docs/SCOPE.md
+ M docs/VERIFICATION.md
+ M moon.mod
+?? dist/regcontrol_timing_life_test.mbt
+?? docs/evidence/2027-01-02-m2-tap-life-timed/
+?? examples/ieee34_timed_life_demo/
+
+moon version:
+moon 0.1.20261207 (454d7df 2026-12-07)

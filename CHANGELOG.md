@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [0.6.22] - 2027-01-02
+
+### 新增（M2 分接头机械寿命约束接入定时调压闭环）
+
+- 新增显式寿命入口 `run_regcontrol_timed_with_life`（恒定负荷快照）与 `run_regcontrol_timed_with_profile_and_life`（带时变负荷剖面）（`dist/regcontrol_timing.mbt`）：参数在 `max_tap_operations` 后接 `life_states : Array[TapLifeState]`（带剖面版在最后接 `profile`），长度必须等于 `specs` 长度，否则返回 `Err(Control(...))`（含 `life_states` 与 `specs length` 原因）；内部复用同一 `run_regcontrol_timed_impl`。旧入口 `run_regcontrol_timed` / `run_regcontrol_timed_with_profile` 的签名、行为与结果完全不变。
+- `TimedRegControlRun` 新增纯加性字段 `life_enabled` / `life_states` / `life_rejections`（旧入口分别为 `false` / `[]` / `[]`）；新增 `TimedLifeRejection`（`tick` / `time_sec` / `controller_index` / `controller_name` / `from_tap` / `to_tap` / `reason` + getters）与 `TimedControlStop::{LifeOperationBudgetExhausted, LifeWearBudgetExhausted}`，`describe()` 为 `"tap life: operation budget exhausted"` / `"tap life: wear budget exhausted"`（与 `TapLifeExhausted::describe` 一致，不复用 `OperationLimitReached`）。
+- 语义：每次真正改档（`after != before`）前调用 `TapLifeState::apply_operation`。成功则更新该控制器寿命状态并照常改档 / 记 `TimedTapEvent` / `operations += 1`；被拒（`OperationBudgetExhausted` 或 `WearBudgetExhausted`）则不改档、不产生事件、`operations` 不增、寿命状态不变，记录一条 `TimedLifeRejection`，该控制器立即终止（`stop_status` 为对应 life 变体，后续采样拍不再尝试），并在拒绝拍同拍重采样提交终态（`elapsed_ticks` 即拒绝拍；带剖面版仍走满 `horizon_sec`，`finished` 为最后采样拍全部终止）；`operations` 只统计成功改档。各控制器寿命状态独立；零预算在首次到期动作即被拒（次数零→`LifeOperationBudgetExhausted`，磨损零→`LifeWearBudgetExhausted`）；返回的 `life_states()` 可保存并跨多次仿真继续传入累计；带剖面倍率仍只作用于星形 `s` 与三角 `s_delta`（含 `LoadZip`），不动并联导纳 / 线路 / 变压器 / 开关 / 根电压 / 源阻抗。分接头寿命模型仍是本项目公开定义的工程近似，非 OpenDSS/IEC 标准语义，不推翻旧对照。
+- 新增白盒测试 11 条（新文件 `dist/regcontrol_timing_life_test.mbt`，四后端 301 → **312/312**）：次数耗尽、磨损耗尽、零预算、拒绝不改状态且可重复、拒绝不改档且无事件、跨调用保存状态累计、控制器独立（与无寿命基线逐事件一致）、恒定 + 剖面两入口（恒定倍率 1.0 与恒定入口逐事件一致；非平凡分段常数剖面倍率变化后终止不动作；输入网络不被改写、末拍负荷按末点倍率缩放、变压器变比仅由档位决定）、参数长度不匹配拒绝（两入口）、新枚举 `describe()` 与原因文案一致、预算充足时新旧入口（恒定与带剖面）结果完全一致且旧入口新字段为空、IEEE 34 仅 creg1a 3 次预算（恰好 3 事件 / 终档 3 / 拒绝 tick 21 `3->4`，其余控制器继续正常终止）、旧入口 IEEE 34 回归锁定（60 事件、终态 13/5/5/12/13/12、`elapsed_ticks=67`、`sweeps=29`）。
+- 新增示例 `examples/ieee34_timed_life_demo` 与证据 `docs/evidence/2027-01-02-m2-tap-life-timed/`（README、示例输出、白盒输出、旧入口回归输出、四后端测试与门禁、环境）；CI examples job 新增该示例运行步骤。
+- 回归：`check_ieee34_timing_opendss.py`（60/60）、`check_ieee34_timing_profile_opendss.py`（46/46）、`check_ieee34_timing_step_opendss.py`（53/53）、OLTC / M8 / M3 / IEEE34 static / IEEE123 全模型脚本、`scripts/check-release.ps1` 全部通过；旧判定 / 容差 / 旧算例 / 旧证据不改。
+- 文档：`docs/SCOPE.md` 校准行、§3 第 20 项与 §5 历史；`docs/ROADMAP.md` M2 行与发布行；`docs/VERIFICATION.md` 新增 §3.15 并更新测试计数与 §6；`README.md`、`README_EN.md`、`DELIVERY.md`、`CONTRIBUTION.md` 0.6.22 说明与测试数；`docs/QUARTERLY-2026-11_2027-01.md` 当前版证据校准到 0.6.22（历史段保留）；`moon.mod` 更新为 `0.6.22`（2027-01-02 发布）。
+
 ## [0.6.21] - 2027-01-02
 
 ### 新增（M2 分段常数阶跃剖面真实外部严格对照）

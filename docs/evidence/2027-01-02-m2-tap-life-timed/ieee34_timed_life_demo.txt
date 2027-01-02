@@ -1,0 +1,75 @@
+# 验证时间: 2027-01-02 19:21:02
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.22
+$ moon run examples/ieee34_timed_life_demo --target native
+tap creg1a 2 ops=2 stop=tap life: wear budget exhausted life_ops=2 life_wear=2 exhausted=true
+tap creg1b 2 ops=2 stop=tap life: operation budget exhausted life_ops=2 life_wear=2 exhausted=true
+tap creg1c 5 ops=5 stop=in compensation band life_ops=5 life_wear=5 exhausted=false
+tap creg2a 16 ops=16 stop=at upper tap limit life_ops=16 life_wear=16 exhausted=false
+tap creg2b 16 ops=16 stop=in compensation band life_ops=16 life_wear=16 exhausted=false
+tap creg2c 12 ops=12 stop=in compensation band life_ops=12 life_wear=12 exhausted=false
+meta life_enabled=true finished=true elapsed_ticks=60 elapsed_seconds=60 sweeps=22 events=53 rejections=2
+reject t=19 controller=creg1a from=2 to=3 reason=tap life: wear budget exhausted
+reject t=19 controller=creg1b from=2 to=3 reason=tap life: operation budget exhausted
+event t=15 controller=creg1a from=0 to=1
+event t=15 controller=creg1b from=0 to=1
+event t=15 controller=creg1c from=0 to=1
+event t=17 controller=creg1a from=1 to=2
+event t=17 controller=creg1b from=1 to=2
+event t=17 controller=creg1c from=1 to=2
+event t=19 controller=creg1c from=2 to=3
+event t=21 controller=creg1c from=3 to=4
+event t=30 controller=creg2a from=0 to=1
+event t=30 controller=creg2b from=0 to=1
+event t=30 controller=creg2c from=0 to=1
+event t=32 controller=creg2a from=1 to=2
+event t=32 controller=creg2b from=1 to=2
+event t=32 controller=creg2c from=1 to=2
+event t=34 controller=creg2a from=2 to=3
+event t=34 controller=creg2b from=2 to=3
+event t=34 controller=creg2c from=2 to=3
+event t=36 controller=creg2a from=3 to=4
+event t=36 controller=creg2b from=3 to=4
+event t=36 controller=creg2c from=3 to=4
+event t=38 controller=creg2a from=4 to=5
+event t=38 controller=creg2b from=4 to=5
+event t=38 controller=creg2c from=4 to=5
+event t=40 controller=creg2a from=5 to=6
+event t=40 controller=creg2b from=5 to=6
+event t=40 controller=creg2c from=5 to=6
+event t=42 controller=creg2a from=6 to=7
+event t=42 controller=creg2b from=6 to=7
+event t=42 controller=creg2c from=6 to=7
+event t=44 controller=creg2a from=7 to=8
+event t=44 controller=creg2b from=7 to=8
+event t=44 controller=creg2c from=7 to=8
+event t=46 controller=creg2a from=8 to=9
+event t=46 controller=creg2b from=8 to=9
+event t=46 controller=creg2c from=8 to=9
+event t=48 controller=creg2a from=9 to=10
+event t=48 controller=creg2b from=9 to=10
+event t=48 controller=creg2c from=9 to=10
+event t=50 controller=creg2a from=10 to=11
+event t=50 controller=creg2b from=10 to=11
+event t=50 controller=creg2c from=10 to=11
+event t=51 controller=creg1c from=4 to=5
+event t=52 controller=creg2a from=11 to=12
+event t=52 controller=creg2b from=11 to=12
+event t=52 controller=creg2c from=11 to=12
+event t=54 controller=creg2a from=12 to=13
+event t=54 controller=creg2b from=12 to=13
+event t=56 controller=creg2a from=13 to=14
+event t=56 controller=creg2b from=13 to=14
+event t=58 controller=creg2a from=14 to=15
+event t=58 controller=creg2b from=14 to=15
+event t=60 controller=creg2a from=15 to=16
+event t=60 controller=creg2b from=15 to=16
+second_run events=0 rejections=2 finished=true elapsed_ticks=15
+second_reject t=15 controller=creg1a from=2 to=3 reason=tap life: wear budget exhausted
+second_reject t=15 controller=creg1b from=2 to=3 reason=tap life: operation budget exhausted
+second_state creg1a ops=2 wear=2 unchanged=true
+second_state creg1b ops=2 wear=2 unchanged=true
+second_state creg1c ops=5 wear=5 unchanged=true
+second_state creg2a ops=16 wear=16 unchanged=true
+second_state creg2b ops=16 wear=16 unchanged=true
+second_state creg2c ops=12 wear=12 unchanged=true
+exit=0
