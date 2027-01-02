@@ -1,0 +1,15 @@
+# 验证时间: 2027-01-02 11:56:56
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.20 (Unreleased hardening candidate 0.6.21)
+$ python scripts/check_ieee34_timing_step_opendss.py
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+profile: piecewise constant t=0s mult=1.0, step to 0.93 at t=40s, step to 0.86 at t=80s, hold to 120s (sample t=0..120, dt=1s)
+library timed step run: events=53 taps={'creg1a': 11, 'creg1b': 4, 'creg1c': 4, 'creg2a': 9, 'creg2b': 10, 'creg2c': 11} meta={'finished': 'true', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '147', 'events': '53'}
+OpenDSS daily shape: npts=121 sinterval=1s PMult=[f(1)..f(120),f(0)] readback verified (t=40 -> 0.93, t=80 -> 0.86); prearmed t=0 total P=-1801.747190 kW
+OpenDSS sampled total P: t=0s P=-1801.747190 kW, t=1s P=-1801.757306 kW, t=40s P=-1841.387790 kW, t=80s P=-1751.210541 kW, t=120s P=-1742.814276 kW
+OpenDSS prearmed t=0 daily timeline: events=53 final taps={'creg1a': 11, 'creg1b': 4, 'creg1c': 4, 'creg2a': 9, 'creg2b': 10, 'creg2c': 11}
+prearmed t=0 strict exact (time + controller + from/to tap, zero offset): True (53/53 events)
+final taps identical: True ({'creg1a': 11, 'creg1b': 4, 'creg1c': 4, 'creg2a': 9, 'creg2b': 10, 'creg2c': 11})
+M2 IEEE 34 timing step criterion: PASS - 53/53 events identical (time + controller + from/to tap, zero offset, prearmed t=0 daily timeline, piecewise-constant load profile 1.0 -> 0.93 at 40 s -> 0.86 at 80 s), final taps 11/4/4/9/10/11 (library) / 11/4/4/9/10/11 (OpenDSS) identical
+exit=0

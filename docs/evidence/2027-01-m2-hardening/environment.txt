@@ -1,0 +1,22 @@
+验证时间: 2027-01-02 11:56:56
+环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.20 (Unreleased hardening candidate 0.6.21)
+git rev-parse HEAD:
+0bc3d915982a210c3a89deec74facb9b1be9916c
+
+git log -6 --oneline:
+0bc3d91 test(m2): 补齐时变负荷剖面与分接头寿命边界白盒（Unreleased，294→300）
+5fa2b59 chore(release): 发布 0.6.20（M2 收口与季度汇总）
+df89ecc docs: 厘清 M2 Unreleased 口径与 tap_life 边界说明，更新验证证据（2027-01-01）
+b15c333 fix(tap-life): 零预算拒绝与相对磨损容差边界，动态对照成功行（Unreleased）
+1ee5e95 docs(m2): M2 收口、季度汇总与最终验证证据（Unreleased，待发 0.6.20）
+796957c feat(m2): 时变负荷剖面 OpenDSS 严格对照、示例与证据（Unreleased）
+
+git status --short (before adding this evidence):
+ M .github/workflows/ci.yml
+ M CHANGELOG.md
+?? docs/evidence/2027-01-m2-hardening/
+?? examples/ieee34_timed_step_demo/
+?? scripts/check_ieee34_timing_step_opendss.py
+
+moon version:
+moon 0.1.20261207 (454d7df 2026-12-07)

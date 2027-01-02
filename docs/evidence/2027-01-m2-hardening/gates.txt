@@ -1,0 +1,14 @@
+# 验证时间: 2027-01-02 11:56:56
+# 环境: Windows 本机; moon.mod version=0.6.20 (Unreleased hardening candidate 0.6.21)
+
+$ moon fmt --check
+Finished. moon: ran 172 tasks, now up to date
+exit=0
+
+$ moon check --target all --deny-warn
+Finished. moon: ran 88 tasks, now up to date
+exit=0
+
+$ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-release.ps1
+release consistency OK: Duckweed/moon-power-flow@0.6.20 [README.md, README_EN.md]
+exit=0

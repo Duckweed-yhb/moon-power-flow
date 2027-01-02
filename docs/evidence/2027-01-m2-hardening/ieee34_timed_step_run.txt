@@ -1,0 +1,64 @@
+# 验证时间: 2027-01-02 11:56:56
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.20 (Unreleased hardening candidate 0.6.21)
+$ moon run examples/ieee34_timed_step_demo --target native
+tap creg1a 11 ops=15
+tap creg1b 4 ops=4
+tap creg1c 4 ops=4
+tap creg2a 9 ops=9
+tap creg2b 10 ops=10
+tap creg2c 11 ops=11
+meta finished=true elapsed_ticks=120 elapsed_seconds=120 sweeps=147 events=53
+event t=15 controller=creg1a from=0 to=1
+event t=15 controller=creg1b from=0 to=1
+event t=15 controller=creg1c from=0 to=1
+event t=17 controller=creg1a from=1 to=2
+event t=17 controller=creg1b from=1 to=2
+event t=17 controller=creg1c from=1 to=2
+event t=19 controller=creg1a from=2 to=3
+event t=19 controller=creg1b from=2 to=3
+event t=19 controller=creg1c from=2 to=3
+event t=21 controller=creg1a from=3 to=4
+event t=21 controller=creg1b from=3 to=4
+event t=21 controller=creg1c from=3 to=4
+event t=23 controller=creg1a from=4 to=5
+event t=25 controller=creg1a from=5 to=6
+event t=27 controller=creg1a from=6 to=7
+event t=29 controller=creg1a from=7 to=8
+event t=30 controller=creg2a from=0 to=1
+event t=30 controller=creg2b from=0 to=1
+event t=30 controller=creg2c from=0 to=1
+event t=31 controller=creg1a from=8 to=9
+event t=32 controller=creg2a from=1 to=2
+event t=32 controller=creg2b from=1 to=2
+event t=32 controller=creg2c from=1 to=2
+event t=33 controller=creg1a from=9 to=10
+event t=34 controller=creg2a from=2 to=3
+event t=34 controller=creg2b from=2 to=3
+event t=34 controller=creg2c from=2 to=3
+event t=35 controller=creg1a from=10 to=11
+event t=36 controller=creg2a from=3 to=4
+event t=36 controller=creg2b from=3 to=4
+event t=36 controller=creg2c from=3 to=4
+event t=37 controller=creg1a from=11 to=12
+event t=38 controller=creg2a from=4 to=5
+event t=38 controller=creg2b from=4 to=5
+event t=38 controller=creg2c from=4 to=5
+event t=39 controller=creg1a from=12 to=13
+event t=40 controller=creg2a from=5 to=6
+event t=40 controller=creg2b from=5 to=6
+event t=40 controller=creg2c from=5 to=6
+event t=42 controller=creg2a from=6 to=7
+event t=42 controller=creg2b from=6 to=7
+event t=42 controller=creg2c from=6 to=7
+event t=44 controller=creg2a from=7 to=8
+event t=44 controller=creg2b from=7 to=8
+event t=44 controller=creg2c from=7 to=8
+event t=46 controller=creg2a from=8 to=9
+event t=46 controller=creg2b from=8 to=9
+event t=46 controller=creg2c from=8 to=9
+event t=48 controller=creg2b from=9 to=10
+event t=48 controller=creg2c from=9 to=10
+event t=50 controller=creg2c from=10 to=11
+event t=95 controller=creg1a from=13 to=12
+event t=97 controller=creg1a from=12 to=11
+exit=0

@@ -1,0 +1,131 @@
+# 验证时间: 2027-01-02 11:56:56
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.20 (Unreleased hardening candidate 0.6.21)
+
+$ python scripts/check_ieee34_timing_opendss.py
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+library timed run: events=60 taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12} meta={'finished': 'true', 'elapsed_ticks': '67', 'elapsed_seconds': '67', 'sweeps': '29', 'events': '60'}
+OpenDSS prearmed t=0 daily timeline: events=60 final taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12}
+OpenDSS standard daily timeline (first Solve t=1s): events=60 final taps={'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12}
+prearmed t=0 strict exact (time + controller + from/to tap, zero offset): True (60/60 events)
+standard daily strict exact after uniform -1.0 s time-origin shift (SolveDaily first sample at t=1s): True (60/60 events)
+final taps identical: True ({'creg1a': 13, 'creg1b': 5, 'creg1c': 5, 'creg2a': 12, 'creg2b': 13, 'creg2c': 12})
+M2 IEEE 34 timing strict criterion: PASS - 60/60 events identical (time + controller + from/to tap, zero offset, prearmed t=0 daily timeline), final taps 13/5/5/12/13/12 identical; standard daily matches with uniform +1.0 s SolveDaily timestamp origin
+exit=0
+
+$ python scripts/check_ieee34_timing_profile_opendss.py
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+profile: linear t=0s mult=1.0 -> t=60s mult=0.85, hold to 120s (sample t=0..120, dt=1s)
+library timed profile run: events=46 taps={'creg1a': 10, 'creg1b': 4, 'creg1c': 3, 'creg2a': 10, 'creg2b': 9, 'creg2c': 10} meta={'finished': 'true', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '141', 'events': '46'}
+OpenDSS daily shape: npts=121 sinterval=1s PMult=[f(1)..f(120),f(0)] prearmed t=0 total P=-1801.747190 kW
+OpenDSS prearmed t=0 daily timeline: events=46 final taps={'creg1a': 10, 'creg1b': 4, 'creg1c': 3, 'creg2a': 10, 'creg2b': 9, 'creg2c': 10}
+prearmed t=0 strict exact (time + controller + from/to tap, zero offset): True (46/46 events)
+final taps identical: True ({'creg1a': 10, 'creg1b': 4, 'creg1c': 3, 'creg2a': 10, 'creg2b': 9, 'creg2c': 10})
+M2 IEEE 34 timing profile criterion: PASS - 46/46 events identical (time + controller + from/to tap, zero offset, prearmed t=0 daily timeline, linear load profile 1.0->0.85 over 60 s then hold), final taps 10/4/3/10/9/10 (library) / 10/4/3/10/9/10 (OpenDSS) identical
+exit=0
+
+$ python scripts/check_oltc_opendss.py
+OpenDSS version: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+MoonBit demo: examples/oltc_opendss_demo (run_oltc, constant-power load)
+
+         raise: OpenDSS tap=+2 v=['1.026336814', '1.026336814', '1.026336814'] | MoonBit tap=+2 v=1.027385697 reached=True moves=2 solves=3 stopped=InBand max_moves=12 | |dtap|=0 |dV|=1.049e-03 pu
+raise_one_move: OpenDSS tap=+1 v=['1.006599572', '1.006599572', '1.006599572'] | MoonBit tap=+1 v=1.007129609 reached=True moves=1 solves=2 stopped=InBand max_moves=1 | |dtap|=0 |dV|=5.300e-04 pu
+         lower: OpenDSS tap=-2 v=['0.996009754', '0.996009754', '0.996009754'] | MoonBit tap=-2 v=0.994970813 reached=True moves=2 solves=3 stopped=InBand max_moves=12 | |dtap|=0 |dV|=1.039e-03 pu
+    limit_high: OpenDSS tap=+6 v=['1.105285781', '1.105285781', '1.105285781'] | MoonBit tap=+6 v=1.108314294 reached=False moves=6 solves=7 stopped=AtUpperLimit max_moves=12 | |dtap|=0 |dV|=3.029e-03 pu
+     limit_low: OpenDSS tap=-6 v=['0.913008933', '0.913008933', '0.913008933'] | MoonBit tap=-6 v=0.909736579 reached=False moves=6 solves=7 stopped=AtLowerLimit max_moves=12 | |dtap|=0 |dV|=3.272e-03 pu
+
+M5 OLTC criterion: PASS - 5 scenarios, max |dtap|=0 (criterion 0), max |dV|=3.272e-03 pu (criterion 0.02 pu); deadband / limits / max-moves scenario exercised, MaxTapChange=1
+Boundary: synthetic balanced two-bus feeder, constant-power load, no LDC (R=X=0), controlmode=static; OpenDSS has no per-controller total-move budget, so max_moves is set ample (12) or exactly the needed 1 (raise_one_move); budget exhaustion is covered by dist/oltc_test.mbt white-box tests.
+exit=0
+
+$ python scripts/check_ieee13_regcontrol_samefeeder_opendss.py
+variant: cases/ieee13/IEEE13-series-regcontrol.dss
+OpenDSS  same-feeder RegControl (controlmode=static): taps= [8, 5, 7]  rg60_pu= ['1.049900', '1.031186', '1.043655']
+MoonBit  LDC closed loop (case_ieee13_reg_profile(1.0)): taps= [8, 5, 7]  rg60_pu= ['1.049909', '1.031190', '1.043662']  in_band= in|in|in  sweeps= 9
+M8 same-feeder RegControl criterion: PASS - stop-tap diff=0 taps (criterion 0), max |dV| at rg60=9.251e-06 pu (criterion 0.0003 pu), all 3 phases in band, 9 MoonBit sweeps
+Boundary: this variant is the MoonBit series-model network (xfm1 and the 634 load bypassed, 671/692 delta loads flattened to wye, 646 unloaded, line charging off); the original full-official-feeder comparison and its KNOWN-DIFFERENCE verdict are unchanged (docs/VERIFICATION.md 3.6).
+exit=0
+
+$ python scripts/check_ieee13_regcontrol_opendss.py
+OpenDSS  RegControl (controlmode=static): taps= [9, 6, 9]  rg60_pu= [1.056033, 1.037386, 1.05605]
+MoonBit  LDC closed loop:                 taps= [8, 5, 7]  rg60_pu= [1.049909, 1.03119, 1.043662]  in_band= in|in|in  sweeps= 9
+RegControl cross-check: KNOWN-DIFFERENCE (not a pass) - 3 phases, max |dtap|=2 (regression bound 2), max |dV| at rg60=1.239e-02 pu (bound 0.02 pu); MoonBit settled in 9 sweeps
+Note: downstream of rg60 the two models differ (xfm1 + 634 load bypassed and delta loads flattened on the MoonBit side), which is why the stop differs by 1-2 taps rather than 0. Because of that difference tap equality is not a well-posed test here, and the 2-tap bound (introduced in c0a5868) just covers the measured difference; it is a regression bound, not an acceptance threshold. Substitute criterion: a same-feeder DSS variant with a 0-tap requirement, implemented by check_ieee13_regcontrol_samefeeder_opendss.py (docs/VERIFICATION.md 3.6.3).
+exit=0
+
+$ python scripts/check_regcontrol_ct_rating_opendss.py
+opendssdirect 0.9.4
+OpenDSS: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+Python: 3.13.5
+
+RegControls attributes: AllNames, CTPrimary, Count, Delay, First, ForwardBand, ForwardR, ForwardVreg, ForwardX, Idx, IsInverseTime, IsReversible, MaxTapChange, MonitoredBus, Name, Next, PTRatio, Reset, ReverseBand, ReverseR, ReverseVreg, ReverseX, TapDelay, TapNumber, TapWinding, Transformer, VoltageLimit, Winding
+field vs property: OpenDSS keeps the value in TRegControlObj.CTRating and maps DSS property CTPrim onto it (Controls_RegControl.pas PropertyOffset[ord(TProp.ctprim)] := ptruint(@obj.CTRating); Sample divides the winding current by CTRating). opendssdirect exposes it as CTPrimary() / ? ctprim.
+
+== Part A: IEEE 13 (controlmode=static, converged) direct CT rating ==
+  reg  CTPrimary  ?ctprim  tap   |Vpt| V  |Vctl| V        band V  in band   drop V |Vctl| secondary   |Vctl| raw
+----------------------------------------------------------------------------------------------------------------
+ reg1      700.0    700.0    9   126.818   121.342 [121.0,123.0]     True    5.476          102.230      5245.16
+ reg2      700.0    700.0    6   124.578   121.028 [121.0,123.0]     True    3.551          108.649      3896.83
+ reg3      700.0    700.0    9   126.820   121.278 [121.0,123.0]     True    5.542          102.446      5525.27
+
+IEEE 13 band check with directly read CTRating: 3/3 in band; counterfactual CT-secondary scaling: 0/3 in band; raw amperes: 0/3 in band
+
+== Part A2: compare the exact direct-read drop with VERIFICATION 3.6.1 reverse intervals ==
+  reg  |I| t1 A     I/CT   drop interval V drop exact V     k interval  k exact         doc k   ok
+------------------------------------------------------------------------------------------------
+ reg1   594.256   0.8489 [ 3.818,  5.818]        5.476 [ 4.497,  6.853]    6.450 [4.50, 6.85] True
+ reg2   434.745   0.6211 [ 1.578,  3.578]        3.551 [ 2.542,  5.762]    5.717 [2.54, 5.76] True
+ reg3   625.084   0.8930 [ 3.820,  5.820]        5.542 [ 4.278,  6.517]    6.206 [4.28, 6.52] True
+(I/CT uses the terminal-1 winding current read as CurrentsMagAng()[0] by derive_regcontrol_ct_scale.py; the exact complex check above uses the controlled-winding terminal current OpenDSS RegControl.Sample reads.)
+
+== Part B: redo VERIFICATION 3.6 comparison with direct-read CTRating ==
+OpenDSS direct-read CTRating: {'reg1': 700.0, 'reg2': 700.0, 'reg3': 700.0}
+OpenDSS  RegControl (controlmode=static): taps=[9, 6, 9] rg60_pu=[1.056033, 1.037386, 1.05605]
+MoonBit  LDC closed loop (profile ct_prim=700, equals direct read): taps=[8, 5, 7] rg60_pu=[1.049909, 1.03119, 1.043662] in_band=in|in|in sweeps=9
+3.6 redo with direct-read CT rating: KNOWN-DIFFERENCE (not a pass, unchanged) - max |dtap|=2 (regression bound 2), max |dV|=rg60 1.239e-02 pu (bound 0.02 pu)
+
+== Part C: IEEE 34 Mod 2 (controlmode=static, converged) direct CT rating ==
+    name  CTPrimary  ?ctprim  PTRatio  tap   |Vpt| V  |Vctl| V        band V  in band |Vctl| secondary   |Vctl| raw
+----------------------------------------------------------------------------------------------------------------------
+  creg1a      100.0    100.0    120.0   13   122.600   121.163 [121.0,123.0]     True          115.436        51.81
+  creg1b      100.0    100.0    120.0    5   122.818   121.672 [121.0,123.0]     True          117.109        53.53
+  creg1c      100.0    100.0    120.0    5   122.243   121.196 [121.0,123.0]     True          117.035        60.36
+  creg2a      100.0    100.0    120.0   12   124.162   123.311 [123.0,125.0]     True          119.917        53.29
+  creg2b      100.0    100.0    120.0   12   124.559   123.684 [123.0,125.0]     True          120.198        57.38
+  creg2c      100.0    100.0    120.0   12   124.152   123.296 [123.0,125.0]     True          119.892        62.73
+
+IEEE 34 band check with directly read CTRating: 6/6 in band; counterfactual CT-secondary scaling: 0/6 in band; raw amperes: 0/6 in band
+
+M3 PASS: internal CTRating is directly readable via CTPrim / RegControls.CTPrimary() (IEEE 13: 3x 700 A, IEEE 34: 6x 100 A); exact reconstruction puts |Vcontrol| inside the dead band 9/9 with the direct-read rating and 0/9 with CT-secondary or raw-ampere scaling; the exact drop matches the reverse-derived §3.6.1 intervals 3/3; §3.6 comparison redone with the direct-read value keeps its OLD numbers and KNOWN-DIFFERENCE verdict (max 2 taps / 1.239e-2 pu).
+exit=0
+
+$ python scripts/check_ieee34_opendss.py
+official counts: {"buses": 56, "capacitors": 2, "line_charging_edges": 51, "lines": 51, "loads": 38, "loads_delta": 20, "loads_model1": 20, "loads_model2": 11, "loads_model5": 7, "loads_single_phase": 33, "loads_three_phase": 5, "loads_wye": 18, "network_edges": 55, "regcontrols": 6, "regulator_banks": 2, "regulators": 6, "transformer_branches": 4, "transformers": 8}
+partial: {"loads_model1_constant_power": 20, "loads_model2_zip": 11, "loads_model5_zip": 7, "loads_zip_applied": 18, "regcontrols_closed_loop": 6, "regulators_dynamic": 6, "regulators_fixed_default_tap": 0, "source_series_impedance_modeled": 1, "station_transformers_delta_wye": 1, "station_transformers_wye_wye": 1}
+[opendss reference] iterations=35 control_iterations=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[moonbit baseline] iterations=16 control_iters=9 taps={"creg1a": 13, "creg1b": 5, "creg1c": 5, "creg2a": 12, "creg2b": 12, "creg2c": 12}
+[IEEE 34 comparison] max |dV|=1.730434e-05 pu @ 890.1; max |dI|=2.950491e-03 pu @ l5.1; max |dVUF|=1.564627e-04 pp @ 888
+IEEE 34 criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\01-北冥\08-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-ieee34\baseline.json
+exit=0
+
+$ python scripts/check_ieee123_full.py
+official counts: {"buses": 132, "capacitors": 4, "line_charging_edges": 126, "line_elements": 126, "linecode_lines": 118, "loads": 91, "loads_delta": 7, "loads_model1": 59, "loads_model2": 17, "loads_model5": 15, "loads_single_phase": 89, "loads_three_phase": 2, "loads_wye": 84, "network_edges": 131, "regcontrols": 7, "regulator_branches": 4, "regulators": 7, "switches": 8, "transformer_branches": 5, "transformers": 8, "xfm1": 1}
+partial: {"capacitors_loaded": 4, "line_elements_loaded": 126, "loads_loaded": 91, "loads_model1_constant_power": 59, "loads_model2_zip": 17, "loads_model5_zip": 15, "loads_zip_applied": 32, "loads_zip_voltage_sensitive_applied": 32, "regcontrol_measurement": "winding=2 (secondary) PT/CT/R+X, taps stepped to settle (delay recorded, static loop uses control ticks = 0)", "regcontrol_windings": [2], "regcontrols_closed_loop": 7, "regcontrols_delay_sec": [15.0], "regcontrols_loaded": 7, "regcontrols_tap_delay_sec": [2.0], "regulator_branches": 4, "regulators_dynamic": 7, "regulators_fixed_default_tap": 0, "regulators_loaded": 7, "source_series_impedance_modeled": 1, "switches_loaded": 8, "xfm1_connection": "delta-delta", "xfm1_delta_delta_modeled": 1, "xfm1_loaded": 1, "xfm1_modeled_as_wye_equivalent": 0, "xfm1_zero_sequence_blocked": 1}
+[moonbit baseline] iterations=10 solver max |dV|=1.373e-11 pu max |I0|=58.849010 A @ l115 VUF max=1.061458 % @ 160
+[opendss reference] iterations=18 max |I0|=58.851012 A @ sw1 VUF max=1.061497 % @ 160
+[trend comparison new 0.6.9] max |dV|=5.486210e-06 pu @ 83.1; max |dI|=2.412898e-05 pu @ l115.3; max |dVUF|=1.555525e-04 pp @ 300
+[trend comparison previous 0.6.8] max |dV|=1.695597e-02 pu; max |dI|=9.739914e-03 pu; max |dVUF|=4.919258e-02 pp
+[regcontrol taps] moonbit={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6} opendss={"creg1a": 6, "creg2a": 0, "creg3a": 2, "creg3c": 0, "creg4a": 10, "creg4b": 4, "creg4c": 6}
+M1b full-model baseline written; max|dV| criterion (<=5e-3 pu): PASS
+[defensive fixed-tap XFM1-only vs OpenDSS controlmode=off] max |dV|=2.464782e-03 pu @ 114.1; max |dI|=9.739914e-03 pu @ l115.1; max |dVUF|=4.919258e-02 pp @ 95
+defensive fixed-tap XFM1-only criterion (max|dV| <=5e-3 pu): PASS
+wrote E:\future\yhb\01-北冥\08-竞赛\MoonBit-Hackathon\2026-11\moon-power-flow\docs\evidence\2026-12-19-xfm1-regcontrol\baseline.json
+exit=0
