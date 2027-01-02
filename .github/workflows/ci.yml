@@ -95,6 +95,10 @@ jobs:
       # M2：分接头机械寿命模型演示（跨仿真累计预算，非 OpenDSS/IEC 标准语义）
       - name: Run examples/tap_life_demo (tap mechanical life model)
         run: moon run examples/tap_life_demo --target native
+      # M2：定时闭环显式机械寿命约束入口示例（IEEE 34 真实馈线 + 明确寿命预算，
+      # 演示磨损/次数耗尽拒绝与跨调用保存状态；非 OpenDSS/IEC 标准语义）
+      - name: Run examples/ieee34_timed_life_demo (tap life in timed loop)
+        run: moon run examples/ieee34_timed_life_demo --target native
       # 显式四线制算例（本仓自建、4 导体、根中性点经 1e-6 欧线路接地）：OpenDSS 参考解 vs
       # sweep4 逐导体对照。4x4 矩阵来自同一份 JSON，两侧不各写常量。
       - name: Compare explicit four-wire case with OpenDSS

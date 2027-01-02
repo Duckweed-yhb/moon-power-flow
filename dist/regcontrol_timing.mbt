@@ -23,6 +23,8 @@ pub enum TimedControlStop {
   AtLowerLimit
   OperationLimitReached
   Pending
+  LifeOperationBudgetExhausted
+  LifeWearBudgetExhausted
 }
 
 ///|
@@ -33,7 +35,59 @@ pub fn TimedControlStop::describe(self : TimedControlStop) -> String {
     AtLowerLimit => "at lower tap limit"
     OperationLimitReached => "tap operation limit reached"
     Pending => "pending at horizon"
+    LifeOperationBudgetExhausted => "tap life: operation budget exhausted"
+    LifeWearBudgetExhausted => "tap life: wear budget exhausted"
   }
+}
+
+///|
+/// 因机械寿命预算被拒绝的一次动作尝试（不产生 `TimedTapEvent`，档位与寿命
+/// 状态均不改变）。`from_tap` 是当前档位，`to_tap` 是本来要尝试的下一档。
+pub struct TimedLifeRejection {
+  tick : Int32
+  time_sec : Double
+  controller_index : Int32
+  controller_name : String
+  from_tap : Int32
+  to_tap : Int32
+  reason : TapLifeExhausted
+}
+
+///|
+pub fn TimedLifeRejection::tick(self : TimedLifeRejection) -> Int32 {
+  self.tick
+}
+
+///|
+pub fn TimedLifeRejection::time_sec(self : TimedLifeRejection) -> Double {
+  self.time_sec
+}
+
+///|
+pub fn TimedLifeRejection::controller_index(self : TimedLifeRejection) -> Int32 {
+  self.controller_index
+}
+
+///|
+pub fn TimedLifeRejection::controller_name(self : TimedLifeRejection) -> String {
+  self.controller_name
+}
+
+///|
+pub fn TimedLifeRejection::from_tap(self : TimedLifeRejection) -> Int32 {
+  self.from_tap
+}
+
+///|
+pub fn TimedLifeRejection::to_tap(self : TimedLifeRejection) -> Int32 {
+  self.to_tap
+}
+
+///|
+pub fn TimedLifeRejection::reason(
+  self : TimedLifeRejection,
+) -> TapLifeExhausted {
+  self.reason
 }
 
 ///|
@@ -86,6 +140,11 @@ pub fn TimedTapEvent::direction(self : TimedTapEvent) -> Int32 {
 
 ///|
 /// 定时闭环结果：最终网络 / 潮流解 / 控制器终态 / 动作次数 / 事件序列。
+///
+/// 新增寿命字段（0.6.22，纯加性）：`life_enabled` / `life_states` /
+/// `life_rejections`。旧入口不启用寿命约束时分别为 `false` / `[]` / `[]`；
+/// 显式寿命入口返回更新后的逐控制器纯值状态与拒绝记录，供调用方保存并
+/// 跨多次仿真继续使用。
 pub struct TimedRegControlRun {
   network : DistNet
   result : SweepOk
@@ -99,6 +158,9 @@ pub struct TimedRegControlRun {
   elapsed_ticks : Int32
   elapsed_sec : Double
   finished : Bool
+  life_enabled : Bool
+  life_states : Array[TapLifeState]
+  life_rejections : Array[TimedLifeRejection]
 }
 
 ///|
@@ -135,11 +197,36 @@ pub fn TimedRegControlRun::in_band(self : TimedRegControlRun) -> Array[Bool] {
 
 ///|
 /// 逐控制器终止状态：InBand / AtUpperLimit / AtLowerLimit /
-/// OperationLimitReached / Pending（到 horizon 仍未动作完）。
+/// OperationLimitReached / Pending（到 horizon 仍未动作完）/
+/// LifeOperationBudgetExhausted / LifeWearBudgetExhausted（仅显式寿命入口）。
 pub fn TimedRegControlRun::stop_status(
   self : TimedRegControlRun,
 ) -> Array[TimedControlStop] {
   self.stop
+}
+
+///|
+/// 本次运行是否启用了显式机械寿命约束入口（旧入口为 `false`）。
+pub fn TimedRegControlRun::life_enabled(self : TimedRegControlRun) -> Bool {
+  self.life_enabled
+}
+
+///|
+/// 运行结束后的逐控制器机械寿命状态（顺序与输入 specs / life_states 一致）；
+/// 旧入口未启用寿命时为空数组。调用方可保存并跨多次仿真继续传入。
+pub fn TimedRegControlRun::life_states(
+  self : TimedRegControlRun,
+) -> Array[TapLifeState] {
+  self.life_states
+}
+
+///|
+/// 本次运行中因机械寿命预算被拒绝的动作尝试记录（每个控制器最多 1 条，
+/// 首次拒绝后该控制器即终止，档位与寿命状态不变）。
+pub fn TimedRegControlRun::life_rejections(
+  self : TimedRegControlRun,
+) -> Array[TimedLifeRejection] {
+  self.life_rejections
 }
 
 ///|
@@ -180,7 +267,8 @@ pub fn TimedRegControlRun::elapsed_seconds(self : TimedRegControlRun) -> Double 
 }
 
 ///|
-/// 是否在 horizon 内进入终止状态（InBand / 上下限 / OperationLimitReached）。
+/// 是否在 horizon 内进入终止状态（InBand / 上下限 / OperationLimitReached /
+/// 显式寿命入口的 LifeOperationBudgetExhausted / LifeWearBudgetExhausted）。
 pub fn TimedRegControlRun::finished(self : TimedRegControlRun) -> Bool {
   self.finished
 }
@@ -189,6 +277,14 @@ pub fn TimedRegControlRun::finished(self : TimedRegControlRun) -> Bool {
 /// 是否到 horizon 时仍未全部终止（存在 Pending 控制器）。
 pub fn TimedRegControlRun::horizon_reached(self : TimedRegControlRun) -> Bool {
   !self.finished
+}
+
+///|
+fn timed_life_reason_stop(reason : TapLifeExhausted) -> TimedControlStop {
+  match reason {
+    OperationBudgetExhausted => TimedControlStop::LifeOperationBudgetExhausted
+    WearBudgetExhausted => TimedControlStop::LifeWearBudgetExhausted
+  }
 }
 
 ///|
@@ -248,6 +344,57 @@ pub fn run_regcontrol_timed(
     horizon_sec,
     max_tap_operations,
     None,
+    None,
+  )
+}
+
+///|
+/// 带显式机械寿命约束的定时控制闭环（恒定负荷快照）。
+///
+/// 与 `run_regcontrol_timed` 相同的参数与定时语义，额外为每个控制器传入
+/// 跨多次仿真保存的机械寿命状态 `life_states`（长度必须与 `specs` 相同，
+/// 顺序一致，否则返回 `Err(Control(...))` 并说明原因）。每次真正要改变档位
+/// （`after != before`）时先调用 `TapLifeState::apply_operation`：
+///
+/// - 成功：消耗一次动作 / 磨损，更新该控制器的寿命状态，然后照常改档并
+///   产生 `TimedTapEvent`；
+/// - 被拒绝（`OperationBudgetExhausted` 或 `WearBudgetExhausted`）：不改档、
+///   不产生 `TimedTapEvent`、`operations` 不增加、寿命状态保持不变；记录一条
+///   `TimedLifeRejection`（`tick` / `time_sec` / 控制器 / 原档位 / 试图到达
+///   的档位 / 原因），该控制器立即终止，`stop_status` 为
+///   `LifeOperationBudgetExhausted` / `LifeWearBudgetExhausted`（**不会**复用
+///   `OperationLimitReached`），后续采样拍不再尝试该控制器；
+/// - 各控制器寿命状态相互独立；零预算从第一次到期动作即被拒绝（不产生事件）。
+///
+/// 返回的 `life_states()` 是本次消耗后的逐控制器状态，调用方可保存并传入下一次
+/// 仿真继续累计；`life_enabled()` 为 `true`，`life_rejections()` 按发生顺序
+/// 记录拒绝（每个控制器最多 1 条）。`finished()` 语义与 `run_regcontrol_timed`
+/// 相同（horizon 内所有控制器进入终止状态，含寿命终止）。这是本项目公开定义的
+/// 工程近似模型，不是 OpenDSS / IEC 标准语义。
+pub fn run_regcontrol_timed_with_life(
+  net : DistNet,
+  topo : Topology,
+  specs : Array[RegControlSpec],
+  zone : ZoneBase,
+  tol : Double,
+  max_iter : Int32,
+  dt_sec : Double,
+  horizon_sec : Double,
+  max_tap_operations : Int32,
+  life_states : Array[TapLifeState],
+) -> Result[TimedRegControlRun, RegControlErr] {
+  run_regcontrol_timed_impl(
+    net,
+    topo,
+    specs,
+    zone,
+    tol,
+    max_iter,
+    dt_sec,
+    horizon_sec,
+    max_tap_operations,
+    None,
+    Some(life_states),
   )
 }
 
@@ -288,6 +435,47 @@ pub fn run_regcontrol_timed_with_profile(
     horizon_sec,
     max_tap_operations,
     Some(profile),
+    None,
+  )
+}
+
+///|
+/// 带显式时变负荷剖面与显式机械寿命约束的定时控制闭环。
+///
+/// 参数与语义为 `run_regcontrol_timed_with_life` 与
+/// `run_regcontrol_timed_with_profile` 的组合：每个采样拍先按剖面倍率缩放
+/// 星形负荷 `s` 与三角支路负荷 `s_delta`（`LoadZip` 系数、并联导纳、线路、
+/// 变压器、开关、根电压与源阻抗不变），重解潮流后再评估控制器；到期动作时
+/// 先经 `TapLifeState::apply_operation` 申请寿命预算，拒绝则不改档、不产生
+/// 事件、寿命状态不变并令该控制器终止（`LifeOperationBudgetExhausted` /
+/// `LifeWearBudgetExhausted`），记录 `TimedLifeRejection`。带剖面运行仍走完
+/// 整个 `horizon_sec`，`finished()` 表示最后一个采样拍全部控制器处于终止状态
+/// （含寿命终止）；`life_states()` 返回本次消耗后的状态供跨调用保存复用。
+pub fn run_regcontrol_timed_with_profile_and_life(
+  net : DistNet,
+  topo : Topology,
+  specs : Array[RegControlSpec],
+  zone : ZoneBase,
+  tol : Double,
+  max_iter : Int32,
+  dt_sec : Double,
+  horizon_sec : Double,
+  max_tap_operations : Int32,
+  life_states : Array[TapLifeState],
+  profile : TimedLoadProfile,
+) -> Result[TimedRegControlRun, RegControlErr] {
+  run_regcontrol_timed_impl(
+    net,
+    topo,
+    specs,
+    zone,
+    tol,
+    max_iter,
+    dt_sec,
+    horizon_sec,
+    max_tap_operations,
+    Some(profile),
+    Some(life_states),
   )
 }
 
@@ -303,6 +491,7 @@ fn run_regcontrol_timed_impl(
   horizon_sec : Double,
   max_tap_operations : Int32,
   profile : TimedLoadProfile?,
+  life_states : Array[TapLifeState]?,
 ) -> Result[TimedRegControlRun, RegControlErr] {
   if dt_sec != dt_sec || dt_sec <= 0.0 || dt_sec > 1.0e308 {
     return Err(Control("dt_sec must be a positive finite number"))
@@ -358,6 +547,30 @@ fn run_regcontrol_timed_impl(
       )
     }
   }
+  let life_enabled = match life_states {
+    Some(_) => true
+    None => false
+  }
+  let life_cur : Array[TapLifeState] = []
+  match life_states {
+    Some(ls) => {
+      if ls.length() != specs.length() {
+        return Err(
+          Control(
+            "life_states: length must match specs length (got " +
+            ls.length().to_string() +
+            ", expected " +
+            specs.length().to_string() +
+            ")",
+          ),
+        )
+      }
+      for st in ls {
+        life_cur.push(st)
+      }
+    }
+    None => ()
+  }
   let active : Array[RegControlSpec] = []
   for s in specs {
     active.push(s)
@@ -383,6 +596,9 @@ fn run_regcontrol_timed_impl(
   let handle_live : Array[Bool] = []
   let handle_due : Array[Int32] = []
   let orphan_dues : Array[Array[Int32]] = []
+  let life_reps : Array[TimedLifeRejection] = []
+  let life_terminated : Array[Bool] = []
+  let life_stop_status : Array[TimedControlStop] = []
   for p in 0..<n {
     in_band.push(false)
     stop.push(TimedControlStop::Pending)
@@ -397,6 +613,8 @@ fn run_regcontrol_timed_impl(
     handle_live.push(false)
     handle_due.push(0)
     orphan_dues.push([])
+    life_terminated.push(false)
+    life_stop_status.push(TimedControlStop::Pending)
   }
   let has_profile = match profile {
     Some(_) => true
@@ -463,6 +681,13 @@ fn run_regcontrol_timed_impl(
         if limit_hit[p] {
           stop[p] = TimedControlStop::OperationLimitReached
           dirs[p] = 0
+        } else if life_terminated[p] {
+          stop[p] = life_stop_status[p]
+          dirs[p] = 0
+          pending_dir[p] = 0
+          armed[p] = false
+          handle_live[p] = false
+          orphan_dues[p] = []
         } else {
           let dir = if status is RaiseTap {
             1
@@ -510,7 +735,8 @@ fn run_regcontrol_timed_impl(
         if !(inb ||
           status is AtUpperLimit ||
           status is AtLowerLimit ||
-          limit_hit[p]) {
+          limit_hit[p] ||
+          life_terminated[p]) {
           all_terminal = false
         }
       }
@@ -530,8 +756,12 @@ fn run_regcontrol_timed_impl(
       // Sample_DoControlActions: expired TapDelay follow-up entries are popped
       // with PendingTapChange = 0 (no tap change, Armed reset).
       let mut changed = false
+      let mut rejected_now = false
       for p in 0..<n {
         if limit_hit[p] {
+          handle_live[p] = false
+          orphan_dues[p] = []
+        } else if life_terminated[p] {
           handle_live[p] = false
           orphan_dues[p] = []
         } else {
@@ -581,24 +811,63 @@ fn run_regcontrol_timed_impl(
               } else {
                 comp.lower_tap()
               }
-              active[p] = active[p].with_compensator(next_comp)
-              let after = active[p].tap()
+              let candidate = active[p].with_compensator(next_comp)
+              let after = candidate.tap()
               if after != before {
-                operations[p] += 1
-                events.push({
-                  tick,
-                  time_sec: tick.to_double() * dt_sec,
-                  controller_index: p,
-                  controller_name: active[p].name(),
-                  from_tap: before,
-                  to_tap: after,
-                  direction: dir_now,
-                })
-                changed = true
-              }
-              // DoPendingAction TIMEDRIVEN: PendingTapChange <> 0 pushes a
-              // TapDelay follow-up action (without saving its queue handle).
-              if pending_dir[p] != 0 {
+                // Life budget is requested only for a real tap change
+                // (after != before). A rejection leaves tap, operations and
+                // life state untouched, records one rejection, and terminates
+                // this controller for the rest of the run.
+                let mut allowed = true
+                if life_enabled {
+                  match life_cur[p].apply_operation() {
+                    Ok(next) => life_cur[p] = next
+                    Err(reason) => {
+                      allowed = false
+                      rejected_now = true
+                      life_terminated[p] = true
+                      let stop_st = timed_life_reason_stop(reason)
+                      life_stop_status[p] = stop_st
+                      stop[p] = stop_st
+                      dirs[p] = 0
+                      pending_dir[p] = 0
+                      armed[p] = false
+                      handle_live[p] = false
+                      orphan_dues[p] = []
+                      life_reps.push({
+                        tick,
+                        time_sec: tick.to_double() * dt_sec,
+                        controller_index: p,
+                        controller_name: active[p].name(),
+                        from_tap: before,
+                        to_tap: after,
+                        reason,
+                      })
+                    }
+                  }
+                }
+                if allowed {
+                  active[p] = candidate
+                  operations[p] += 1
+                  events.push({
+                    tick,
+                    time_sec: tick.to_double() * dt_sec,
+                    controller_index: p,
+                    controller_name: active[p].name(),
+                    from_tap: before,
+                    to_tap: after,
+                    direction: dir_now,
+                  })
+                  changed = true
+                  // DoPendingAction TIMEDRIVEN: PendingTapChange <> 0 pushes a
+                  // TapDelay follow-up action (without saving its queue handle).
+                  if pending_dir[p] != 0 {
+                    orphan_dues[p].push(tick + tap_delay_ticks[p])
+                  } else {
+                    armed[p] = false
+                  }
+                }
+              } else if pending_dir[p] != 0 {
                 orphan_dues[p].push(tick + tap_delay_ticks[p])
               } else {
                 armed[p] = false
@@ -621,6 +890,11 @@ fn run_regcontrol_timed_impl(
         }
         sweeps += 1
         // Re-sample at the same tick; loop again.
+      } else if rejected_now {
+        // A rejected life action did not change the network, but re-sample the
+        // same tick so the terminated controller's stop status is committed
+        // and `all_terminal` is observed at the rejection tick.
+        ()
       } else {
         tick_done = true
       }
@@ -630,6 +904,7 @@ fn run_regcontrol_timed_impl(
     }
     tick += 1
   }
+  let life_out : Array[TapLifeState] = if life_enabled { life_cur } else { [] }
   Ok({
     network: current_net,
     result: current_solved,
@@ -643,5 +918,8 @@ fn run_regcontrol_timed_impl(
     elapsed_ticks,
     elapsed_sec,
     finished,
+    life_enabled,
+    life_states: life_out,
+    life_rejections: life_reps,
   })
 }
