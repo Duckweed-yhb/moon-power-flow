@@ -2,6 +2,19 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [Unreleased]（0.6.21 候选加固，2027-01-02；未打 tag / 未发布）
+
+### 新增（M2 分段常数阶跃剖面真实外部严格对照）
+
+- 新增分段常数（阶跃）负荷剖面示例 `examples/ieee34_timed_step_demo` 与严格外部对照 `scripts/check_ieee34_timing_step_opendss.py`（opendssdirect 0.9.4，无桩，exit 0）：IEEE 34 Mod 2、`dt=1s`、`horizon=120s`、`max_tap_operations=100`、`tol=1e-10`、`max_iter=300`；剖面为分段常数 `1.0`（t=0..40 s）→ `0.93`（t=40..80 s）→ `0.86`（t=80..120 s），两步降负荷使动作序列与终态区别于恒定快照基线（60 事件、终态 `13/5/5/12/13/12`）与线性斜坡（46 事件、终态 `10/4/3/10/9/10`）。OpenDSS 侧仍用 `LoadShape.default` `npts=121`、`sinterval=1`、`PMult=[f(1),…,f(120),f(0)]`（实测 daily 索引 t=0 读末点）并回读校验 PMult 与 `t=40 -> 0.93`、`t=80 -> 0.86`；t=0 预采样总有功 `-1801.747190 kW`（与恒定/线性对照一致），采样总有功 `t=40 s -1841.387790 kW`、`t=80 s -1751.210541 kW`、`t=120 s -1742.814276 kW` 证明阶跃曲线生效；`set mode=daily → stepsize=1s → number=1 → controlmode=time` 回读断言不变。结果：**53/53 事件（时刻 + 控制器 + from/to 档位）零偏移严格一致**、终态抽头 `11/4/4/9/10/11` 一致；库内 `finished=true`、`elapsed_ticks=120`、`sweeps=147`、53 事件；旧恒定 60/60 与线性 46/46 脚本/判定/证据原样保留。
+- 证据：`docs/evidence/2027-01-m2-hardening/`（README、新脚本输出、示例输出、白盒输出、旧对照/回归脚本复跑、四后端测试与门禁、环境）；CI examples job 新增 `check_ieee34_timing_step_opendss.py` 步骤。
+
+### 测试（新 API 边界与鲁棒性白盒，294 → 300）
+
+- 新增 6 条白盒测试（`dist/regcontrol_load_profile_test.mbt` 4 条 + `dist/tap_life_test.mbt` 2 条，四后端 294 → **300/300**）：单点剖面与首尾钳制（含首点不在 0、负时间、±Inf、NaN 时间确定性钳到首点）、0 与极大/极小合法倍率（1e308 / 1e-300）取值；±Inf 时间/倍率拒绝与 100001 点表上限拒绝；闭环零负荷与 1e-300 极小倍率运行、输入网络不被改写、末拍缩放、1e308 极大倍率返回结构化错误而非 panic；旧入口 `run_regcontrol_timed` 5 字段回归锁定（终态 [4]、4 事件、`elapsed_ticks=3`、`sweep_count=5`、`operations=[4]`）；分接头寿命 ±Inf/负每次磨损拒绝、极小每次磨损（1e-300 预算 3e-300）、接近预算（0.999999999999）、相对容差内超预算钳制、累计浮点误差（0.1×3 钳到 0.3）、纯值状态不变性与零预算优先级。
+- 未发现需要修改实现代码的真实缺陷；本轮未改求解器核心、容差、旧算例输入、旧判定或旧证据；`moon.mod` 保持 `0.6.20`（本轮仅本地 `[Unreleased]` 候选，待确认后再发布 0.6.21）。
+- 文档：`docs/VERIFICATION.md` 新增 §3.14（阶跃外部对照真实数字与边界白盒）并更新测试计数；`docs/SCOPE.md` §3 第 20 项补充阶跃证据与边界、校准行；`docs/ROADMAP.md` 更新 M2 行与未发布说明；`DELIVERY.md`、`README.md`、`README_EN.md`、`CONTRIBUTION.md` 测试数 300 与调用方式。
+
 ## [0.6.20] - 2027-01-01
 
 ### 新增（M2 剩余两项：时变负荷剖面与分接头机械寿命模型；M2 已随 0.6.20 发布并移入 SCOPE §3 第 20 项）

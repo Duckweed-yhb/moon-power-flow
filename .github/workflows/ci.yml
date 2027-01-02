@@ -87,6 +87,11 @@ jobs:
       # 预采样 t=0 时间轴 46/46 事件零偏移一致；脚本会调 moon run examples/ieee34_timed_profile_demo）
       - name: Compare IEEE 34 Mod 2 timed control with time-varying load profile (OpenDSS)
         run: python3 scripts/check_ieee34_timing_profile_opendss.py
+      # M2 维护加固：分段常数（阶跃）负荷剖面严格对照（1.0→0.93@40s→0.86@80s，
+      # 预采样 t=0 时间轴 53/53 事件零偏移一致、终态 11/4/4/9/10/11 一致；
+      # 脚本会调 moon run examples/ieee34_timed_step_demo --target native）
+      - name: Compare IEEE 34 Mod 2 timed control with stepped load profile (OpenDSS)
+        run: python3 scripts/check_ieee34_timing_step_opendss.py
       # M2：分接头机械寿命模型演示（跨仿真累计预算，非 OpenDSS/IEC 标准语义）
       - name: Run examples/tap_life_demo (tap mechanical life model)
         run: moon run examples/tap_life_demo --target native
