@@ -1,0 +1,20 @@
+验证时间: 2027-01-02 13:20:28
+环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); moon.mod version=0.6.20 (Unreleased hardening candidate 0.6.21)
+git rev-parse HEAD:
+a5995ca536b542845cf5516c50e059961c699017
+
+git log -4 --oneline:
+a5995ca ci/docs: 接入阶跃对照门禁并更新 SCOPE/VERIFICATION/CHANGELOG（Unreleased，候选 0.6.21）
+e8ebc15 feat(m2): 分段常数阶跃剖面示例、OpenDSS 严格对照 53/53 与证据（Unreleased）
+0bc3d91 test(m2): 补齐时变负荷剖面与分接头寿命边界白盒（Unreleased，294→300）
+5fa2b59 chore(release): 发布 0.6.20（M2 收口与季度汇总）
+
+git status --short (before adding upstep-probe evidence; 0.6.21 working tree changes):
+ M dist/regcontrol_load_profile_test.mbt
+ M dist/regcontrol_timing.mbt
+?? docs/evidence/2027-01-m2-hardening/upstep-probe/
+?? examples/ieee34_timed_upstep_probe/
+?? scripts/diagnose_ieee34_timing_upstep_opendss.py
+
+moon version:
+moon 0.1.20261207 (454d7df 2026-12-07)

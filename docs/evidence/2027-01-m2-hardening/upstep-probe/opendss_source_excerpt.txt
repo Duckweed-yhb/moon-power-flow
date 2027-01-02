@@ -1,0 +1,244 @@
+OpenDSS source mirror excerpts (diagnostic provenance)
+Mirror: https://github.com/dss-extensions/dss_capi (branch master)
+Retrieved: 2027-01-02; master commit: f5728aec36becd20c19ad2dfc98fa8cf181f8835
+Version reported by opendssdirect 0.9.4: DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723
+Line numbers refer to the raw source files.
+
+==== src/Controls/RegControl.pas ====
+---- lines 748-832 ----
+748: procedure TRegControlObj.DoPendingAction(const Code, ProxyHdl: Integer);
+749: // 2-23-00 Modified to change one tap at a time
+750: var
+751:     TapChangeToMake: Double;
+752:     tr: TControlledTransformerObj;
+753:     solution: TSolutionObj;
+754: begin
+755:     solution := ActiveCircuit.Solution;
+756:     case Code of
+757:         ACTION_TAPCHANGE:
+758:         begin
+759:             if (DebugTrace) then
+760:                 RegWriteDebugRecord(Format('+++ %.6g s: Handling TapChange = %.8g', [solution.DynaVars.t, PendingTapChange]));
+761: 
+762:             if PendingTapChange = 0.0 then  // Check to make sure control has not reset
+763:                 Armed := FALSE
+764:             else
+765:             begin
+766:                 tr := Transformer();
+767:                 // Transformer PresentTap property automatically limits tap
+768:                 case solution.ControlMode of
+769:                     CTRLSTATIC:
+770:                     begin
+771:                         TapChangeToMake := AtLeastOneTap(PendingTapChange, tr.TapIncrement[TapWinding]);
+772:                         if (DebugTrace) then
+773:                             RegWriteTraceRecord(TapChangeToMake);
+774:                         tr.PresentTap[TapWinding] := tr.PresentTap[TapWinding] + TapChangeToMake;
+775:                         if ShowEventLog then
+776:                             AppendtoEventLog('Regulator.' + ControlledElement.Name, Format(' Changed %d taps to %-.6g.', [Lastchange, tr.PresentTap[TapWinding]]));
+777:                         PendingTapChange := 0.0;  // Reset to no change.  Program will determine if another needed.
+778:                         Armed := FALSE;
+779:                     end;
+780: 
+781:                     EVENTDRIVEN:
+782:                     begin
+783:                         TapChangeToMake := OneInDirectionOf(Self, FPendingTapChange, tr.TapIncrement[TapWinding]);
+784:                         if (DebugTrace) then
+785:                             RegWriteTraceRecord(TapChangeToMake);
+786:                         tr.PresentTap[TapWinding] := tr.PresentTap[TapWinding] + TapChangeToMake;
+787:                         if ShowEventLog then 
+788:                             AppendtoEventLog('Regulator.' + ControlledElement.Name, Format(' Changed %d tap to %-.6g.',[Lastchange, tr.PresentTap[TapWinding]]));
+789:                         if DebugTrace then
+790:                             RegWriteDebugRecord(Format('--- Regulator.%s Changed %d tap to %-.6g.', [ControlledElement.Name, Lastchange, tr.PresentTap[TapWinding]]));
+791: 
+792:                         if PendingTapChange <> 0.0 then
+793:                             ActiveCircuit.ControlQueue.Push(TapDelay, 0, 0, Self)
+794:                         else
+795:                             Armed := FALSE;
+796:                     end;
+797: 
+798:                     TIMEDRIVEN:
+799:                     begin
+800:                         TapChangeToMake := OneInDirectionOf(Self, FPendingTapChange, tr.TapIncrement[TapWinding]);
+801:                         if (DebugTrace) then
+802:                             RegWriteTraceRecord(TapChangeToMake);
+803:                         tr.PresentTap[TapWinding] := tr.PresentTap[TapWinding] + TapChangeToMake;
+804:                         if ShowEventLog then
+805:                             AppendtoEventLog('Regulator.' + ControlledElement.Name, Format(' Changed %d tap to %-.6g.', [Lastchange, tr.PresentTap[TapWinding]]));
+806:                         if (DebugTrace) then
+807:                             RegWriteDebugRecord(Format('--- Regulator.%s Changed %d tap to %-.6g.', [ControlledElement.Name, Lastchange, tr.PresentTap[TapWinding]]));
+808: 
+809:                         if PendingTapChange <> 0.0 then
+810:                             ActiveCircuit.ControlQueue.Push(TapDelay, 0, 0, Self)
+811:                         else
+812:                             Armed := FALSE;
+813:                     end;
+814: 
+815:                     MULTIRATE:
+816:                     begin
+817:                         TapChangeToMake := OneInDirectionOf(Self, FPendingTapChange, tr.TapIncrement[TapWinding]);
+818:                         if (DebugTrace) then
+819:                             RegWriteTraceRecord(TapChangeToMake);
+820:                         tr.PresentTap[TapWinding] := tr.PresentTap[TapWinding] + TapChangeToMake;
+821:                         if ShowEventLog then
+822:                             AppendtoEventLog('Regulator.' + ControlledElement.Name, Format(' Changed %d tap to %-.6g.', [Lastchange, tr.PresentTap[TapWinding]]));
+823:                         if (DebugTrace) then
+824:                             RegWriteDebugRecord(Format('--- Regulator.%s Changed %d tap to %-.6g.', [ControlledElement.Name, Lastchange, tr.PresentTap[TapWinding]]));
+825: 
+826:                         if PendingTapChange <> 0.0 then
+827:                             ActiveCircuit.ControlQueue.Push(TapDelay, 0, 0, Self)
+828:                         else
+829:                             Armed := FALSE;
+830:                     end;
+831: 
+832:                 end;
+
+---- lines 1082-1135 ----
+1082:         TapChangeIsNeeded := TRUE
+1083:     else
+1084:         TapChangeIsNeeded := FALSE;
+1085: 
+1086:     if Vlimitactive then
+1087:         if (Vlocalbus > Vlimit) then
+1088:             TapChangeIsNeeded := TRUE;
+1089: 
+1090:     if TapChangeIsNeeded then
+1091:     begin
+1092:         // Compute tapchange
+1093:         Vboost := (VregTest - Vactual);
+1094:         if Vlimitactive then
+1095:             if (Vlocalbus > Vlimit) then
+1096:                 Vboost := (Vlimit - Vlocalbus);
+1097:         BoostNeeded := Vboost * PTRatio / ControlledTransformer.BaseVoltage[ElementTerminal];  // per unit Winding boost needed
+1098:         Increment := ControlledTransformer.TapIncrement[TapWinding];
+1099:         PendingTapChange := Round(BoostNeeded / Increment) * Increment;  // Make sure it is an even increment
+1100: 
+1101:         // If Tap is another winding or in REVERSE MODE, it has to move the other way to accomplish the change
+1102:         if (TapWinding <> ElementTerminal) or InReverseMode then
+1103:             PendingTapChange := -PendingTapChange;
+1104: 
+1105:         // Send Initial Tap Change message to control queue
+1106:         // Add Delay time to solution control queue
+1107:         if (PendingTapChange <> 0.0) and not Armed then
+1108:         begin
+1109:             // Now see if any tap change is possible in desired direction  Else ignore
+1110:             if PendingTapChange > 0.0 then
+1111:             begin
+1112:                 if ControlledTransformer.PresentTap[TapWinding] < ControlledTransformer.MaxTap[TapWinding] then
+1113:                 begin
+1114:                     ControlActionHandle := ActiveCircuit.ControlQueue.Push(ComputeTimeDelay(Vactual), ACTION_TAPCHANGE, 0, Self);
+1115:                     Armed := TRUE;  // Armed to change taps
+1116:                 end;
+1117:             end
+1118:             else
+1119:             begin
+1120:                 if ControlledTransformer.PresentTap[TapWinding] > ControlledTransformer.MinTap[TapWinding] then
+1121:                 begin
+1122:                     ControlActionHandle := ActiveCircuit.ControlQueue.Push(ComputeTimeDelay(Vactual), ACTION_TAPCHANGE, 0, Self);
+1123:                     Armed := TRUE;  // Armed to change taps
+1124:                 end;
+1125:             end;
+1126:         end;
+1127:     end // If TapChangeIsNeeded
+1128:     else
+1129:     begin // Reset if back in band.
+1130:         PendingTapChange := 0.0;
+1131:         if Armed then
+1132:         begin
+1133:             ActiveCircuit.ControlQueue.Delete(ControlActionHandle);
+1134:             Armed := FALSE;
+1135:             ControlActionHandle := 0;
+
+---- lines 1292-1297 ----
+1292: function TRegControlObj.ComputeTimeDelay(Vavg: Double): Double;
+1293: begin
+1294:     if inversetime then
+1295:         Result := TimeDelay / Min(10.0, (2.0 * Abs(Vreg - Vavg) / Bandwidth))
+1296:     else
+1297:         Result := TimeDelay;
+
+==== src/Common/ControlQueue.pas ====
+---- lines 98-106 ----
+98: function TControlQueue.Push(const Delay: Double; const Code: EControlAction; const ProxyHdl: Integer; const Owner: TControlElem): Integer;
+99: begin
+100:     Result := DSS.ActiveCircuit.ControlQueue.Push(DSS.ActiveCircuit.solution.DynaVars.intHour, DSS.ActiveCircuit.solution.DynaVars.t + Delay, Code, ProxyHdl, Owner);
+101: end;
+102: 
+103: function TControlQueue.Push(const Delay: Double; const Code, ProxyHdl: Integer; const Owner: TControlElem): Integer;
+104: begin
+105:     Result := DSS.ActiveCircuit.ControlQueue.Push(DSS.ActiveCircuit.solution.DynaVars.intHour, DSS.ActiveCircuit.solution.DynaVars.t + Delay, Code, ProxyHdl, Owner);
+106: end;
+
+---- lines 330-355 ----
+330: function TControlQueue.DoActions(const Hour: Integer; const sec: Double): Boolean;
+331: 
+332: // Do all actions having an action time <= t
+333: 
+334: var
+335:     pElem: TControlElem;
+336:     t: TTimeRec;
+337:     Code,
+338:     hdl,
+339:     ProxyHdl: Integer;
+340: 
+341: begin
+342:     Result := FALSE;
+343:     if ActionList.Count > 0 then
+344:     begin
+345:         t.Hour := Hour;
+346:         t.Sec := Sec;
+347:         pElem := Pop(t, Code, ProxyHdl, hdl);
+348:         while pElem <> NIL do
+349:         begin
+350:             if (DebugTrace) then
+351:                 WriteTraceRecord(pElem.Name, Code, pelem.dbltraceParameter, Format('Pop Handle %d Do Action', [Hdl]));
+352:             pElem.DoPendingAction(code, ProxyHdl);
+353:             Result := TRUE;
+354:             pElem := Pop(t, Code, ProxyHdl, hdl);
+355:         end;
+
+==== src/Common/Solution.pas ====
+---- lines 1178-1205 ----
+1178: procedure TSolutionObj.SolveSnap();  // solve for now once
+1179: var
+1180:     TotalIterations: Integer;
+1181: begin
+1182:     SnapShotInit();
+1183:     TotalIterations := 0;
+1184:    {$IFDEF MSWINDOWS}
+1185:     QueryPerformanceCounter(SolveStartTime);
+1186:    {$ELSE}
+1187:     SolveStartTime := GetTickCount64;
+1188:    {$ENDIF}
+1189:     repeat
+1190:         Inc(ControlIteration);
+1191: 
+1192:         SolveCircuit();  // Do circuit solution w/o checking controls
+1193:         // Now Check controls
+1194:         DSS.SignalEvent(TAltDSSEvent.Legacy_CheckControls);
+1195:         CheckControls;
+1196: 
+1197:         // For reporting max iterations per control iteration
+1198:         if Iteration > MostIterationsDone then
+1199:             MostIterationsDone := Iteration;
+1200: 
+1201:         TotalIterations := TotalIterations + Iteration;
+1202: 
+1203:     until ControlActionsDone or (ControlIteration >= MaxControlIterations);
+1204: 
+1205:     if not ControlActionsDone and (ControlIteration >= MaxControlIterations) then
+
+---- lines 1996-2008 ----
+1996: procedure TSolutionObj.Sample_DoControlActions;
+1997: begin
+1998:     if ControlMode = CONTROLSOFF then
+1999:         ControlActionsDone := TRUE
+2000:     else
+2001:     begin
+2002:         SampleControlDevices();
+2003:         DoControlActions();
+2004: 
+2005:         // This variable lets control devices know the bus list has changed
+2006:         ckt.Control_BusNameRedefined := FALSE;  // Reset until next change
+2007:     end;
+2008: end;
+

@@ -1,0 +1,205 @@
+# 验证时间: 2027-01-02 13:20:28
+# 环境: Windows 本机; Python 3.13.5; opendssdirect.py 0.9.4 (DSS C-API 0.14.5 rev 87d85c26, OpenDSS SVN 3723); 0.6.21 候选工作树（含 dist/regcontrol_timing.mbt OpenDSS 队列语义修复）
+$ python scripts/diagnose_ieee34_timing_upstep_opendss.py
+DIAGNOSTIC RECORD (non-acceptance gate): IEEE 34 up-step queue probe
+OpenDSS: DSS C-API Library version 0.14.5 revision 87d85c2622c8281b92255335bc7c09b11191b21d based on OpenDSS SVN 3723 [FPC 3.2.2] (64-bit build) MVMULT INCREMENTAL_Y CONTEXT_API PM 20240329033747; License Status: Open 
+DSS-Python version: 0.15.7
+OpenDSSDirect.py version: 0.9.4
+profile parameters: piecewise-constant t=0 mult=1.0, then (t1,m1), (t2,m2), hold to 120 s; dt=1 s; tol=1e-10; max_iter=300
+
+=== upstep_A [(0.0, 1.0), (30.0, 1.06), (75.0, 0.94)] ===
+library: piecewise-constant t=0 mult=1.0, t=30 mult=1.06, t=75 mult=0.94, horizon=120
+library meta: events=75 taps={'creg1a': 14, 'creg1b': 5, 'creg1c': 6, 'creg2a': 10, 'creg2b': 11, 'creg2c': 11} meta={'finished': 'false', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '156', 'events': '75'}
+OpenDSS: events=75 taps={'creg1a': 14, 'creg1b': 5, 'creg1c': 6, 'creg2a': 10, 'creg2b': 11, 'creg2c': 11} converged_all=True tolerance=not exposed by opendssdirect 0.9.4 (model uses OpenDSS default) max_iterations=15 max_control_iterations=10 observed_max_solver_iterations=7 prearmed_t0_total_P=-1801.747190 kW
+first mismatch: none
+DIAGNOSTIC strict exact (time + controller + from/to tap, zero offset): True (75/75 events); final taps identical: True
+  event[00] MATCH OpenDSS={'t': 15.0, 'controller': 'creg1a', 'from': 0, 'to': 1} library={'t': 15.0, 'controller': 'creg1a', 'from': 0, 'to': 1}
+  event[01] MATCH OpenDSS={'t': 15.0, 'controller': 'creg1b', 'from': 0, 'to': 1} library={'t': 15.0, 'controller': 'creg1b', 'from': 0, 'to': 1}
+  event[02] MATCH OpenDSS={'t': 15.0, 'controller': 'creg1c', 'from': 0, 'to': 1} library={'t': 15.0, 'controller': 'creg1c', 'from': 0, 'to': 1}
+  event[03] MATCH OpenDSS={'t': 17.0, 'controller': 'creg1a', 'from': 1, 'to': 2} library={'t': 17.0, 'controller': 'creg1a', 'from': 1, 'to': 2}
+  event[04] MATCH OpenDSS={'t': 17.0, 'controller': 'creg1b', 'from': 1, 'to': 2} library={'t': 17.0, 'controller': 'creg1b', 'from': 1, 'to': 2}
+  event[05] MATCH OpenDSS={'t': 17.0, 'controller': 'creg1c', 'from': 1, 'to': 2} library={'t': 17.0, 'controller': 'creg1c', 'from': 1, 'to': 2}
+  event[06] MATCH OpenDSS={'t': 19.0, 'controller': 'creg1a', 'from': 2, 'to': 3} library={'t': 19.0, 'controller': 'creg1a', 'from': 2, 'to': 3}
+  event[07] MATCH OpenDSS={'t': 19.0, 'controller': 'creg1b', 'from': 2, 'to': 3} library={'t': 19.0, 'controller': 'creg1b', 'from': 2, 'to': 3}
+  event[08] MATCH OpenDSS={'t': 19.0, 'controller': 'creg1c', 'from': 2, 'to': 3} library={'t': 19.0, 'controller': 'creg1c', 'from': 2, 'to': 3}
+  event[09] MATCH OpenDSS={'t': 21.0, 'controller': 'creg1a', 'from': 3, 'to': 4} library={'t': 21.0, 'controller': 'creg1a', 'from': 3, 'to': 4}
+  event[10] MATCH OpenDSS={'t': 21.0, 'controller': 'creg1b', 'from': 3, 'to': 4} library={'t': 21.0, 'controller': 'creg1b', 'from': 3, 'to': 4}
+  event[11] MATCH OpenDSS={'t': 21.0, 'controller': 'creg1c', 'from': 3, 'to': 4} library={'t': 21.0, 'controller': 'creg1c', 'from': 3, 'to': 4}
+  event[12] MATCH OpenDSS={'t': 23.0, 'controller': 'creg1a', 'from': 4, 'to': 5} library={'t': 23.0, 'controller': 'creg1a', 'from': 4, 'to': 5}
+  event[13] MATCH OpenDSS={'t': 25.0, 'controller': 'creg1a', 'from': 5, 'to': 6} library={'t': 25.0, 'controller': 'creg1a', 'from': 5, 'to': 6}
+  event[14] MATCH OpenDSS={'t': 27.0, 'controller': 'creg1a', 'from': 6, 'to': 7} library={'t': 27.0, 'controller': 'creg1a', 'from': 6, 'to': 7}
+  event[15] MATCH OpenDSS={'t': 29.0, 'controller': 'creg1a', 'from': 7, 'to': 8} library={'t': 29.0, 'controller': 'creg1a', 'from': 7, 'to': 8}
+  event[16] MATCH OpenDSS={'t': 30.0, 'controller': 'creg2a', 'from': 0, 'to': 1} library={'t': 30.0, 'controller': 'creg2a', 'from': 0, 'to': 1}
+  event[17] MATCH OpenDSS={'t': 30.0, 'controller': 'creg2b', 'from': 0, 'to': 1} library={'t': 30.0, 'controller': 'creg2b', 'from': 0, 'to': 1}
+  event[18] MATCH OpenDSS={'t': 30.0, 'controller': 'creg2c', 'from': 0, 'to': 1} library={'t': 30.0, 'controller': 'creg2c', 'from': 0, 'to': 1}
+  event[19] MATCH OpenDSS={'t': 31.0, 'controller': 'creg1a', 'from': 8, 'to': 9} library={'t': 31.0, 'controller': 'creg1a', 'from': 8, 'to': 9}
+  event[20] MATCH OpenDSS={'t': 32.0, 'controller': 'creg2a', 'from': 1, 'to': 2} library={'t': 32.0, 'controller': 'creg2a', 'from': 1, 'to': 2}
+  event[21] MATCH OpenDSS={'t': 32.0, 'controller': 'creg2b', 'from': 1, 'to': 2} library={'t': 32.0, 'controller': 'creg2b', 'from': 1, 'to': 2}
+  event[22] MATCH OpenDSS={'t': 32.0, 'controller': 'creg2c', 'from': 1, 'to': 2} library={'t': 32.0, 'controller': 'creg2c', 'from': 1, 'to': 2}
+  event[23] MATCH OpenDSS={'t': 33.0, 'controller': 'creg1a', 'from': 9, 'to': 10} library={'t': 33.0, 'controller': 'creg1a', 'from': 9, 'to': 10}
+  event[24] MATCH OpenDSS={'t': 34.0, 'controller': 'creg2a', 'from': 2, 'to': 3} library={'t': 34.0, 'controller': 'creg2a', 'from': 2, 'to': 3}
+  event[25] MATCH OpenDSS={'t': 34.0, 'controller': 'creg2b', 'from': 2, 'to': 3} library={'t': 34.0, 'controller': 'creg2b', 'from': 2, 'to': 3}
+  event[26] MATCH OpenDSS={'t': 34.0, 'controller': 'creg2c', 'from': 2, 'to': 3} library={'t': 34.0, 'controller': 'creg2c', 'from': 2, 'to': 3}
+  event[27] MATCH OpenDSS={'t': 35.0, 'controller': 'creg1a', 'from': 10, 'to': 11} library={'t': 35.0, 'controller': 'creg1a', 'from': 10, 'to': 11}
+  event[28] MATCH OpenDSS={'t': 36.0, 'controller': 'creg2a', 'from': 3, 'to': 4} library={'t': 36.0, 'controller': 'creg2a', 'from': 3, 'to': 4}
+  event[29] MATCH OpenDSS={'t': 36.0, 'controller': 'creg2b', 'from': 3, 'to': 4} library={'t': 36.0, 'controller': 'creg2b', 'from': 3, 'to': 4}
+  event[30] MATCH OpenDSS={'t': 36.0, 'controller': 'creg2c', 'from': 3, 'to': 4} library={'t': 36.0, 'controller': 'creg2c', 'from': 3, 'to': 4}
+  event[31] MATCH OpenDSS={'t': 37.0, 'controller': 'creg1a', 'from': 11, 'to': 12} library={'t': 37.0, 'controller': 'creg1a', 'from': 11, 'to': 12}
+  event[32] MATCH OpenDSS={'t': 38.0, 'controller': 'creg2a', 'from': 4, 'to': 5} library={'t': 38.0, 'controller': 'creg2a', 'from': 4, 'to': 5}
+  event[33] MATCH OpenDSS={'t': 38.0, 'controller': 'creg2b', 'from': 4, 'to': 5} library={'t': 38.0, 'controller': 'creg2b', 'from': 4, 'to': 5}
+  event[34] MATCH OpenDSS={'t': 38.0, 'controller': 'creg2c', 'from': 4, 'to': 5} library={'t': 38.0, 'controller': 'creg2c', 'from': 4, 'to': 5}
+  event[35] MATCH OpenDSS={'t': 39.0, 'controller': 'creg1a', 'from': 12, 'to': 13} library={'t': 39.0, 'controller': 'creg1a', 'from': 12, 'to': 13}
+  event[36] MATCH OpenDSS={'t': 40.0, 'controller': 'creg2a', 'from': 5, 'to': 6} library={'t': 40.0, 'controller': 'creg2a', 'from': 5, 'to': 6}
+  event[37] MATCH OpenDSS={'t': 40.0, 'controller': 'creg2b', 'from': 5, 'to': 6} library={'t': 40.0, 'controller': 'creg2b', 'from': 5, 'to': 6}
+  event[38] MATCH OpenDSS={'t': 40.0, 'controller': 'creg2c', 'from': 5, 'to': 6} library={'t': 40.0, 'controller': 'creg2c', 'from': 5, 'to': 6}
+  event[39] MATCH OpenDSS={'t': 41.0, 'controller': 'creg1a', 'from': 13, 'to': 14} library={'t': 41.0, 'controller': 'creg1a', 'from': 13, 'to': 14}
+  event[40] MATCH OpenDSS={'t': 42.0, 'controller': 'creg2a', 'from': 6, 'to': 7} library={'t': 42.0, 'controller': 'creg2a', 'from': 6, 'to': 7}
+  event[41] MATCH OpenDSS={'t': 42.0, 'controller': 'creg2b', 'from': 6, 'to': 7} library={'t': 42.0, 'controller': 'creg2b', 'from': 6, 'to': 7}
+  event[42] MATCH OpenDSS={'t': 42.0, 'controller': 'creg2c', 'from': 6, 'to': 7} library={'t': 42.0, 'controller': 'creg2c', 'from': 6, 'to': 7}
+  event[43] MATCH OpenDSS={'t': 43.0, 'controller': 'creg1a', 'from': 14, 'to': 15} library={'t': 43.0, 'controller': 'creg1a', 'from': 14, 'to': 15}
+  event[44] MATCH OpenDSS={'t': 44.0, 'controller': 'creg2a', 'from': 7, 'to': 8} library={'t': 44.0, 'controller': 'creg2a', 'from': 7, 'to': 8}
+  event[45] MATCH OpenDSS={'t': 44.0, 'controller': 'creg2b', 'from': 7, 'to': 8} library={'t': 44.0, 'controller': 'creg2b', 'from': 7, 'to': 8}
+  event[46] MATCH OpenDSS={'t': 44.0, 'controller': 'creg2c', 'from': 7, 'to': 8} library={'t': 44.0, 'controller': 'creg2c', 'from': 7, 'to': 8}
+  event[47] MATCH OpenDSS={'t': 45.0, 'controller': 'creg1b', 'from': 4, 'to': 5} library={'t': 45.0, 'controller': 'creg1b', 'from': 4, 'to': 5}
+  event[48] MATCH OpenDSS={'t': 45.0, 'controller': 'creg1c', 'from': 4, 'to': 5} library={'t': 45.0, 'controller': 'creg1c', 'from': 4, 'to': 5}
+  event[49] MATCH OpenDSS={'t': 46.0, 'controller': 'creg2a', 'from': 8, 'to': 9} library={'t': 46.0, 'controller': 'creg2a', 'from': 8, 'to': 9}
+  event[50] MATCH OpenDSS={'t': 46.0, 'controller': 'creg2b', 'from': 8, 'to': 9} library={'t': 46.0, 'controller': 'creg2b', 'from': 8, 'to': 9}
+  event[51] MATCH OpenDSS={'t': 46.0, 'controller': 'creg2c', 'from': 8, 'to': 9} library={'t': 46.0, 'controller': 'creg2c', 'from': 8, 'to': 9}
+  event[52] MATCH OpenDSS={'t': 47.0, 'controller': 'creg1c', 'from': 5, 'to': 6} library={'t': 47.0, 'controller': 'creg1c', 'from': 5, 'to': 6}
+  event[53] MATCH OpenDSS={'t': 48.0, 'controller': 'creg2a', 'from': 9, 'to': 10} library={'t': 48.0, 'controller': 'creg2a', 'from': 9, 'to': 10}
+  event[54] MATCH OpenDSS={'t': 48.0, 'controller': 'creg2b', 'from': 9, 'to': 10} library={'t': 48.0, 'controller': 'creg2b', 'from': 9, 'to': 10}
+  event[55] MATCH OpenDSS={'t': 48.0, 'controller': 'creg2c', 'from': 9, 'to': 10} library={'t': 48.0, 'controller': 'creg2c', 'from': 9, 'to': 10}
+  event[56] MATCH OpenDSS={'t': 50.0, 'controller': 'creg2a', 'from': 10, 'to': 11} library={'t': 50.0, 'controller': 'creg2a', 'from': 10, 'to': 11}
+  event[57] MATCH OpenDSS={'t': 50.0, 'controller': 'creg2b', 'from': 10, 'to': 11} library={'t': 50.0, 'controller': 'creg2b', 'from': 10, 'to': 11}
+  event[58] MATCH OpenDSS={'t': 50.0, 'controller': 'creg2c', 'from': 10, 'to': 11} library={'t': 50.0, 'controller': 'creg2c', 'from': 10, 'to': 11}
+  event[59] MATCH OpenDSS={'t': 52.0, 'controller': 'creg2a', 'from': 11, 'to': 12} library={'t': 52.0, 'controller': 'creg2a', 'from': 11, 'to': 12}
+  event[60] MATCH OpenDSS={'t': 52.0, 'controller': 'creg2b', 'from': 11, 'to': 12} library={'t': 52.0, 'controller': 'creg2b', 'from': 11, 'to': 12}
+  event[61] MATCH OpenDSS={'t': 52.0, 'controller': 'creg2c', 'from': 11, 'to': 12} library={'t': 52.0, 'controller': 'creg2c', 'from': 11, 'to': 12}
+  event[62] MATCH OpenDSS={'t': 54.0, 'controller': 'creg2a', 'from': 12, 'to': 13} library={'t': 54.0, 'controller': 'creg2a', 'from': 12, 'to': 13}
+  event[63] MATCH OpenDSS={'t': 54.0, 'controller': 'creg2b', 'from': 12, 'to': 13} library={'t': 54.0, 'controller': 'creg2b', 'from': 12, 'to': 13}
+  event[64] MATCH OpenDSS={'t': 54.0, 'controller': 'creg2c', 'from': 12, 'to': 13} library={'t': 54.0, 'controller': 'creg2c', 'from': 12, 'to': 13}
+  event[65] MATCH OpenDSS={'t': 69.0, 'controller': 'creg1b', 'from': 5, 'to': 6} library={'t': 69.0, 'controller': 'creg1b', 'from': 5, 'to': 6}
+  event[66] MATCH OpenDSS={'t': 90.0, 'controller': 'creg1a', 'from': 15, 'to': 14} library={'t': 90.0, 'controller': 'creg1a', 'from': 15, 'to': 14}
+  event[67] MATCH OpenDSS={'t': 90.0, 'controller': 'creg1b', 'from': 6, 'to': 5} library={'t': 90.0, 'controller': 'creg1b', 'from': 6, 'to': 5}
+  event[68] MATCH OpenDSS={'t': 105.0, 'controller': 'creg2a', 'from': 13, 'to': 12} library={'t': 105.0, 'controller': 'creg2a', 'from': 13, 'to': 12}
+  event[69] MATCH OpenDSS={'t': 105.0, 'controller': 'creg2b', 'from': 13, 'to': 12} library={'t': 105.0, 'controller': 'creg2b', 'from': 13, 'to': 12}
+  event[70] MATCH OpenDSS={'t': 105.0, 'controller': 'creg2c', 'from': 13, 'to': 12} library={'t': 105.0, 'controller': 'creg2c', 'from': 13, 'to': 12}
+  event[71] MATCH OpenDSS={'t': 107.0, 'controller': 'creg2a', 'from': 12, 'to': 11} library={'t': 107.0, 'controller': 'creg2a', 'from': 12, 'to': 11}
+  event[72] MATCH OpenDSS={'t': 107.0, 'controller': 'creg2b', 'from': 12, 'to': 11} library={'t': 107.0, 'controller': 'creg2b', 'from': 12, 'to': 11}
+  event[73] MATCH OpenDSS={'t': 107.0, 'controller': 'creg2c', 'from': 12, 'to': 11} library={'t': 107.0, 'controller': 'creg2c', 'from': 12, 'to': 11}
+  event[74] MATCH OpenDSS={'t': 109.0, 'controller': 'creg2a', 'from': 11, 'to': 10} library={'t': 109.0, 'controller': 'creg2a', 'from': 11, 'to': 10}
+
+STATE / BAND MARGIN TABLE (profile upstep_A):
+  pre-t42 (lib snap t=42 vs ODSS post-Solve t=41)
+    creg1a: tap lib=14 odss=14 | lib_v=121.022515838 odss_v=121.021935762 diff=+0.000580076 V | band=[121.0,123.0] margin lib=+0.022515838 V odss=+0.021935762 V
+    creg1b: tap lib=4 odss=4 | lib_v=120.564487748 odss_v=120.564427997 diff=+0.000059751 V | band=[121.0,123.0] margin lib=-0.435512252 V odss=-0.435572003 V
+    creg1c: tap lib=4 odss=4 | lib_v=120.123390696 odss_v=120.123272973 diff=+0.000117724 V | band=[121.0,123.0] margin lib=-0.876609304 V odss=-0.876727027 V
+    creg2a: tap lib=6 odss=6 | lib_v=118.577425610 odss_v=118.576684573 diff=+0.000741037 V | band=[123.0,125.0] margin lib=-4.422574390 V odss=-4.423315427 V
+    creg2b: tap lib=6 odss=6 | lib_v=117.822641018 odss_v=117.822494251 diff=+0.000146767 V | band=[123.0,125.0] margin lib=-5.177358982 V odss=-5.177505749 V
+    creg2c: tap lib=6 odss=6 | lib_v=117.584680912 odss_v=117.584466365 diff=+0.000214547 V | band=[123.0,125.0] margin lib=-5.415319088 V odss=-5.415533635 V
+  pre-t43 (lib snap t=43 vs ODSS post-Solve t=42)
+    creg1a: tap lib=14 odss=14 | lib_v=120.957793959 odss_v=120.957153826 diff=+0.000640132 V | band=[121.0,123.0] margin lib=-0.042206041 V odss=-0.042846174 V
+    creg1b: tap lib=4 odss=4 | lib_v=120.526346233 odss_v=120.526044012 diff=+0.000302221 V | band=[121.0,123.0] margin lib=-0.473653767 V odss=-0.473955988 V
+    creg1c: tap lib=4 odss=4 | lib_v=120.068000204 odss_v=120.067797150 diff=+0.000203054 V | band=[121.0,123.0] margin lib=-0.931999796 V odss=-0.932202850 V
+    creg2a: tap lib=7 odss=7 | lib_v=119.188904173 odss_v=119.188024219 diff=+0.000879954 V | band=[123.0,125.0] margin lib=-3.811095827 V odss=-3.811975781 V
+    creg2b: tap lib=7 odss=7 | lib_v=118.469401161 odss_v=118.468827510 diff=+0.000573651 V | band=[123.0,125.0] margin lib=-4.530598839 V odss=-4.531172490 V
+    creg2c: tap lib=7 odss=7 | lib_v=118.200505501 odss_v=118.200132970 diff=+0.000372530 V | band=[123.0,125.0] margin lib=-4.799494499 V odss=-4.799867030 V
+  post-t43? (lib snap t=57 vs ODSS post-Solve t=57)
+    creg1a: tap lib=15 odss=15 | lib_v=121.231356168 odss_v=121.231061541 diff=+0.000294627 V | band=[121.0,123.0] margin lib=+0.231356168 V odss=+0.231061541 V
+    creg1b: tap lib=5 odss=5 | lib_v=120.984598694 odss_v=120.984530933 diff=+0.000067761 V | band=[121.0,123.0] margin lib=-0.015401306 V odss=-0.015469067 V
+    creg1c: tap lib=6 odss=6 | lib_v=121.084911114 odss_v=121.084861562 diff=+0.000049552 V | band=[121.0,123.0] margin lib=+0.084911114 V odss=+0.084861562 V
+    creg2a: tap lib=13 odss=13 | lib_v=123.544488398 odss_v=123.544064619 diff=+0.000423779 V | band=[123.0,125.0] margin lib=+0.544488398 V odss=+0.544064619 V
+    creg2b: tap lib=13 odss=13 | lib_v=123.079871132 odss_v=123.079720505 diff=+0.000150626 V | band=[123.0,125.0] margin lib=+0.079871132 V odss=+0.079720505 V
+    creg2c: tap lib=13 odss=13 | lib_v=123.317032701 odss_v=123.316930567 diff=+0.000102134 V | band=[123.0,125.0] margin lib=+0.317032701 V odss=+0.316930567 V
+
+=== upstep_B [(0.0, 1.0), (30.0, 1.03), (75.0, 0.9)] ===
+library: piecewise-constant t=0 mult=1.0, t=30 mult=1.03, t=75 mult=0.9, horizon=120
+library meta: events=68 taps={'creg1a': 12, 'creg1b': 5, 'creg1c': 5, 'creg2a': 11, 'creg2b': 10, 'creg2c': 11} meta={'finished': 'true', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '153', 'events': '68'}
+OpenDSS: events=68 taps={'creg1a': 12, 'creg1b': 5, 'creg1c': 5, 'creg2a': 11, 'creg2b': 10, 'creg2c': 11} converged_all=True tolerance=not exposed by opendssdirect 0.9.4 (model uses OpenDSS default) max_iterations=15 max_control_iterations=10 observed_max_solver_iterations=6 prearmed_t0_total_P=-1801.747190 kW
+first mismatch: none
+DIAGNOSTIC strict exact (time + controller + from/to tap, zero offset): True (68/68 events); final taps identical: True
+  event[00] MATCH OpenDSS={'t': 15.0, 'controller': 'creg1a', 'from': 0, 'to': 1} library={'t': 15.0, 'controller': 'creg1a', 'from': 0, 'to': 1}
+  event[01] MATCH OpenDSS={'t': 15.0, 'controller': 'creg1b', 'from': 0, 'to': 1} library={'t': 15.0, 'controller': 'creg1b', 'from': 0, 'to': 1}
+  event[02] MATCH OpenDSS={'t': 15.0, 'controller': 'creg1c', 'from': 0, 'to': 1} library={'t': 15.0, 'controller': 'creg1c', 'from': 0, 'to': 1}
+  event[03] MATCH OpenDSS={'t': 17.0, 'controller': 'creg1a', 'from': 1, 'to': 2} library={'t': 17.0, 'controller': 'creg1a', 'from': 1, 'to': 2}
+  event[04] MATCH OpenDSS={'t': 17.0, 'controller': 'creg1b', 'from': 1, 'to': 2} library={'t': 17.0, 'controller': 'creg1b', 'from': 1, 'to': 2}
+  event[05] MATCH OpenDSS={'t': 17.0, 'controller': 'creg1c', 'from': 1, 'to': 2} library={'t': 17.0, 'controller': 'creg1c', 'from': 1, 'to': 2}
+  event[06] MATCH OpenDSS={'t': 19.0, 'controller': 'creg1a', 'from': 2, 'to': 3} library={'t': 19.0, 'controller': 'creg1a', 'from': 2, 'to': 3}
+  event[07] MATCH OpenDSS={'t': 19.0, 'controller': 'creg1b', 'from': 2, 'to': 3} library={'t': 19.0, 'controller': 'creg1b', 'from': 2, 'to': 3}
+  event[08] MATCH OpenDSS={'t': 19.0, 'controller': 'creg1c', 'from': 2, 'to': 3} library={'t': 19.0, 'controller': 'creg1c', 'from': 2, 'to': 3}
+  event[09] MATCH OpenDSS={'t': 21.0, 'controller': 'creg1a', 'from': 3, 'to': 4} library={'t': 21.0, 'controller': 'creg1a', 'from': 3, 'to': 4}
+  event[10] MATCH OpenDSS={'t': 21.0, 'controller': 'creg1b', 'from': 3, 'to': 4} library={'t': 21.0, 'controller': 'creg1b', 'from': 3, 'to': 4}
+  event[11] MATCH OpenDSS={'t': 21.0, 'controller': 'creg1c', 'from': 3, 'to': 4} library={'t': 21.0, 'controller': 'creg1c', 'from': 3, 'to': 4}
+  event[12] MATCH OpenDSS={'t': 23.0, 'controller': 'creg1a', 'from': 4, 'to': 5} library={'t': 23.0, 'controller': 'creg1a', 'from': 4, 'to': 5}
+  event[13] MATCH OpenDSS={'t': 25.0, 'controller': 'creg1a', 'from': 5, 'to': 6} library={'t': 25.0, 'controller': 'creg1a', 'from': 5, 'to': 6}
+  event[14] MATCH OpenDSS={'t': 27.0, 'controller': 'creg1a', 'from': 6, 'to': 7} library={'t': 27.0, 'controller': 'creg1a', 'from': 6, 'to': 7}
+  event[15] MATCH OpenDSS={'t': 29.0, 'controller': 'creg1a', 'from': 7, 'to': 8} library={'t': 29.0, 'controller': 'creg1a', 'from': 7, 'to': 8}
+  event[16] MATCH OpenDSS={'t': 30.0, 'controller': 'creg2a', 'from': 0, 'to': 1} library={'t': 30.0, 'controller': 'creg2a', 'from': 0, 'to': 1}
+  event[17] MATCH OpenDSS={'t': 30.0, 'controller': 'creg2b', 'from': 0, 'to': 1} library={'t': 30.0, 'controller': 'creg2b', 'from': 0, 'to': 1}
+  event[18] MATCH OpenDSS={'t': 30.0, 'controller': 'creg2c', 'from': 0, 'to': 1} library={'t': 30.0, 'controller': 'creg2c', 'from': 0, 'to': 1}
+  event[19] MATCH OpenDSS={'t': 31.0, 'controller': 'creg1a', 'from': 8, 'to': 9} library={'t': 31.0, 'controller': 'creg1a', 'from': 8, 'to': 9}
+  event[20] MATCH OpenDSS={'t': 32.0, 'controller': 'creg2a', 'from': 1, 'to': 2} library={'t': 32.0, 'controller': 'creg2a', 'from': 1, 'to': 2}
+  event[21] MATCH OpenDSS={'t': 32.0, 'controller': 'creg2b', 'from': 1, 'to': 2} library={'t': 32.0, 'controller': 'creg2b', 'from': 1, 'to': 2}
+  event[22] MATCH OpenDSS={'t': 32.0, 'controller': 'creg2c', 'from': 1, 'to': 2} library={'t': 32.0, 'controller': 'creg2c', 'from': 1, 'to': 2}
+  event[23] MATCH OpenDSS={'t': 33.0, 'controller': 'creg1a', 'from': 9, 'to': 10} library={'t': 33.0, 'controller': 'creg1a', 'from': 9, 'to': 10}
+  event[24] MATCH OpenDSS={'t': 34.0, 'controller': 'creg2a', 'from': 2, 'to': 3} library={'t': 34.0, 'controller': 'creg2a', 'from': 2, 'to': 3}
+  event[25] MATCH OpenDSS={'t': 34.0, 'controller': 'creg2b', 'from': 2, 'to': 3} library={'t': 34.0, 'controller': 'creg2b', 'from': 2, 'to': 3}
+  event[26] MATCH OpenDSS={'t': 34.0, 'controller': 'creg2c', 'from': 2, 'to': 3} library={'t': 34.0, 'controller': 'creg2c', 'from': 2, 'to': 3}
+  event[27] MATCH OpenDSS={'t': 35.0, 'controller': 'creg1a', 'from': 10, 'to': 11} library={'t': 35.0, 'controller': 'creg1a', 'from': 10, 'to': 11}
+  event[28] MATCH OpenDSS={'t': 36.0, 'controller': 'creg2a', 'from': 3, 'to': 4} library={'t': 36.0, 'controller': 'creg2a', 'from': 3, 'to': 4}
+  event[29] MATCH OpenDSS={'t': 36.0, 'controller': 'creg2b', 'from': 3, 'to': 4} library={'t': 36.0, 'controller': 'creg2b', 'from': 3, 'to': 4}
+  event[30] MATCH OpenDSS={'t': 36.0, 'controller': 'creg2c', 'from': 3, 'to': 4} library={'t': 36.0, 'controller': 'creg2c', 'from': 3, 'to': 4}
+  event[31] MATCH OpenDSS={'t': 37.0, 'controller': 'creg1a', 'from': 11, 'to': 12} library={'t': 37.0, 'controller': 'creg1a', 'from': 11, 'to': 12}
+  event[32] MATCH OpenDSS={'t': 38.0, 'controller': 'creg2a', 'from': 4, 'to': 5} library={'t': 38.0, 'controller': 'creg2a', 'from': 4, 'to': 5}
+  event[33] MATCH OpenDSS={'t': 38.0, 'controller': 'creg2b', 'from': 4, 'to': 5} library={'t': 38.0, 'controller': 'creg2b', 'from': 4, 'to': 5}
+  event[34] MATCH OpenDSS={'t': 38.0, 'controller': 'creg2c', 'from': 4, 'to': 5} library={'t': 38.0, 'controller': 'creg2c', 'from': 4, 'to': 5}
+  event[35] MATCH OpenDSS={'t': 39.0, 'controller': 'creg1a', 'from': 12, 'to': 13} library={'t': 39.0, 'controller': 'creg1a', 'from': 12, 'to': 13}
+  event[36] MATCH OpenDSS={'t': 40.0, 'controller': 'creg2a', 'from': 5, 'to': 6} library={'t': 40.0, 'controller': 'creg2a', 'from': 5, 'to': 6}
+  event[37] MATCH OpenDSS={'t': 40.0, 'controller': 'creg2b', 'from': 5, 'to': 6} library={'t': 40.0, 'controller': 'creg2b', 'from': 5, 'to': 6}
+  event[38] MATCH OpenDSS={'t': 40.0, 'controller': 'creg2c', 'from': 5, 'to': 6} library={'t': 40.0, 'controller': 'creg2c', 'from': 5, 'to': 6}
+  event[39] MATCH OpenDSS={'t': 41.0, 'controller': 'creg1a', 'from': 13, 'to': 14} library={'t': 41.0, 'controller': 'creg1a', 'from': 13, 'to': 14}
+  event[40] MATCH OpenDSS={'t': 42.0, 'controller': 'creg2a', 'from': 6, 'to': 7} library={'t': 42.0, 'controller': 'creg2a', 'from': 6, 'to': 7}
+  event[41] MATCH OpenDSS={'t': 42.0, 'controller': 'creg2b', 'from': 6, 'to': 7} library={'t': 42.0, 'controller': 'creg2b', 'from': 6, 'to': 7}
+  event[42] MATCH OpenDSS={'t': 42.0, 'controller': 'creg2c', 'from': 6, 'to': 7} library={'t': 42.0, 'controller': 'creg2c', 'from': 6, 'to': 7}
+  event[43] MATCH OpenDSS={'t': 44.0, 'controller': 'creg2a', 'from': 7, 'to': 8} library={'t': 44.0, 'controller': 'creg2a', 'from': 7, 'to': 8}
+  event[44] MATCH OpenDSS={'t': 44.0, 'controller': 'creg2b', 'from': 7, 'to': 8} library={'t': 44.0, 'controller': 'creg2b', 'from': 7, 'to': 8}
+  event[45] MATCH OpenDSS={'t': 44.0, 'controller': 'creg2c', 'from': 7, 'to': 8} library={'t': 44.0, 'controller': 'creg2c', 'from': 7, 'to': 8}
+  event[46] MATCH OpenDSS={'t': 45.0, 'controller': 'creg1b', 'from': 4, 'to': 5} library={'t': 45.0, 'controller': 'creg1b', 'from': 4, 'to': 5}
+  event[47] MATCH OpenDSS={'t': 45.0, 'controller': 'creg1c', 'from': 4, 'to': 5} library={'t': 45.0, 'controller': 'creg1c', 'from': 4, 'to': 5}
+  event[48] MATCH OpenDSS={'t': 46.0, 'controller': 'creg2a', 'from': 8, 'to': 9} library={'t': 46.0, 'controller': 'creg2a', 'from': 8, 'to': 9}
+  event[49] MATCH OpenDSS={'t': 46.0, 'controller': 'creg2b', 'from': 8, 'to': 9} library={'t': 46.0, 'controller': 'creg2b', 'from': 8, 'to': 9}
+  event[50] MATCH OpenDSS={'t': 46.0, 'controller': 'creg2c', 'from': 8, 'to': 9} library={'t': 46.0, 'controller': 'creg2c', 'from': 8, 'to': 9}
+  event[51] MATCH OpenDSS={'t': 47.0, 'controller': 'creg1c', 'from': 5, 'to': 6} library={'t': 47.0, 'controller': 'creg1c', 'from': 5, 'to': 6}
+  event[52] MATCH OpenDSS={'t': 48.0, 'controller': 'creg2a', 'from': 9, 'to': 10} library={'t': 48.0, 'controller': 'creg2a', 'from': 9, 'to': 10}
+  event[53] MATCH OpenDSS={'t': 48.0, 'controller': 'creg2b', 'from': 9, 'to': 10} library={'t': 48.0, 'controller': 'creg2b', 'from': 9, 'to': 10}
+  event[54] MATCH OpenDSS={'t': 48.0, 'controller': 'creg2c', 'from': 9, 'to': 10} library={'t': 48.0, 'controller': 'creg2c', 'from': 9, 'to': 10}
+  event[55] MATCH OpenDSS={'t': 50.0, 'controller': 'creg2a', 'from': 10, 'to': 11} library={'t': 50.0, 'controller': 'creg2a', 'from': 10, 'to': 11}
+  event[56] MATCH OpenDSS={'t': 50.0, 'controller': 'creg2b', 'from': 10, 'to': 11} library={'t': 50.0, 'controller': 'creg2b', 'from': 10, 'to': 11}
+  event[57] MATCH OpenDSS={'t': 50.0, 'controller': 'creg2c', 'from': 10, 'to': 11} library={'t': 50.0, 'controller': 'creg2c', 'from': 10, 'to': 11}
+  event[58] MATCH OpenDSS={'t': 52.0, 'controller': 'creg2a', 'from': 11, 'to': 12} library={'t': 52.0, 'controller': 'creg2a', 'from': 11, 'to': 12}
+  event[59] MATCH OpenDSS={'t': 52.0, 'controller': 'creg2b', 'from': 11, 'to': 12} library={'t': 52.0, 'controller': 'creg2b', 'from': 11, 'to': 12}
+  event[60] MATCH OpenDSS={'t': 52.0, 'controller': 'creg2c', 'from': 11, 'to': 12} library={'t': 52.0, 'controller': 'creg2c', 'from': 11, 'to': 12}
+  event[61] MATCH OpenDSS={'t': 90.0, 'controller': 'creg1a', 'from': 14, 'to': 13} library={'t': 90.0, 'controller': 'creg1a', 'from': 14, 'to': 13}
+  event[62] MATCH OpenDSS={'t': 90.0, 'controller': 'creg1c', 'from': 6, 'to': 5} library={'t': 90.0, 'controller': 'creg1c', 'from': 6, 'to': 5}
+  event[63] MATCH OpenDSS={'t': 92.0, 'controller': 'creg1a', 'from': 13, 'to': 12} library={'t': 92.0, 'controller': 'creg1a', 'from': 13, 'to': 12}
+  event[64] MATCH OpenDSS={'t': 105.0, 'controller': 'creg2a', 'from': 12, 'to': 11} library={'t': 105.0, 'controller': 'creg2a', 'from': 12, 'to': 11}
+  event[65] MATCH OpenDSS={'t': 105.0, 'controller': 'creg2b', 'from': 12, 'to': 11} library={'t': 105.0, 'controller': 'creg2b', 'from': 12, 'to': 11}
+  event[66] MATCH OpenDSS={'t': 105.0, 'controller': 'creg2c', 'from': 12, 'to': 11} library={'t': 105.0, 'controller': 'creg2c', 'from': 12, 'to': 11}
+  event[67] MATCH OpenDSS={'t': 107.0, 'controller': 'creg2b', 'from': 11, 'to': 10} library={'t': 107.0, 'controller': 'creg2b', 'from': 11, 'to': 10}
+
+=== perturb_1.062_no_inband [(0.0, 1.0), (30.0, 1.062), (75.0, 0.94)] ===
+library: piecewise-constant t=0 mult=1.0, t=30 mult=1.062, t=75 mult=0.94, horizon=120
+library meta: events=75 taps={'creg1a': 14, 'creg1b': 5, 'creg1c': 6, 'creg2a': 10, 'creg2b': 11, 'creg2c': 11} meta={'finished': 'false', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '156', 'events': '75'}
+OpenDSS: events=75 taps={'creg1a': 14, 'creg1b': 5, 'creg1c': 6, 'creg2a': 10, 'creg2b': 11, 'creg2c': 11} converged_all=True tolerance=not exposed by opendssdirect 0.9.4 (model uses OpenDSS default) max_iterations=15 max_control_iterations=10 observed_max_solver_iterations=7 prearmed_t0_total_P=-1801.747190 kW
+first mismatch: none
+DIAGNOSTIC strict exact (time + controller + from/to tap, zero offset): True (75/75 events); final taps identical: True
+
+=== perturb_1.058_narrow_inband [(0.0, 1.0), (30.0, 1.058), (75.0, 0.94)] ===
+library: piecewise-constant t=0 mult=1.0, t=30 mult=1.058, t=75 mult=0.94, horizon=120
+library meta: events=73 taps={'creg1a': 14, 'creg1b': 5, 'creg1c': 6, 'creg2a': 10, 'creg2b': 11, 'creg2c': 11} meta={'finished': 'false', 'elapsed_ticks': '120', 'elapsed_seconds': '120', 'sweeps': '155', 'events': '73'}
+OpenDSS: events=73 taps={'creg1a': 14, 'creg1b': 5, 'creg1c': 6, 'creg2a': 10, 'creg2b': 11, 'creg2c': 11} converged_all=True tolerance=not exposed by opendssdirect 0.9.4 (model uses OpenDSS default) max_iterations=15 max_control_iterations=10 observed_max_solver_iterations=7 prearmed_t0_total_P=-1801.747190 kW
+first mismatch: none
+DIAGNOSTIC strict exact (time + controller + from/to tap, zero offset): True (73/73 events); final taps identical: True
+
+DIAGNOSTIC result: all profiles exact match
+exit=0

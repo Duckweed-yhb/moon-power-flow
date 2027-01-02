@@ -12,8 +12,16 @@
 ### 测试（新 API 边界与鲁棒性白盒，294 → 300）
 
 - 新增 6 条白盒测试（`dist/regcontrol_load_profile_test.mbt` 4 条 + `dist/tap_life_test.mbt` 2 条，四后端 294 → **300/300**）：单点剖面与首尾钳制（含首点不在 0、负时间、±Inf、NaN 时间确定性钳到首点）、0 与极大/极小合法倍率（1e308 / 1e-300）取值；±Inf 时间/倍率拒绝与 100001 点表上限拒绝；闭环零负荷与 1e-300 极小倍率运行、输入网络不被改写、末拍缩放、1e308 极大倍率返回结构化错误而非 panic；旧入口 `run_regcontrol_timed` 5 字段回归锁定（终态 [4]、4 事件、`elapsed_ticks=3`、`sweep_count=5`、`operations=[4]`）；分接头寿命 ±Inf/负每次磨损拒绝、极小每次磨损（1e-300 预算 3e-300）、接近预算（0.999999999999）、相对容差内超预算钳制、累计浮点误差（0.1×3 钳到 0.3）、纯值状态不变性与零预算优先级。
-- 未发现需要修改实现代码的真实缺陷；本轮未改求解器核心、容差、旧算例输入、旧判定或旧证据；`moon.mod` 保持 `0.6.20`（本轮仅本地 `[Unreleased]` 候选，待确认后再发布 0.6.21）。
-- 文档：`docs/VERIFICATION.md` 新增 §3.14（阶跃外部对照真实数字与边界白盒）并更新测试计数；`docs/SCOPE.md` §3 第 20 项补充阶跃证据与边界、校准行；`docs/ROADMAP.md` 更新 M2 行与未发布说明；`DELIVERY.md`、`README.md`、`README_EN.md`、`CONTRIBUTION.md` 测试数 300 与调用方式。
+- 首轮 6 条边界审查本身未改实现代码；升台阶探索曲线根因随后定位为实现缺陷并修复（见下）；本轮未改求解器核心、容差、旧算例输入、旧判定或旧证据；`moon.mod` 保持 `0.6.20`（本轮仅本地 `[Unreleased]` 候选，待确认后再发布 0.6.21）。
+- 文档：`docs/VERIFICATION.md` 新增 §3.14（阶跃外部对照真实数字与边界白盒）并更新测试计数；`docs/SCOPE.md` §3 第 20 项补充阶跃证据与边界、校准行；`docs/ROADMAP.md` 更新 M2 行与未发布说明；`DELIVERY.md`、`README.md`、`README_EN.md`、`CONTRIBUTION.md` 测试数 301 与调用方式。
+
+### 修复（升台阶探索曲线控制队列语义；2027-01-02）
+
+- 根因定位并修复：探索性升台阶曲线（A：`1.0→1.06@30 s→0.94@75 s`；B：`1.0→1.03@30 s→0.90@75 s`）的 1–4 事件差不是浮点精度或负荷缩放误差（关键拍库内/OpenDSS 补偿电压差 `0.00058~0.00064 V`，距 band 边界余量 `+0.0225 / -0.0422 V`，两侧入带/出带判断一致），而是旧 `dist/regcontrol_timing.mbt` 的简化 `pending_dir`/`pending_since`/`blocked_until` 未实现 OpenDSS `RegControl.Sample` / `DoPendingAction` TIMEDRIVEN 队列语义：`DoPendingAction` 每次动作后按 `TapDelay` 推入的后续队列项不保存句柄（`ControlActionHandle` 只跟踪 Delay 动作），回带时 `Sample` 清 `PendingTapChange` 并删除的只能是旧句柄，无法删除该后续项；若控制器短暂回带后又在 TapDelay 到期前被其他控制器动作再次推出带，该后续项仍会动作（如 A 的 OpenDSS `creg1a 14->15` 在 t=43 s，而不是旧库重新起算 Delay 的 t=57 s）。源码依据为 dss_capi master（commit `f5728aec36becd20c19ad2dfc98fa8cf181f8835`）`RegControl.pas` `DoPendingAction`/`Sample`、`ControlQueue.pas` `Push`/`DoActions`、`Solution.pas` `SolveSnap`/`Sample_DoControlActions`。
+- 修复：`dist/regcontrol_timing.mbt` 按 OpenDSS 源码头实现 `armed` / 可取消 handle Delay（`handle_live`/`handle_due`）/ 不保存句柄的 TapDelay 后续动作（`orphan_dues`）队列状态，并在所有控制器入带时仍消费到期队列项（`pending=0` 仅清 `Armed`、不动作）。修复前 A strict False（首分歧 `event[43]`：OpenDSS t=43 `creg1a 14->15` vs 旧库下一事件 t=44 `creg2a 7->8`，终态相同；旧库 sweeps=157）、B OpenDSS 68 vs 旧库 72 事件（首分歧 `event[39]`：OpenDSS t=41 `creg1a 13->14` vs 旧库 t=42 `creg2a 6->7`，终态相同）；修复后 A **75/75**（sweeps=156）、B **68/68**（sweeps=153）均 strict True；受控扰动 `1.062`（无短暂回带）旧/新均 75/75 一致，`1.058`（窄回带）旧库 75 vs OpenDSS 73、修复后 **73/73** 一致。已通过的恒定 60/60、线性 46/46、两步降阶 53/53 与旧判定/容差/旧验收证据均不变。
+- 新增白盒回归 1 条（`dist/regcontrol_load_profile_test.mbt`：`timed regcontrol OpenDSS stale TapDelay queue upstep regression`，A/B 两剖面事件数、终态与关键事件 t=43/69/90 s），四后端 300 → **301/301**（本机实测，2027-01-02）。
+- 证据：`docs/evidence/2027-01-m2-hardening/upstep-probe/`（`README.md`、`pre_fix_upstep_probe.txt`、`post_fix_upstep_probe.txt`、`library_upstep_A.txt`、`library_upstep_B.txt`、`whitebox_upstep_regression.txt`、`opendss_source_excerpt.txt`、`environment.txt`）；诊断脚本 `scripts/diagnose_ieee34_timing_upstep_opendss.py` 与示例 `examples/ieee34_timed_upstep_probe` 明确为诊断记录、非通过性门禁，不接入 CI 门限；根目录原验收证据不改。
+- 回归：`moon fmt --check`、`moon check --target all --deny-warn`、四后端各 301/301、`check_ieee34_timing_opendss.py`（60/60）、`check_ieee34_timing_profile_opendss.py`（46/46）、`check_ieee34_timing_step_opendss.py`（53/53）、OLTC/M8/M3/IEEE34 static/IEEE123 全模型回归与 `scripts/check-release.ps1` 全部通过；旧 `baseline.json` 若被改写已还原。
 
 ## [0.6.20] - 2027-01-01
 

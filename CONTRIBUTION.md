@@ -17,7 +17,7 @@
 ## 验证命令与实测数字
 
 ```
-moon test --target all                      # native/js/wasm/wasm-gc 各 300/300（Unreleased 加固候选；0.6.20 发布时 294/294；js 需先把 node 目录加入 PATH）
+moon test --target all                      # native/js/wasm/wasm-gc 各 301/301（Unreleased 加固候选：6 条边界白盒 + 升台阶队列语义回归 1 条；0.6.20 发布时 294/294；js 需先把 node 目录加入 PATH）
 python scripts/check_ieee4_opendss.py       # 最大误差 1.077e-4 p.u.（容差 1.5e-4）
 python scripts/check_ieee4_tap_opendss.py   # 最大误差 9.624e-5 p.u.（容差 2.0e-4）
 python scripts/check_ieee13_opendss.py      # 32 相模长 4.028e-5 p.u.（容差 3.0e-4）
@@ -27,6 +27,7 @@ python scripts/check_ieee13_zip_opendss.py  # 官方 ZIP 剖面（646/652 model2
 python scripts/check_ieee34_timing_opendss.py  # M2 严格时序对照：预采样 t=0 60/60 事件（时刻+控制器+起止档位）零偏移一致、终态 13/5/5/12/13/12；标准 daily 统一 +1 s 原点差下同样 60/60（§3.10）
 python scripts/check_ieee34_timing_profile_opendss.py  # M2 时变负荷剖面严格对照：线性剖面 1.0→0.85/60 s 后保持，预采样 t=0 46/46 事件零偏移一致、终态 10/4/3/10/9/10（§3.12）
 python scripts/check_ieee34_timing_step_opendss.py  # Unreleased 加固候选分段常数阶跃剖面严格对照：1.0→0.93@40 s→0.86@80 s，预采样 t=0 53/53 事件零偏移一致、终态 11/4/4/9/10/11（§3.14）
+python scripts/diagnose_ieee34_timing_upstep_opendss.py  # 诊断记录、非通过性门禁：升台阶队列语义修复后 A 75/75、B 68/68 与受控扰动一致；修复前首分歧见 upstep-probe/
 python scripts/probe_ieee34_timing_opendss.py  # M2 0.6.15 旧探查（历史记录：终态与 60/60 抽头序列一致，2/60 事件时刻早 1 s；0.6.19 已由 check_ieee34_timing_opendss.py 严格 60/60 取代；M2 剩余两项于 0.6.20 发布完成并移入 §3 第 20 项（0.6.19 不含））
 python scripts/check_regcontrol_ct_rating_opendss.py # M3 CT rating 直读：IEEE 13 3×700 A / IEEE 34 6×100 A；直读重建控制电压 9/9 入带、反推区间 3/3；§3.6 对照数字不变（仍 KNOWN-DIFFERENCE）
 python scripts/check_ieee13_reg_opendss.py  # 固定档位调压器两组：模长 4.050e-5 / 3.046e-5 p.u.，相角 7.930e-4° / 6.320e-4°（容差 3.0e-4 / 0.02°）

@@ -1,0 +1,91 @@
+# 验证时间: 2027-01-02 13:20:28
+# 环境: Windows 本机; 0.6.21 候选工作树
+$ moon run examples/ieee34_timed_upstep_probe --target native
+params piecewise-constant t=0 mult=1.0, t=30 mult=1.06, t=75 mult=0.94, horizon=120
+tap creg1a 14 ops=16
+tap creg1b 5 ops=7
+tap creg1c 6 ops=6
+tap creg2a 10 ops=16
+tap creg2b 11 ops=15
+tap creg2c 11 ops=15
+meta finished=false elapsed_ticks=120 elapsed_seconds=120 sweeps=156 events=75
+event t=15 controller=creg1a from=0 to=1
+event t=15 controller=creg1b from=0 to=1
+event t=15 controller=creg1c from=0 to=1
+event t=17 controller=creg1a from=1 to=2
+event t=17 controller=creg1b from=1 to=2
+event t=17 controller=creg1c from=1 to=2
+event t=19 controller=creg1a from=2 to=3
+event t=19 controller=creg1b from=2 to=3
+event t=19 controller=creg1c from=2 to=3
+event t=21 controller=creg1a from=3 to=4
+event t=21 controller=creg1b from=3 to=4
+event t=21 controller=creg1c from=3 to=4
+event t=23 controller=creg1a from=4 to=5
+event t=25 controller=creg1a from=5 to=6
+event t=27 controller=creg1a from=6 to=7
+event t=29 controller=creg1a from=7 to=8
+event t=30 controller=creg2a from=0 to=1
+event t=30 controller=creg2b from=0 to=1
+event t=30 controller=creg2c from=0 to=1
+event t=31 controller=creg1a from=8 to=9
+event t=32 controller=creg2a from=1 to=2
+event t=32 controller=creg2b from=1 to=2
+event t=32 controller=creg2c from=1 to=2
+event t=33 controller=creg1a from=9 to=10
+event t=34 controller=creg2a from=2 to=3
+event t=34 controller=creg2b from=2 to=3
+event t=34 controller=creg2c from=2 to=3
+event t=35 controller=creg1a from=10 to=11
+event t=36 controller=creg2a from=3 to=4
+event t=36 controller=creg2b from=3 to=4
+event t=36 controller=creg2c from=3 to=4
+event t=37 controller=creg1a from=11 to=12
+event t=38 controller=creg2a from=4 to=5
+event t=38 controller=creg2b from=4 to=5
+event t=38 controller=creg2c from=4 to=5
+event t=39 controller=creg1a from=12 to=13
+event t=40 controller=creg2a from=5 to=6
+event t=40 controller=creg2b from=5 to=6
+event t=40 controller=creg2c from=5 to=6
+event t=41 controller=creg1a from=13 to=14
+event t=42 controller=creg2a from=6 to=7
+event t=42 controller=creg2b from=6 to=7
+event t=42 controller=creg2c from=6 to=7
+event t=43 controller=creg1a from=14 to=15
+event t=44 controller=creg2a from=7 to=8
+event t=44 controller=creg2b from=7 to=8
+event t=44 controller=creg2c from=7 to=8
+event t=45 controller=creg1b from=4 to=5
+event t=45 controller=creg1c from=4 to=5
+event t=46 controller=creg2a from=8 to=9
+event t=46 controller=creg2b from=8 to=9
+event t=46 controller=creg2c from=8 to=9
+event t=47 controller=creg1c from=5 to=6
+event t=48 controller=creg2a from=9 to=10
+event t=48 controller=creg2b from=9 to=10
+event t=48 controller=creg2c from=9 to=10
+event t=50 controller=creg2a from=10 to=11
+event t=50 controller=creg2b from=10 to=11
+event t=50 controller=creg2c from=10 to=11
+event t=52 controller=creg2a from=11 to=12
+event t=52 controller=creg2b from=11 to=12
+event t=52 controller=creg2c from=11 to=12
+event t=54 controller=creg2a from=12 to=13
+event t=54 controller=creg2b from=12 to=13
+event t=54 controller=creg2c from=12 to=13
+event t=69 controller=creg1b from=5 to=6
+event t=90 controller=creg1a from=15 to=14
+event t=90 controller=creg1b from=6 to=5
+event t=105 controller=creg2a from=13 to=12
+event t=105 controller=creg2b from=13 to=12
+event t=105 controller=creg2c from=13 to=12
+event t=107 controller=creg2a from=12 to=11
+event t=107 controller=creg2b from=12 to=11
+event t=107 controller=creg2c from=12 to=11
+event t=109 controller=creg2a from=11 to=10
+snapshot t=41 | creg1a tap=13 v_comp=120.39725072525941 in_band=false stop=pending at horizon | creg1b tap=4 v_comp=120.52785699299018 in_band=false stop=pending at horizon | creg1c tap=4 v_comp=120.13688195520606 in_band=false stop=pending at horizon | creg2a tap=6 v_comp=117.93641828384548 in_band=false stop=pending at horizon | creg2b tap=6 v_comp=117.77750121401995 in_band=false stop=pending at horizon | creg2c tap=6 v_comp=117.60222983945266 in_band=false stop=pending at horizon
+snapshot t=42 | creg1a tap=14 v_comp=121.0225158381839 in_band=true stop=in compensation band | creg1b tap=4 v_comp=120.56448774817102 in_band=false stop=pending at horizon | creg1c tap=4 v_comp=120.1233906964878 in_band=false stop=pending at horizon | creg2a tap=6 v_comp=118.57742561045416 in_band=false stop=pending at horizon | creg2b tap=6 v_comp=117.82264101793945 in_band=false stop=pending at horizon | creg2c tap=6 v_comp=117.5846809124781 in_band=false stop=pending at horizon
+snapshot t=43 | creg1a tap=14 v_comp=120.95779395855628 in_band=false stop=pending at horizon | creg1b tap=4 v_comp=120.5263462328084 in_band=false stop=pending at horizon | creg1c tap=4 v_comp=120.06800020417847 in_band=false stop=pending at horizon | creg2a tap=7 v_comp=119.18890417297565 in_band=false stop=pending at horizon | creg2b tap=7 v_comp=118.46940116069952 in_band=false stop=pending at horizon | creg2c tap=7 v_comp=118.20050550054339 in_band=false stop=pending at horizon
+snapshot t=57 | creg1a tap=15 v_comp=121.23135616796861 in_band=true stop=in compensation band | creg1b tap=5 v_comp=120.98459869413352 in_band=false stop=pending at horizon | creg1c tap=6 v_comp=121.08491111447604 in_band=true stop=in compensation band | creg2a tap=13 v_comp=123.54448839767126 in_band=true stop=in compensation band | creg2b tap=13 v_comp=123.07987113153332 in_band=true stop=in compensation band | creg2c tap=13 v_comp=123.31703270064375 in_band=true stop=in compensation band
+exit=0
