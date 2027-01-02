@@ -561,3 +561,106 @@ test "legacy run_regcontrol_timed regression unchanged" {
     assert_eq(ev.to_tap(), i + 1)
   }
 }
+
+///|
+/// 运行 IEEE 34 Mod 2 带剖面定时闭环（与外部对照同参数）。
+fn tp_ieee34_run(
+  profile : @dist.TimedLoadProfile,
+) -> @dist.TimedRegControlRun raise {
+  let net = @dist.case_ieee34()
+  let topo = match @dist.build_topology(net) {
+    Ok(t) => t
+    Err(e) => fail(e.describe())
+  }
+  let zone = match @dist.ZoneBase::new(24.9, 5000.0) {
+    Ok(z) => z
+    Err(e) => fail(e)
+  }
+  match
+    @dist.run_regcontrol_timed_with_profile(
+      net,
+      topo,
+      @dist.ieee34_regcontrol_specs(),
+      zone,
+      1.0e-10,
+      300,
+      1.0,
+      120.0,
+      100,
+      profile,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+}
+
+///|
+/// OpenDSS 控制队列 TIMEDRIVEN 回归（核心修复）：控制器在动作后短暂回带时，
+/// OpenDSS `RegControl.Sample` 会清 PendingTapChange、取消已挂 Delay 句柄，但
+/// `DoPendingAction` 已按 TapDelay 推入的后续队列项没有保存句柄、不会被删除；
+/// 若在 TapDelay 到期前被其他控制器动作再次推出带，该后续项仍会在 TapDelay
+/// 到期时动作（如探索性升台阶剖面 A 的 `creg1a 14->15` 在 t=43 s，而不是
+/// 重新起算 Delay 的 t=57 s）。旧 `pending_since`/`blocked_until` 简化实现会
+/// 漏掉该动作并通过后续事件错位；修复后两条探索性升台阶剖面均与 OpenDSS
+/// 外部对照逐事件一致（诊断记录见 docs/evidence/2027-01-m2-hardening/upstep-probe/）。
+test "timed regcontrol OpenDSS stale TapDelay queue upstep regression" {
+  // 剖面 A：(0,1.0) -> (30,1.06) -> (75,0.94)：75 事件、终态 14/5/6/10/11/11。
+  let a = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [
+    (0.0, 1.0),
+    (30.0, 1.06),
+    (75.0, 0.94),
+  ])
+  let run_a = tp_ieee34_run(a)
+  assert_eq(run_a.events().length(), 75)
+  assert_eq(run_a.elapsed_ticks(), 120)
+  assert_eq(run_a.sweep_count(), 156)
+  assert_eq(run_a.taps(), [14, 5, 6, 10, 11, 11])
+  assert_true(!run_a.finished())
+  let mut seen_t43 = false
+  let mut seen_t69 = false
+  let mut seen_t90 = false
+  let mut last_t = 0.0
+  let mut last_from = 0
+  let mut last_to = 0
+  for ev in run_a.events() {
+    if rt_near(ev.time_sec(), 43.0, 1.0e-12) &&
+      ev.controller_name() == "creg1a" &&
+      ev.from_tap() == 14 &&
+      ev.to_tap() == 15 {
+      seen_t43 = true
+    }
+    if rt_near(ev.time_sec(), 69.0, 1.0e-12) &&
+      ev.controller_name() == "creg1b" &&
+      ev.from_tap() == 5 &&
+      ev.to_tap() == 6 {
+      seen_t69 = true
+    }
+    if rt_near(ev.time_sec(), 90.0, 1.0e-12) &&
+      ev.controller_name() == "creg1b" &&
+      ev.from_tap() == 6 &&
+      ev.to_tap() == 5 {
+      seen_t90 = true
+    }
+    last_t = ev.time_sec()
+    last_from = ev.from_tap()
+    last_to = ev.to_tap()
+  }
+  assert_true(seen_t43)
+  assert_true(seen_t69)
+  assert_true(seen_t90)
+  assert_true(rt_near(last_t, 109.0, 1.0e-12))
+  assert_eq(last_from, 11)
+  assert_eq(last_to, 10)
+  // 剖面 B：(0,1.0) -> (30,1.03) -> (75,0.90)：68 事件、终态 12/5/5/11/10/11。
+  let b = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [
+    (0.0, 1.0),
+    (30.0, 1.03),
+    (75.0, 0.90),
+  ])
+  let run_b = tp_ieee34_run(b)
+  assert_true(run_b.finished())
+  assert_eq(run_b.events().length(), 68)
+  assert_eq(run_b.elapsed_ticks(), 120)
+  assert_eq(run_b.sweep_count(), 153)
+  assert_eq(run_b.taps(), [12, 5, 5, 11, 10, 11])
+}

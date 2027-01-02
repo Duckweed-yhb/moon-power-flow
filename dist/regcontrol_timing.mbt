@@ -219,7 +219,10 @@ fn timing_ceil_ticks(seconds : Double, dt : Double) -> Int32 {
 /// 事件发生在 `t` 后，立即按新档位重解一次潮流；事件顺序按采样拍升序，
 /// 同一拍内按控制器输入顺序排列。与 OpenDSS `SolveSnap` 一致：同一采样拍内
 /// 动作后会重解并**重新采样所有控制器**；因其他控制器动作而刚出带的控制器
-/// 从本拍起算 Delay（不会推迟到下一拍）。
+/// 从本拍起算 Delay（不会推迟到下一拍）。OpenDSS `RegControl.Sample` /
+/// `DoPendingAction` 的 TIMEDRIVEN 队列语义也按源码实现：回带时清 Pending 并取消
+/// 已挂 Delay 句柄，但动作后按 TapDelay 推入的后续队列项不保存句柄、回带时不会被
+/// 删除（若在 TapDelay 到期前再次越界，该后续项会动作；到期时若已回带则无动作）。
 ///
 /// 本入口使用恒定负荷快照（倍率 1.0），行为与 0.6.19 完全一致；需要时变
 /// 负荷时改用 `run_regcontrol_timed_with_profile`。
@@ -366,11 +369,20 @@ fn run_regcontrol_timed_impl(
   let operations : Array[Int32] = []
   let limit_hit : Array[Bool] = []
   let pending_dir : Array[Int32] = []
-  let pending_since : Array[Int32] = []
-  let blocked_until : Array[Int32] = []
   let dirs : Array[Int32] = []
   let delay_ticks : Array[Int32] = []
   let tap_delay_ticks : Array[Int32] = []
+  // OpenDSS RegControl/ControlQueue TIMEDRIVEN state:
+  // - `armed` corresponds to RegControl.Armed (a delay action is armed);
+  // - `handle_live` / `handle_due` track the action registered with the queue
+  //   handle (`ControlActionHandle`), cancelable by an in-band sample;
+  // - `orphan_dues` tracks TapDelay follow-up actions pushed by
+  //   `DoPendingAction`: OpenDSS does not save their handle, so an in-band
+  //   reset cannot delete them (they expire when they fire with pending=0).
+  let armed : Array[Bool] = []
+  let handle_live : Array[Bool] = []
+  let handle_due : Array[Int32] = []
+  let orphan_dues : Array[Array[Int32]] = []
   for p in 0..<n {
     in_band.push(false)
     stop.push(TimedControlStop::Pending)
@@ -378,11 +390,13 @@ fn run_regcontrol_timed_impl(
     operations.push(0)
     limit_hit.push(false)
     pending_dir.push(0)
-    pending_since.push(0)
-    blocked_until.push(0)
     dirs.push(0)
     delay_ticks.push(timing_ceil_ticks(active[p].delay_sec(), dt_sec))
     tap_delay_ticks.push(timing_ceil_ticks(active[p].tap_delay_sec(), dt_sec))
+    armed.push(false)
+    handle_live.push(false)
+    handle_due.push(0)
+    orphan_dues.push([])
   }
   let has_profile = match profile {
     Some(_) => true
@@ -460,7 +474,12 @@ fn run_regcontrol_timed_impl(
           dirs[p] = dir
           if dir == 0 {
             pending_dir[p] = 0
-            pending_since[p] = tick
+            // OpenDSS RegControl.Sample in-band branch: PendingTapChange := 0
+            // and, when Armed, Delete(ControlActionHandle) + Armed := FALSE.
+            if armed[p] {
+              handle_live[p] = false
+              armed[p] = false
+            }
             if status is AtUpperLimit {
               stop[p] = TimedControlStop::AtUpperLimit
             } else if status is AtLowerLimit {
@@ -469,15 +488,20 @@ fn run_regcontrol_timed_impl(
               stop[p] = TimedControlStop::InBand
             }
           } else {
-            if pending_dir[p] != dir {
-              pending_dir[p] = dir
-              pending_since[p] = tick
+            pending_dir[p] = dir
+            if !armed[p] {
+              handle_due[p] = tick + delay_ticks[p]
+              handle_live[p] = true
+              armed[p] = true
             }
             if operations[p] >= max_tap_operations {
               limit_hit[p] = true
               stop[p] = TimedControlStop::OperationLimitReached
               dirs[p] = 0
               pending_dir[p] = 0
+              armed[p] = false
+              handle_live[p] = false
+              orphan_dues[p] = []
             } else {
               stop[p] = TimedControlStop::Pending
             }
@@ -493,11 +517,7 @@ fn run_regcontrol_timed_impl(
       if has_profile {
         finished = all_terminal
       }
-      if all_terminal {
-        if has_profile {
-          tick_done = true
-          break
-        }
+      if all_terminal && !has_profile {
         finished = true
         outer_stop = true
         break
@@ -506,36 +526,84 @@ fn run_regcontrol_timed_impl(
         tick_done = true
         break
       }
+      // Even when every controller is now in band, OpenDSS still runs
+      // Sample_DoControlActions: expired TapDelay follow-up entries are popped
+      // with PendingTapChange = 0 (no tap change, Armed reset).
       let mut changed = false
       for p in 0..<n {
-        if !limit_hit[p] &&
-          dirs[p] != 0 &&
-          pending_dir[p] == dirs[p] &&
-          tick - pending_since[p] >= delay_ticks[p] &&
-          tick >= blocked_until[p] {
-          let before = active[p].tap()
-          let dir = dirs[p]
-          let comp = active[p].compensator()
-          let next_comp = if dir > 0 {
-            comp.raise_tap()
-          } else {
-            comp.lower_tap()
+        if limit_hit[p] {
+          handle_live[p] = false
+          orphan_dues[p] = []
+        } else {
+          // Pick the earliest queued action whose due tick <= now (if any).
+          let mut best_orphan_idx = -1
+          let mut best_orphan_due = 0
+          for i, d in orphan_dues[p] {
+            if d <= tick && (best_orphan_idx < 0 || d < best_orphan_due) {
+              best_orphan_idx = i
+              best_orphan_due = d
+            }
           }
-          active[p] = active[p].with_compensator(next_comp)
-          let after = active[p].tap()
-          if after != before {
-            operations[p] += 1
-            events.push({
-              tick,
-              time_sec: tick.to_double() * dt_sec,
-              controller_index: p,
-              controller_name: active[p].name(),
-              from_tap: before,
-              to_tap: after,
-              direction: dir,
-            })
-            blocked_until[p] = tick + tap_delay_ticks[p]
-            changed = true
+          let mut due = false
+          let mut from_handle = false
+          if handle_live[p] && handle_due[p] <= tick {
+            if best_orphan_idx < 0 || handle_due[p] <= best_orphan_due {
+              due = true
+              from_handle = true
+            } else {
+              due = true
+            }
+          } else if best_orphan_idx >= 0 {
+            due = true
+          }
+          if due {
+            if from_handle {
+              handle_live[p] = false
+            } else {
+              let next_orphans : Array[Int32] = []
+              for i, d in orphan_dues[p] {
+                if i != best_orphan_idx {
+                  next_orphans.push(d)
+                }
+              }
+              orphan_dues[p] = next_orphans
+            }
+            let dir_now = pending_dir[p]
+            if dir_now == 0 {
+              // DoPendingAction with PendingTapChange = 0: Armed := FALSE,
+              // no tap change.
+              armed[p] = false
+            } else {
+              let before = active[p].tap()
+              let comp = active[p].compensator()
+              let next_comp = if dir_now > 0 {
+                comp.raise_tap()
+              } else {
+                comp.lower_tap()
+              }
+              active[p] = active[p].with_compensator(next_comp)
+              let after = active[p].tap()
+              if after != before {
+                operations[p] += 1
+                events.push({
+                  tick,
+                  time_sec: tick.to_double() * dt_sec,
+                  controller_index: p,
+                  controller_name: active[p].name(),
+                  from_tap: before,
+                  to_tap: after,
+                  direction: dir_now,
+                })
+                changed = true
+              }
+              // DoPendingAction TIMEDRIVEN: PendingTapChange <> 0 pushes a
+              // TapDelay follow-up action (without saving its queue handle).
+              if pending_dir[p] != 0 {
+                orphan_dues[p].push(tick + tap_delay_ticks[p])
+              } else {
+                armed[p] = false
+              }
+            }
           }
         }
       }
