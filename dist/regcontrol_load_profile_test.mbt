@@ -365,3 +365,199 @@ test "timed load profile IEEE 34 linear ramp regression" {
     assert_eq(e2.to_tap(), ev.to_tap())
   }
 }
+
+///|
+/// 单点剖面、首尾钳制、非有限时间输入与极大/极小合法倍率的取值语义。
+test "timed load profile single point clamp and extreme inputs" {
+  let one_step = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [
+    (5.0, 1.5),
+  ])
+  assert_true(rt_near(one_step.multiplier_at(0.0), 1.5, 0.0))
+  assert_true(rt_near(one_step.multiplier_at(5.0), 1.5, 0.0))
+  assert_true(rt_near(one_step.multiplier_at(1.0e9), 1.5, 0.0))
+  let one_lin = tp_profile(@dist.TimedLoadInterp::Linear, [(5.0, 1.5)])
+  assert_true(rt_near(one_lin.multiplier_at(0.0), 1.5, 0.0))
+  assert_true(rt_near(one_lin.multiplier_at(5.0), 1.5, 0.0))
+  assert_true(rt_near(one_lin.multiplier_at(1.0e9), 1.5, 0.0))
+  // 首点不在 0：首点前取首点倍率，末点后保持末点；负时间也按首点钳制。
+  let ramp = tp_profile(@dist.TimedLoadInterp::Linear, [(5.0, 2.0), (15.0, 1.0)])
+  assert_true(rt_near(ramp.multiplier_at(0.0), 2.0, 0.0))
+  assert_true(rt_near(ramp.multiplier_at(-10.0), 2.0, 0.0))
+  assert_true(rt_near(ramp.multiplier_at(5.0), 2.0, 0.0))
+  assert_true(rt_near(ramp.multiplier_at(10.0), 1.5, 1.0e-15))
+  assert_true(rt_near(ramp.multiplier_at(15.0), 1.0, 0.0))
+  assert_true(rt_near(ramp.multiplier_at(1.0e9), 1.0, 0.0))
+  // ±Inf 时间按首尾钳制；NaN 时间确定性地钳到首点（不 panic）。
+  assert_true(rt_near(ramp.multiplier_at(1.0 / 0.0), 1.0, 0.0))
+  assert_true(rt_near(ramp.multiplier_at(-1.0 / 0.0), 2.0, 0.0))
+  assert_true(rt_near(ramp.multiplier_at(0.0 / 0.0), 2.0, 0.0))
+  // 0 倍率与极大 / 极小合法倍率原样返回。
+  let extremes = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [
+    (0.0, 0.0),
+    (1.0, 1.0e308),
+    (2.0, 1.0e-300),
+  ])
+  assert_true(rt_near(extremes.multiplier_at(0.5), 0.0, 0.0))
+  assert_true(rt_near(extremes.multiplier_at(1.5), 1.0e308, 0.0))
+  assert_true(rt_near(extremes.multiplier_at(100.0), 1.0e-300, 0.0))
+}
+
+///|
+/// 非有限点参数与超大数据表被拒绝（错误信息含字段 / 上限原因）。
+test "timed load profile rejects infinities and oversized tables" {
+  let pos_inf_time = @dist.TimedLoadPoint::new(1.0 / 0.0, 1.0)
+  assert_true(
+    match pos_inf_time {
+      Err(e) => e.contains("time_sec")
+      Ok(_) => false
+    },
+  )
+  let neg_inf_time = @dist.TimedLoadPoint::new(-1.0 / 0.0, 1.0)
+  assert_true(
+    match neg_inf_time {
+      Err(e) => e.contains("time_sec")
+      Ok(_) => false
+    },
+  )
+  let pos_inf_mult = @dist.TimedLoadPoint::new(0.0, 1.0 / 0.0)
+  assert_true(
+    match pos_inf_mult {
+      Err(e) => e.contains("multiplier")
+      Ok(_) => false
+    },
+  )
+  let neg_inf_mult = @dist.TimedLoadPoint::new(0.0, -1.0 / 0.0)
+  assert_true(
+    match neg_inf_mult {
+      Err(e) => e.contains("multiplier")
+      Ok(_) => false
+    },
+  )
+  let p = @dist.TimedLoadPoint::new(0.0, 1.0).unwrap()
+  let oversized = Array::make(100001, p)
+  let big = @dist.TimedLoadProfile::new(
+    @dist.TimedLoadInterp::Linear,
+    oversized,
+  )
+  assert_true(
+    match big {
+      Err(e) => e.contains("100000")
+      Ok(_) => false
+    },
+  )
+}
+
+///|
+/// 极大 / 极小合法倍率的闭环行为与输入状态不变性；旧入口回归结果不变。
+test "timed load profile extreme factors and input immutability" {
+  let (net, topo, zone) = tp_simple_net()
+  let before = net.node_at(1).s()
+  // 零负荷（合法倍率 0）：无负荷压降，控制器向降档动作且跑满 horizon。
+  let zero = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [(0.0, 0.0)])
+  let zero_run = match
+    @dist.run_regcontrol_timed_with_profile(
+      net,
+      topo,
+      [tp_spec()],
+      zone,
+      1.0e-12,
+      100,
+      1.0,
+      30.0,
+      100,
+      zero,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_eq(zero_run.elapsed_ticks(), 30)
+  assert_true(zero_run.events().length() > 0)
+  // 极小合法倍率 1e-300：缩放后仍为有限值，闭环完成。
+  let tiny = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [
+    (0.0, 1.0e-300),
+  ])
+  let tiny_run = match
+    @dist.run_regcontrol_timed_with_profile(
+      net,
+      topo,
+      [tp_spec()],
+      zone,
+      1.0e-12,
+      100,
+      1.0,
+      30.0,
+      100,
+      tiny,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_eq(tiny_run.elapsed_ticks(), 30)
+  assert_true(tiny_run.events().length() > 0)
+  // 输入网络原样保留（未被剖面缩放 / 控制器动作改写）。
+  let after = net.node_at(1).s()
+  assert_true(rt_near(after.a().re(), before.a().re(), 0.0))
+  assert_true(rt_near(after.a().im(), before.a().im(), 0.0))
+  assert_true(rt_near(after.b().re(), before.b().re(), 0.0))
+  assert_true(rt_near(after.c().im(), before.c().im(), 0.0))
+  // 最终解网络上的负荷按末点倍率缩放。
+  let solved = tiny_run.solved_network().node_at(1).s()
+  assert_true(rt_near(solved.a().re(), before.a().re() * 1.0e-300, 1.0e-312))
+  assert_true(rt_near(solved.a().im(), before.a().im() * 1.0e-300, 1.0e-312))
+  // 极大合法倍率（1e308）下缩放潮流无法收敛：返回结构化错误而不是 panic / NaN。
+  let huge = tp_profile(@dist.TimedLoadInterp::PiecewiseConstant, [
+    (0.0, 1.0e308),
+  ])
+  let huge_res = @dist.run_regcontrol_timed_with_profile(
+    net,
+    topo,
+    [tp_spec()],
+    zone,
+    1.0e-12,
+    100,
+    1.0,
+    2.0,
+    100,
+    huge,
+  )
+  assert_true(
+    match huge_res {
+      Err(e) => e.describe().length() > 0
+      Ok(_) => false
+    },
+  )
+}
+
+///|
+/// 旧入口 `run_regcontrol_timed` 的回归结果不随剖面新 API 改变（恒定快照
+/// 初始解、事件序列与终态锁定，与 0.6.19 白盒一致）。
+test "legacy run_regcontrol_timed regression unchanged" {
+  let (net, topo, zone) = tp_simple_net()
+  let run = match
+    @dist.run_regcontrol_timed(
+      net,
+      topo,
+      [tp_spec()],
+      zone,
+      1.0e-12,
+      100,
+      1.0,
+      30.0,
+      100,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.describe())
+  }
+  assert_true(run.finished())
+  assert_eq(run.taps(), [4])
+  assert_eq(run.events().length(), 4)
+  assert_eq(run.elapsed_ticks(), 3)
+  assert_eq(run.sweep_count(), 5)
+  assert_eq(run.operations(), [4])
+  let expected_t : Array[Double] = [0.0, 1.0, 2.0, 3.0]
+  for i, ev in run.events() {
+    assert_true(rt_near(ev.time_sec(), expected_t[i], 1.0e-12))
+    assert_eq(ev.from_tap(), i)
+    assert_eq(ev.to_tap(), i + 1)
+  }
+}

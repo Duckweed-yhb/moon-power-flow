@@ -249,3 +249,148 @@ test "tap life relative wear tolerance scales with sub-unit budget" {
   assert_eq(w1.operations(), 1)
   assert_true(rt_near(w1.wear(), budget, 1.0e-18))
 }
+
+///|
+/// 非有限参数拒绝，以及极小 / 接近预算的 `wear_per_operation` 边界。
+test "tap life rejects infinities and handles tiny or near-budget wear" {
+  let inf_budget = @dist.TapLifeModel::new(10, 1.0 / 0.0, 1.0)
+  assert_true(
+    match inf_budget {
+      Err(e) => e.contains("wear_budget")
+      Ok(_) => false
+    },
+  )
+  let neg_inf_budget = @dist.TapLifeModel::new(10, -1.0 / 0.0, 1.0)
+  assert_true(
+    match neg_inf_budget {
+      Err(e) => e.contains("wear_budget")
+      Ok(_) => false
+    },
+  )
+  let inf_per = @dist.TapLifeModel::new(10, 10.0, 1.0 / 0.0)
+  assert_true(
+    match inf_per {
+      Err(e) => e.contains("wear_per_operation")
+      Ok(_) => false
+    },
+  )
+  let neg_per = @dist.TapLifeModel::new(10, 10.0, -1.0)
+  assert_true(
+    match neg_per {
+      Err(e) => e.contains("wear_per_operation")
+      Ok(_) => false
+    },
+  )
+  // 极小每次磨损：3 次后接近 3e-300 预算，第 4 次拒绝且状态不变。
+  let tiny = @dist.TapLifeModel::new(10, 3.0e-300, 1.0e-300).unwrap()
+  let t0 = @dist.TapLifeState::initial(tiny)
+  let mut t = t0
+  for _ in 0..<3 {
+    t = match t.apply_operation() {
+      Ok(x) => x
+      Err(_) => fail("tiny-wear operation within budget should be allowed")
+    }
+  }
+  assert_eq(t.operations(), 3)
+  assert_true(t.wear() > 2.9e-300)
+  assert_true(t.wear() <= 3.0e-300)
+  assert_true(t.remaining_life_fraction() <= 1.0e-9)
+  assert_true(
+    match t.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  assert_eq(t.operations(), 3)
+  assert_true(t.wear() <= 3.0e-300)
+  // 每次磨损接近预算：一次后仅剩极小磨损，第二次拒绝。
+  let near = @dist.TapLifeModel::new(10, 1.0, 0.999999999999).unwrap()
+  let n0 = @dist.TapLifeState::initial(near)
+  let n1 = match n0.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("near-budget single operation should be allowed")
+  }
+  assert_eq(n1.operations(), 1)
+  assert_true(n1.wear() < 1.0)
+  assert_true(n1.remaining_wear() <= 1.0001e-12)
+  assert_true(n1.remaining_life_fraction() <= 1.0001e-12)
+  assert_true(
+    match n1.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  assert_eq(n1.operations(), 1)
+  // 单次磨损超预算但在相对容差内（1e-12 * 1.0）：允许并钳制到预算。
+  let within = @dist.TapLifeModel::new(10, 1.0, 1.0 + 5.0e-13).unwrap()
+  let w0 = @dist.TapLifeState::initial(within)
+  let w1 = match w0.apply_operation() {
+    Ok(x) => x
+    Err(_) => fail("within relative tolerance should be allowed")
+  }
+  assert_eq(w1.operations(), 1)
+  assert_true(rt_near(w1.wear(), 1.0, 0.0))
+  assert_true(w1.exhausted())
+  assert_true(
+    match w1.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+}
+
+///|
+/// 累计浮点误差钳制、纯值状态不变性与零预算优先级。
+test "tap life accumulation tolerance state immutability and priority" {
+  // 0.1 + 0.1 + 0.1 在浮点下为 0.30000000000000004，落在相对容差内并
+  // 钳制到预算 0.3，之后耗尽、拒绝且不改变状态。
+  let model = @dist.TapLifeModel::new(100, 0.3, 0.1).unwrap()
+  let s0 = @dist.TapLifeState::initial(model)
+  assert_eq(s0.operations(), 0)
+  assert_true(rt_near(s0.wear(), 0.0, 0.0))
+  let s1 = s0.apply_operation().unwrap()
+  let s1b = s0.apply_operation().unwrap()
+  assert_eq(s1.operations(), 1)
+  assert_eq(s1b.operations(), 1)
+  assert_true(rt_near(s1.wear(), s1b.wear(), 0.0))
+  assert_eq(s0.operations(), 0)
+  assert_true(rt_near(s0.wear(), 0.0, 0.0))
+  let s2 = s1.apply_operation().unwrap()
+  let s3 = s2.apply_operation().unwrap()
+  assert_eq(s3.operations(), 3)
+  assert_true(rt_near(s3.wear(), 0.3, 0.0))
+  assert_true(rt_near(s3.remaining_wear(), 0.0, 0.0))
+  assert_true(s3.exhausted())
+  assert_true(rt_near(s3.remaining_life_fraction(), 0.0, 0.0))
+  assert_true(
+    match s3.apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  assert_eq(s3.operations(), 3)
+  assert_true(rt_near(s3.wear(), 0.3, 0.0))
+  // 优先级：次数用完但磨损预算为 0 时先报次数预算；次数还有但预算为 0
+  // 报磨损预算；两者同时为 0 仍先报次数预算。
+  let ops_zero = @dist.TapLifeModel::new(0, 10.0, 0.1).unwrap()
+  assert_true(
+    match @dist.TapLifeState::initial(ops_zero).apply_operation() {
+      Err(OperationBudgetExhausted) => true
+      _ => false
+    },
+  )
+  let wear_zero = @dist.TapLifeModel::new(1, 0.0, 0.1).unwrap()
+  assert_true(
+    match @dist.TapLifeState::initial(wear_zero).apply_operation() {
+      Err(WearBudgetExhausted) => true
+      _ => false
+    },
+  )
+  let both_zero = @dist.TapLifeModel::new(0, 0.0, 1.0e-300).unwrap()
+  assert_true(
+    match @dist.TapLifeState::initial(both_zero).apply_operation() {
+      Err(OperationBudgetExhausted) => true
+      _ => false
+    },
+  )
+}
